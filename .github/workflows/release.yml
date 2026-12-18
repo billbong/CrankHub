@@ -1,0 +1,43 @@
+name: Playdate release
+on:
+  push:
+    branches: [main]
+    paths: [device/Source/pdxinfo]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: playdate-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release metadata
+        run: python3 scripts/release.py check
+      - name: Install ARM compiler and newlib
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-dev libnewlib-arm-none-eabi
+      - name: Test and build the device ZIP
+        env:
+          PLAYDATE_SDK_LICENSE_ACCEPTED: "yes"
+          CRANKHUB_DEPS: ${{ runner.temp }}/crankhub-deps
+        run: |
+          source scripts/setup-linux.sh
+          make test
+          make sanitize
+          make -j2 package
+      - name: Publish and verify the Playdate upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release.py publish

@@ -4,10 +4,13 @@ A native C hub for Playdate games. The goal is to install one PDX over USB, then
 
 **Phase 1 is an experiment.** Compare native C, embedded Lua 5.4 and a small bytecode interpreter on the same deterministic workload before committing to a scripting language.
 
-**Current test build · CrankBench 0.2.0** runs six cases automatically. Follow the [hardware test](device/README.md#hardware-test) and return one photo of the final table or the CSV. The test contains no network client.
+**Current test build · CrankBench 0.2.1** runs six cases automatically. Follow the [hardware test](device/README.md#hardware-test) and return one photo of the final table or the CSV. The test contains no network client.
+
+[GitHub Releases](https://github.com/billbong/CrankHub/releases) · Upload the named CrankBench ZIP directly on [Playdate Sideload](https://play.date/account/sideload/). GitHub's automatic source archives contain the repository.
 
 ## Start here
 
+- [Publishing a device build](docs/RELEASING.md)
 - [Current state and next task](docs/STATUS.md)
 - [Roadmap and acceptance criteria](docs/ROADMAP.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md)

@@ -10,6 +10,10 @@
 
 The owner delegates routine implementation, sequencing, testing and internal tooling. Ask before consequential commitments such as selecting the final runtime or language, freezing the cartridge format or enabling an external distribution service. Bring measurements, alternatives and a recommendation. Continue independent work while awaiting a decision. Coordinate hardware requests around a versioned ZIP with a short test and one clear way to return evidence.
 
+## Release policy
+
+The owner authorizes a GitHub Release for every finished runnable phase or version. Follow [RELEASING](docs/RELEASING.md). Use author `Bill B.` and stable `com.bruu.<gamename>` identity. CrankBench is `com.bruu.crankbench`. Increment buildNumber by one and advance MAJOR.MINOR.PATCH by at least a patch for each new build distributed to users. Verify the downloadable ZIP and link it directly. Keep generated assets outside Git. Upload to a personal Playdate account remains a separate user action.
+
 ## Working conventions
 
 - Use English for code and repository documentation. Answer the project owner in German when they write in German.

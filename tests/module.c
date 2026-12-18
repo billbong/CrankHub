@@ -15,7 +15,7 @@ static int ok, logs, fake_font, closed, lines, failure, done;
 static FILE *recording;
 
 static SDFile *open_csv(const char *file, FileOptions option) {
-    assert(!strcmp(file, "bench-020.csv") && option == kFileWrite);
+    assert(!strcmp(file, "bench-" CRANK_VERSION ".csv") && option == kFileWrite);
     recording = fopen(failure ? "build/mock-short.csv" : "build/mock-device.csv", "w");
     assert(recording);
     lines = 0;

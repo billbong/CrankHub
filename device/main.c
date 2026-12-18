@@ -47,7 +47,7 @@ static int write_line(SDFile *file, const char *text) {
 }
 
 static int save_report(void) {
-    SDFile *file = pd->file->open("bench-020.csv", kFileWrite);
+    SDFile *file = pd->file->open("bench-" CRANK_VERSION ".csv", kFileWrite);
     if (!file) return 0;
     int ok = write_line(file, "mode,init_us,logic_p50_us,logic_p95_us,frame_p50_us,"
                               "frame_p95_us,lua_peak_bytes,digest\n");
@@ -75,7 +75,7 @@ static void pair(unsigned mid, unsigned high, int x, int y) {
 static void summary(void) {
     int saved = save_report();
     pd->graphics->clear(kColorWhite);
-    label("CrankBench 0.2   /   p50 & p95 in us", 8, 3);
+    label("CrankBench " CRANK_VERSION "   /   p50 & p95 in us", 8, 3);
     label("Mode", 8, 32);
     label("Logic", 118, 32);
     label("Frame", 232, 32);
@@ -87,7 +87,7 @@ static void summary(void) {
         pair(r.frame50, r.frame95, 232, y);
         label(r.hash == UINT32_C(0xd23973d1) ? "OK" : "FAIL", 350, y);
     }
-    label(saved ? "Done   /   bench-020.csv saved" : "Done   /   CSV write failed", 8, 212);
+    label(saved ? "Done   /   bench-" CRANK_VERSION ".csv saved" : "Done   /   CSV write failed", 8, 212);
 }
 
 static void report(uint8_t *pixels) {
@@ -139,7 +139,7 @@ static int update(void *ud) {
         unsigned filled = 50u * (mode * TICKS + tick) / (MODES * TICKS);
         memset(pixels, 0xff, STRIDE * 32);
         for (int y = 26; y < 31; y++) memset(pixels + y * STRIDE, 0, filled);
-        label("CrankBench 0.2", 8, 2);
+        label("CrankBench " CRANK_VERSION, 8, 2);
         label(titles[mode], 245, 2);
     }
     pd->graphics->markUpdatedRows(0, HEIGHT - 1);

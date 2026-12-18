@@ -1,0 +1,119 @@
+"""CrankBench version policy, release gate and verified GitHub upload."""
+import argparse
+import hashlib
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+from zipfile import ZipFile
+
+INFO = Path("device/Source/pdxinfo")
+IDENTITY = {"name": "CrankBench", "author": "Bill B.", "bundleID": "com.bruu.crankbench"}
+FILES = ("pdex.bin", "pdxinfo", "LUA-LICENSE.txt")
+
+
+def parse(text):
+    values = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        key, sep, value = line.partition("=")
+        if not sep or key in values or not value:
+            raise ValueError(f"Bad pdxinfo line: {line}")
+        values[key] = value
+    return values
+
+
+def numbers(meta):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", meta["version"]):
+        raise ValueError("Expected MAJOR.MINOR.PATCH with no leading zeros")
+    if not re.fullmatch(r"[1-9][0-9]*", meta["buildNumber"]):
+        raise ValueError("Expected positive decimal buildNumber")
+    return tuple(map(int, meta["version"].split("."))), int(meta["buildNumber"])
+
+
+def validate(meta, previous=None):
+    if any(meta.get(k) != v for k, v in IDENTITY.items()):
+        raise ValueError("Unexpected product name, author or bundle ID")
+    version, build = numbers(meta)
+    if previous is not None:
+        old, last = numbers(previous)
+        if version <= old or build != last + 1:
+            raise ValueError("Increase the semantic version and increment buildNumber by exactly one")
+
+
+def bump(meta, part):
+    validate(meta)
+    version, build = numbers(meta)
+    i = ["major", "minor", "patch"].index(part)
+    next_version = (*version[:i], version[i] + 1, *([0] * (2 - i)))
+    return {**meta, "version": ".".join(map(str, next_version)), "buildNumber": str(build + 1)}
+
+
+def asset(meta):
+    return Path("build") / f"{meta['name']}-{meta['version']}.zip"
+
+
+def verify(path, meta):
+    validate(meta)
+    root = meta["name"] + ".pdx/"
+    with ZipFile(path) as archive:
+        if sorted(archive.namelist()) != sorted(root + n for n in FILES):
+            raise ValueError("Expected exactly one top-level game.pdx folder and its device files")
+        if archive.testzip() or any(not item.file_size for item in archive.infolist()):
+            raise ValueError("Empty file or invalid CRC")
+        packaged = parse(archive.read(root + "pdxinfo").decode())
+        if any(packaged.get(k) != v for k, v in meta.items()):
+            raise ValueError("Stale or inconsistent packaged pdxinfo")
+        if not archive.read(root + "pdex.bin").startswith(b"Playdate PDX"):
+            raise ValueError("Invalid Playdate binary")
+
+
+def checked_metadata():
+    meta = parse(INFO.read_text())
+    # Find the previous revision of pdxinfo, even after documentation commits.
+    commits = subprocess.check_output(
+        ["git", "log", "--first-parent", "-2", "--format=%H", "--", str(INFO)], text=True
+    ).splitlines()
+    if len(commits) != 2:
+        raise ValueError("Full repository history required")
+    old = subprocess.check_output(["git", "show", f"{commits[1]}:{INFO}"], text=True)
+    validate(meta, parse(old))
+    return meta
+
+
+def publish(meta):
+    path = asset(meta)
+    verify(path, meta)
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    tag = "v" + meta["version"]
+    title = f"{meta['name']} {meta['version']} (build {meta['buildNumber']})"
+    checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+    notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
+             "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
+             f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
+             f"SHA-256 `{checksum}`")
+    subprocess.run(["gh", "release", "create", tag, str(path), "--target", commit,
+                    "--title", title, "--notes", notes], check=True)
+    with tempfile.TemporaryDirectory() as directory:
+        subprocess.run(["gh", "release", "download", tag, "--pattern", path.name,
+                        "--dir", directory], check=True)
+        downloaded = Path(directory) / path.name
+        verify(downloaded, meta)
+        if downloaded.read_bytes() != path.read_bytes():
+            raise ValueError("Published ZIP differs from the tested build")
+    print(f"Verified {path.name} {checksum}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["check", "publish", "patch", "minor", "major"])
+    command = parser.parse_args().command
+    if command in ("check", "publish"):
+        current = checked_metadata()
+        if command == "publish":
+            publish(current)
+    else:
+        current = bump(parse(INFO.read_text()), command)
+        INFO.write_text("".join(f"{key}={value}\n" for key, value in current.items()))
+    print(current["version"], current["buildNumber"])

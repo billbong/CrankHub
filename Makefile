@@ -10,6 +10,7 @@ build/bench: $(SRC) $(HEADERS) Makefile
 	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o $@
 test: build/bench
 	python3 tests/check.py ./build/bench
+	PYTHONPATH=scripts python3 tests/release_test.py
 bench: build/bench
 	@./build/bench
 sanitize:
@@ -23,7 +24,7 @@ clean:
 .PHONY: smoke
 smoke: device
 	@mkdir -p build
-	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc tests/module.c -ldl -o build/module
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc '-DCRANK_VERSION="$(shell sed -n "s/^version=//p" device/Source/pdxinfo)"' tests/module.c -ldl -o build/module
 	./build/module
 	python3 scripts/check-device.py build/mock-device.csv
 	@if python3 scripts/check-device.py build/mock-short.csv; then exit 1; else echo "Short write rejected as expected"; fi

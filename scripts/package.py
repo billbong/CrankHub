@@ -1,15 +1,15 @@
-"""Create an offline hardware ZIP, excluding simulator binaries and SDK files."""
+"""Package the Playdate hardware build for the account uploader and USB."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
+from release import FILES, INFO, asset, parse, validate, verify
 
-pdx = Path("device/CrankBench.pdx")
-metadata = dict(line.split("=", 1) for line in (pdx / "pdxinfo").read_text().splitlines() if "=" in line)
-out = Path("build") / f"CrankBench-{metadata['version']}.zip"
-files = ("pdex.bin", "pdxinfo", "LUA-LICENSE.txt")
+meta = parse(INFO.read_text())
+validate(meta)
+pdx = Path("device") / (meta["name"] + ".pdx")
+out = asset(meta)
+out.parent.mkdir(exist_ok=True)
 with ZipFile(out, "w", compression=ZIP_DEFLATED) as archive:
-    for name in files:
+    for name in FILES:
         archive.write(pdx / name, f"{pdx.name}/{name}")
-with ZipFile(out) as archive:
-    if archive.testzip() is not None or any(item.file_size == 0 for item in archive.infolist()):
-        raise SystemExit("Invalid device ZIP")
+verify(out, meta)
 print(out)

@@ -1,4 +1,4 @@
-"""Validate a real CrankBench 0.2 CSV without mixing host and device units."""
+"""Validate a real CrankBench CSV without mixing host and device units."""
 import csv
 import sys
 from pathlib import Path
@@ -11,7 +11,7 @@ def read_results(path):
     with path.open(newline="", encoding="ascii") as stream:
         reader = csv.DictReader(stream)
         if reader.fieldnames != FIELDS:
-            raise ValueError("Expected the CrankBench 0.2 device CSV in microseconds")
+            raise ValueError("Expected the CrankBench device CSV in microseconds")
         rows = list(reader)
     if [row["mode"] for row in rows] != MODES:
         raise ValueError("Incomplete report or unexpected mode order")
@@ -36,7 +36,7 @@ def read_results(path):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("usage: python3 scripts/check-device.py bench-020.csv")
+        raise SystemExit("usage: python3 scripts/check-device.py bench-0.2.1.csv")
     try:
         results = read_results(Path(sys.argv[1]))
     except (OSError, ValueError, csv.Error) as error:

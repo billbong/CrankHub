@@ -23,3 +23,10 @@ ifeq ($(detected_OS),Linux)
 # common.mk places -lm before source files. Keep it for Lua's math symbols.
 SIMCOMPILER += -Wl,--no-as-needed -Wl,-Bsymbolic-functions
 endif
+
+# Keep the screen label and CSV name synchronized with the source metadata.
+RELEASE_VERSION := $(shell sed -n 's/^version=//p' Source/pdxinfo)
+VERSION_FLAG := '-DCRANK_VERSION="$(RELEASE_VERSION)"'
+UDEFS += $(VERSION_FLAG)
+SIMCOMPILER += $(VERSION_FLAG)
+build/main.o build/pdex.$(DYLIB_EXT): Source/pdxinfo
