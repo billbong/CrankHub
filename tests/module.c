@@ -181,7 +181,60 @@ static void logline(const char *fmt, ...) {
     if (strstr(buf, "hash=d23973d1") || strstr(buf, "hash=7f24e21b")) logs++;
 }
 
-int main(void) {
+// Compare the checked cartridge in the hub with the opt-in direct-launch fixture.
+static int skywire_replay(PlaydateAPI api,const char *module) {
+    enum { STEPS=600 };
+    uint8_t (*frames)[PIXELS_BYTES]=calloc(STEPS+1,sizeof *frames);
+    assert(frames);
+    for (int direct=0;direct<2;direct++) {
+        if (direct) {
+            api.file=NULL;
+            api.sound=NULL;
+        }
+        void *lib=dlopen(direct?module:"device/CrankHub.pdx/pdex.so",RTLD_NOW|RTLD_LOCAL);
+        if (!lib) {
+            fprintf(stderr,"%s\n",dlerror());
+            free(frames);
+            return 1;
+        }
+        int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
+        assert(event);
+        callback=NULL;
+        mounted=!direct;
+        degrees=90;
+        memset(pixels,0,sizeof pixels);
+        event(&api,kEventInit,0);
+        assert(callback);
+        if (!direct) tap(kButtonLeft);
+        now=980; // milliseconds() adds 20 before the launch callback seeds Skywire.
+        tap(direct?0:kButtonA);
+        if (!direct) assert(opened==3 && !handles && live);
+        int changes=0;
+        for (int i=0;i<=STEPS;i++) {
+            if (i) {
+                degrees=(i*3)%360;
+                tap(i%130==9?kButtonA:0);
+            }
+            if (!direct) memcpy(frames[i],pixels,sizeof pixels);
+            else if (memcmp(frames[i],pixels,sizeof pixels)) {
+                fprintf(stderr,"Mismatch frame %d\n",i);
+                free(frames);
+                return 1;
+            }
+            if (i && memcmp(frames[i-1],pixels,sizeof pixels)) changes++;
+        }
+        assert(changes==STEPS);
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles && !disabled);
+        dlclose(lib);
+        printf("%s: %d changed frames\n",direct?"Direct":"Hub",changes);
+    }
+    free(frames);
+    printf("%d matching framebuffers\n",STEPS+1);
+    return 0;
+}
+
+int main(int argc,char **argv) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
         .getReduceFlashing=reduce_flashing, .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
         .getButtonState=buttons, .getCurrentTimeMilliseconds=milliseconds,
@@ -196,6 +249,8 @@ int main(void) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    if (argc==3 && !strcmp(argv[1],"--skywire")) return skywire_replay(api,argv[2]);
+    if (argc!=1) return 2;
     void *lib = dlopen("./device/CrankHub.pdx/pdex.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib) { fprintf(stderr, "%s\n", dlerror()); return 1; }
     int (*event)(PlaydateAPI *, PDSystemEvent, uint32_t) = dlsym(lib, "eventHandlerShim");

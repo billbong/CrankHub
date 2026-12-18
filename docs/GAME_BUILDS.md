@@ -1,6 +1,18 @@
 # One game project, two outputs
 
-**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. This is a design target. The current Makefile builds the CrankHub app and separate [USB cartridges](CARTRIDGES.md). Standalone game output remains open. Use Skywire for the first shared-payload experiment.
+**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. This is a design target. The current Makefile builds the CrankHub app and separate [USB cartridges](CARTRIDGES.md). Standalone distribution remains open. Skywire is the first shared-payload experiment.
+
+## Experimental Skywire replay
+
+After [Linux setup](../device/README.md#linux-x86-64-build) with the Playdate SDK and ARM toolchain, run this opt-in check from the repository root.
+
+```sh
+python3 tests/skywire/check.py
+```
+
+The [fixture](../tests/skywire/check.py) runs `make smoke` and `make check-game GAME=skywire`, then embeds the checked revision 1 cartridge in a temporary PDX under `build/`. It verifies the payload in the direct ARM ELF and Linux module, checks the packaged ARM header and runs both Linux modules with mock SDK callbacks. Expect `601 matching framebuffers`. The initial frame and 600 updates use the same seed, clock, crank and A-button sequence. The test removes its temporary directory and leaves the normal hub and cartridge build outputs in place. It creates no release ZIP and publishes nothing.
+
+This compares rendered output only. Direct launch omits audio and B navigation, and shared overlays still mention the hub. Internal state equivalence and physical device performance remain open.
 
 ## Proposed developer experience
 

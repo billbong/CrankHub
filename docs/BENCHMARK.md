@@ -128,3 +128,7 @@ This run met the 50 FPS target through the boss. The counters measure active cal
 ## Skywire on hardware · USB cartridge
 
 The owner confirmed the 0.6.0 USB workflow. The supplied Skywire photo shows ALL CLEAR, 18/18 gates, three hull marks and 2,510 points. AVG 50 FPS, LOW 49 FPS and MAX MS 46. LOW is the lowest completed measurement window of roughly one second. A 46 ms callback gap exceeds the 33.3 ms budget for a single frame at 30 FPS. One run cannot establish a strict floor or explain that gap. This is separate from network installation and Ricochet testing.
+
+## GitHub installation on hardware
+
+The owner confirmed that installation over Wi-Fi from GitHub worked on his Playdate. He recalls roughly 49 FPS as the minimum. The build, game, setup and exact reading are unknown. Keep this recollection separate from the Skywire USB photo and exclude it from performance thresholds.
