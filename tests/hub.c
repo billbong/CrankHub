@@ -289,7 +289,36 @@ static void ricochet(void) {
     assert(session_close(&s));
 }
 
+// Run an author's trusted package through the same startup path as the hub.
+static int check_game(const char *path) {
+    uint8_t bytes[PACKAGE_LIMIT+1];
+    const char *name=strrchr(path,'/');
+    name=name ? name+1 : path;
+    FILE *file=fopen(path,"rb");
+    if (!file) { perror(path); return 1; }
+    size_t size=fread(bytes,1,sizeof bytes,file);
+    int read_ok=feof(file) && !ferror(file);
+    Package package;
+    Session game={0};
+    Cue cue;
+    const char *failure=NULL;
+    if (fclose(file) || !read_ok || !package_parse(&package,bytes,size,name))
+        failure="invalid package or filename";
+    else if (!session_package(&game,&package,7)) failure="Lua initialization failed";
+    else if (!session_frame(&game,(Input){0},pixels,&cue)) failure="initial draw failed";
+    else if (!session_frame(&game,(Input){.ms=20},pixels,&cue)) failure="first update or draw failed";
+    size_t peak=game.game.lua.peak;
+    if (!session_close(&game)) failure="Lua allocation imbalance";
+    if (failure) {
+        fprintf(stderr,"%s: %s\n",name,failure);
+        return 1;
+    }
+    printf("%s: startup passed, package %zu bytes, host Lua peak %zu bytes\n",name,size,peak);
+    return 0;
+}
+
 int main(int argc,char **argv) {
+    if (argc==3 && !strcmp(argv[1],"--check")) return check_game(argv[2]);
     capture=argc>1 && !strcmp(argv[1],"--frames");
     library();
     sessions();

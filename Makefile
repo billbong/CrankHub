@@ -64,6 +64,11 @@ build/moon.inc: games/moonshift/main.lua scripts/embed-lua.py
 build/test-hub: $(HUB_SRC) $(HEADERS) build/moon.inc Makefile
 	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(HUB_SRC) $(LUA_LIBS) -lm -o $@
 
+.PHONY: check-game
+check-game: export GAME ?= skywire
+check-game: build/test-hub
+	python3 scripts/cartridge.py "games/$$GAME" --check
+
 .PHONY: cartridges
 cartridges:
 	python3 scripts/cartridge.py games/moonrush
