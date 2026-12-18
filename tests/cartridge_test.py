@@ -2,6 +2,8 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 import zlib
@@ -24,6 +26,26 @@ class CartridgeTests(unittest.TestCase):
             self.assertEqual(data[12:28].rstrip(b"\0").decode(), item["id"])
             self.assertEqual(data, (Path("build") / item["file"]).read_bytes())
         self.assertFalse(files)
+
+    def test_checked_build_preserves_previous_package(self):
+        with tempfile.TemporaryDirectory() as root:
+            project = Path(root)
+            for name in ("game.json", "cover.txt", "main.lua"):
+                (project / name).write_bytes((Path("games/skywire") / name).read_bytes())
+            cmd = [sys.executable, "scripts/cartridge.py", project, "--out", project, "--check"]
+            name, original = cartridge.build(project)
+            subprocess.run(cmd, check=True, capture_output=True)
+            self.assertEqual((project / name).read_bytes(), original)
+            for source, stage in [
+                ("return 1", "Lua initialization"),
+                ("return function() return 0,0,0 end,function() missing() end", "initial draw"),
+                ("return function() return 0 end,function() end", "first update"),
+            ]:
+                (project / "main.lua").write_text(source)
+                result = subprocess.run(cmd, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(stage, result.stderr)
+                self.assertEqual((project / name).read_bytes(), original)
 
     def test_reject_invalid(self):
         with tempfile.TemporaryDirectory() as root:

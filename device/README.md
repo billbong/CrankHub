@@ -19,6 +19,40 @@ The script verifies the initial archive hashes, extracts Playdate SDK 3.1.2 and 
 
 The SDK's build rules produce `device/CrankHub.pdx` with an ARM binary and a Linux module. The device uses the Lua core without standard libraries. Newlib may warn about unsupported POSIX file operations through nosys. The benchmark uses no POSIX file I/O. Preserve the Lua license with the build. Do not commit generated files.
 
+### Workspace-only ARM tools on Debian 13 amd64
+
+If the host build dependencies are installed but ARM GCC is missing, use Debian's signed trixie packages in a fresh sibling directory. This requires Bash, APT, dpkg-deb and the Debian archive keyring. Run once from the repository root. The two relative links supply the newlib paths normally configured during package installation.
+
+```bash
+(
+    set -eu
+    mkdir ../crankhub-arm
+    cd ../crankhub-arm
+    mkdir -p lists/partial cache
+    echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main' > debian.list
+    opts=(-o Dir::Etc::sourcelist="$PWD/debian.list" -o Dir::Etc::sourceparts=-
+          -o Dir::State::lists="$PWD/lists" -o Dir::Cache="$PWD/cache" -o Acquire::Languages=none)
+    apt-get "${opts[@]}" update
+    apt-get "${opts[@]}" download gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-dev libnewlib-arm-none-eabi
+    for pkg in *.deb; do dpkg-deb -x "$pkg" root; done
+    cd root/usr/lib/arm-none-eabi
+    ln -s ../../include/newlib include
+    ln -s newlib lib
+)
+```
+
+After successful extraction, run these commands in each new shell from the project root after SDK license acceptance. Use a fresh checkout or clean device outputs when switching compilers.
+
+```bash
+export PATH="$PWD/../crankhub-arm/root/usr/bin:$PATH"
+source scripts/setup-linux.sh
+arm-none-eabi-gcc --version
+make -j2 package
+arm-none-eabi-size device/build/pdex.elf
+```
+
+This selects current trixie packages. The tested versions were GCC 14.2.1, binutils 2.44 and newlib 4.5.0. The local ZIP includes build metadata and is for verification only.
+
 ## Three levels of testing
 
 1. `make smoke` uses dlopen and mock SDK callbacks to exercise the packaged Linux module twice. It catches unresolved symbols, bad digests, missing results and lifecycle errors. Its clock is fake.
@@ -27,11 +61,26 @@ The SDK's build rules produce `device/CrankHub.pdx` with an ARM binary and a Lin
 
 ## Hardware test
 
-1. For the Playdate account, upload the named release ZIP directly to [Sideload](https://play.date/account/sideload/). For USB, extract the ZIP. Connect via USB, enter [Data Disk mode](https://help.play.date/games/sideloading/) and copy the contained CrankHub.pdx directory into Games. Replace only the previous CrankHub build if present. Eject safely.
-2. Open the library and press **Up**. Select **GitHub** with A and grant access. Expect Moonrush, Skywire and Ricochet. Earlier USB installs should show INSTALLED.
-3. Choose **Ricochet** and press A. Expect the library to highlight the new game. Undock the crank, press A to play and A again to serve. Turn the crank to move. B returns to the cabinet.
-4. Quit to the Playdate home screen, disable Wi-Fi and relaunch. Check that the download still plays and earlier games still work. Send a photo of the result or the first error screen with the source and step. If possible try [Docker](../docs/NETWORK.md) too. Avoid sharing private addresses.
-5. Optional USB fallback after first launch and exit. Copy trusted release .crank files unchanged into Data/com.bruu.crankhub/Cartridges/ using Data Disk. Eject safely before relaunching. To remove an external game delete its file while the app is closed.
+Use [CrankHub 0.8.0 build 9](https://github.com/billbong/CrankHub/releases/download/v0.8.0/CrankHub-0.8.0.zip). Upload the ZIP to [Sideload](https://play.date/account/sideload/) or extract it and copy CrankHub.pdx into Games in [Data Disk mode](https://help.play.date/games/sideloading/). Eject safely. Keep existing cartridges in place.
+
+1. **Online** · Note the games already present. With Wi-Fi on, press **Up** in the library, select **GitHub** with **A** and grant access if prompted. Record the live catalog entries. The initial branch contained Moonrush, Skywire and Ricochet. Check that earlier installs show INSTALLED.
+2. **Install** · Select Ricochet and press **A**. Expect the library to highlight it. If already installed, skip the download and record that separately. Launch it, then press **B** to return.
+3. **Offline** · Quit to Home, turn off Wi-Fi and reopen the hub. Launch Ricochet with the crank undocked. Leave the crank still and press **A** at each A LAUNCH prompt. After three misses, photograph SIGNAL LOST before retrying. Press **B** and launch a previously installed game if available.
+4. **Optional [LAN check](../docs/NETWORK.md)** · With Wi-Fi back on and a custom signed feed, cancel the publisher prompt with **B**. Reopen it and accept only if every fingerprint digit matches the offline signer. Omit private addresses from photos.
+
+Send the result photo or first error with the step and source in private. A short report can use this format.
+
+```text
+Device revision / OS / build 9:
+GitHub prompt / catalog / Ricochet downloaded or already installed:
+Offline Ricochet / earlier game and result / optional LAN:
+Ricochet score / AVG fps / LOW fps / MAX MS:
+Optional benchmark ai_lua lua_peak_bytes / first error:
+```
+
+AVG measures active callback rate. LOW is the lowest rounded rate over completed windows of at least one active second. MAX MS is the longest callback gap. Build 8 exposes no total RAM or Ricochet memory reading on the device. For a separate memory sample, use the [runtime comparison](#optional-runtime-comparison) below and return the CSV privately. The `ai_lua` row's `lua_peak_bytes` covers only that benchmark's Lua allocations, excluding stacks, engine resources and allocator overhead.
+
+For USB fallback after first launch and exit, copy trusted release .crank files unchanged into Data/com.bruu.crankhub/Cartridges/ using Data Disk. Eject safely before relaunching.
 
 ## Optional runtime comparison
 

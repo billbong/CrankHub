@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import re
 import struct
+import subprocess
+import tempfile
 import zlib
 
 HEADER = struct.Struct("<4sBBHI16s10s18s8x")
@@ -44,8 +46,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     parser.add_argument("--out", type=Path, default=Path("build"))
+    parser.add_argument("--check", action="store_true", help="run the host engine before replacing output")
     args = parser.parse_args()
     name, data = build(args.project)
     args.out.mkdir(exist_ok=True, parents=True)
-    (args.out / name).write_bytes(data)
+    if args.check:
+        with tempfile.TemporaryDirectory(dir=args.out) as staging:
+            candidate = Path(staging) / name
+            candidate.write_bytes(data)
+            result = subprocess.run(["./build/test-hub", "--check", candidate])
+            if result.returncode:
+                raise SystemExit("Startup check failed. Output left unchanged.")
+            candidate.replace(args.out / name)
+    else:
+        (args.out / name).write_bytes(data)
     print(args.out / name)

@@ -16,6 +16,12 @@ The first command writes `build/skywire-1.crank`. The Make target builds all thr
 
 Each trusted project supplies `game.json`, `main.lua` and a 32 × 16 monochrome `cover.txt` using dots and hashes. The optional shared path is read on the build host only. The package name is derived from the ID and positive integer revision. Keep distinct revisions as separate files while testing. Remove a superseded revision only after the new one works. Each revision has its own cabinet. No automatic rollback or save migration yet.
 
+## Check startup before replacing a package
+
+With the host C compiler and Lua 5.4 configured, run `make check-game GAME=skywire` from the repository root. Substitute a trusted directory name under `games/`. This executes local Lua code. The host checks the staged file with the C package reader, starts a session with seed 7, draws once, advances 20 ms with neutral input, draws again and closes the session. A failed check leaves the previous output untouched. Success replaces the package in `build/` and prints package size and peak host Lua allocation in bytes.
+
+This is a startup check only. Later inputs, full gameplay, device memory and timing need separate tests. The plain Python packer still works without compiling the host.
+
 ## Byte layout
 
 All multibyte integers are little-endian. Text fields are ASCII, terminated and padded with zero bytes.

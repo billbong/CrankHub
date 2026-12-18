@@ -55,6 +55,19 @@ The owner selected [a signed GitHub catalog branch and a private Docker mirror](
 
 A future central service needs continuing key custody, freshness, update and recovery policies, save isolation and real-device interruption tests. Keep downloads separate from activation. A signature identifies the publisher and cannot guarantee safe behavior. Do not add general native plugin loading or arbitrary network calls to games.
 
+## Open question for cartridge saves
+
+[Retention is settled](VISION.md). Which cartridge may reopen a retained save within this hub installation? Build 8 has no game saves. Its [signed catalog](../src/feed.c) binds a filename and SHA-512 digest to an Ed25519 key. The [installer](../device/download.c) keeps only the package. Equal IDs and revisions occupy the same filename, so a second download cannot replace it. Different revisions can coexist. Neither the [package CRC](../src/package.c) nor the game ID proves who signed it.
+
+**Recommended first step** · Let C key each save by the full SHA-512 of the validated package bytes at launch. Keep paths outside Lua. Old downloads and trusted USB copies work offline without changing the format. Byte-identical reinstalls recover progress even across sources. This deliberately treats identical bytes as one game regardless of signer. Any changed package, including a new revision or cover, starts separately and leaves the original save intact. No automatic transfer.
+
+**Alternatives**
+
+- **Per installation** · Assign a fresh local token to each install, including first discovery of legacy games. Bind it to the package digest. Even identical reinstalls through the hub start fresh, leaving retained saves disconnected. USB replacement with identical bytes between scans is indistinguishable.
+- **Verified updates** · Retain the signed index and publisher approval, recheck the package offline and share only for the same full public key, game ID and explicitly compatible save format. A different key, including key rotation, stays separate. Legacy and USB packages stay in a separate digest namespace. Missing or invalid proof cannot unlock publisher saves. This requires new metadata, a compatibility rule and stable signing keys beyond today's disposable demo key.
+
+**Tests before shipping** · Alternate two games across restart. Reinstall identical bytes, then vary content with the same ID and revision, revision alone, and signer alone. Check the selected policy for each case, including missing proof. Simulate interrupted writes and full storage. Verify both prior saves byte for byte after failures and uninstall. Only the separate deletion action may remove the selected save.
+
 ## References
 
 - [Inside Playdate with C](https://sdk.play.date/3.1.2/Inside%20Playdate%20with%20C.html) sections 6, 7.4–7.6 and 7.14

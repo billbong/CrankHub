@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include "pd_api.h"
 #include "run.h"
+#include "ink.h"
 #include "pursuit.h"
 #include <assert.h>
 #include <dlfcn.h>
@@ -21,15 +22,20 @@ static int is_docked(void) { return docked; }
 static float degrees = 90;
 static float angle(void) { return degrees; }
 static int mute(int flag) { int old = disabled; disabled = flag; return old; }
+typedef struct { float hz,volume,length; } Note;
+static Note last_note;
+static int triangle;
 static PDSynth *make_synth(void) {
+    triangle=0;
     assert(!live);
     live = 1;
     return (PDSynth *)&live;
 }
 static void free_synth(PDSynth *s) { assert(live && s == (PDSynth *)&live); live = 0; }
-static void waveform(PDSynth *s, SoundWaveform wave) { assert(s && wave == kWaveformTriangle); }
+static void waveform(PDSynth *s, SoundWaveform wave) { assert(s && live && wave == kWaveformTriangle); triangle=1; }
 static void note(PDSynth *s, float hz, float vol, float len, uint32_t when) {
-    assert(s && live && hz > 0 && vol > 0 && len > 0 && !when);
+    assert(s && live && triangle && hz > 0 && vol > 0 && len > 0 && !when);
+    last_note=(Note){hz,vol,len};
     notes++;
 }
 static void tap(PDButtons button) {
@@ -181,7 +187,141 @@ static void logline(const char *fmt, ...) {
     if (strstr(buf, "hash=d23973d1") || strstr(buf, "hash=7f24e21b")) logs++;
 }
 
-int main(void) {
+// Match a black-backed prompt in the actual SDK framebuffer.
+static void expect_prompt(int x,int y,const char *label,int scale) {
+    uint8_t reference[PIXELS_BYTES];
+    canvas(reference,0);
+    int width=((int)strlen(label)*6-1)*scale;
+    if (x<0) x=(WIDTH-width)/2;
+    text(x,y,label,scale,1);
+    for (int row=y;row<y+7*scale;row++)
+        for (int col=x;col<x+width;col++) {
+            int pos=row*STRIDE+col/8;
+            if ((pixels[pos]^reference[pos]) & (128>>(col%8))) {
+                fprintf(stderr,"Expected %s at %d,%d, mismatch at %d,%d (clock %u)\n",
+                        label,x,y,col,row,now);
+                exit(1);
+            }
+        }
+}
+
+static void direct_controls(void) {
+    uint8_t before[PIXELS_BYTES];
+    memcpy(before,pixels,sizeof before);
+    int prior=notes;
+    tap(kButtonB);
+    expect_prompt(-1,78,"PAUSED",2);
+    expect_prompt(-1,154,"B   RESUME",1);
+    uint8_t frozen[PIXELS_BYTES];
+    memcpy(frozen,pixels,sizeof frozen);
+    now+=5000;
+    tap(kButtonA);
+    assert(!memcmp(frozen,pixels,sizeof frozen));
+    tap(kButtonB);
+    assert(!memcmp(before,pixels,sizeof before) && notes==prior);
+    docked=1;
+    tap(0);
+    expect_prompt(-1,78,"UNDOCK TO PLAY",2);
+    docked=0;
+    tap(0);
+    assert(!memcmp(before,pixels,sizeof before));
+    degrees=0; // Fly above the gates without shields until all hull points are gone.
+    for (int i=0;i<600;i++) tap(0);
+    expect_prompt(-1,78,"SIGNAL LOST",3);
+    expect_prompt(-1,159,"A   RETRY     B   HELP",1);
+    memcpy(before,pixels,sizeof before);
+    tap(kButtonB);
+    expect_prompt(-1,78,"CONTROLS",2);
+    tap(kButtonB);
+    assert(!memcmp(before,pixels,sizeof before));
+    tap(kButtonA);
+    expect_prompt(348,229,"B PAUSE",1);
+    prior=notes;
+    tap(kButtonA);
+    assert(notes==prior+1 && last_note.hz==110);
+    puts("Direct pause, undock, loss, help and retry passed");
+}
+
+// Compare the checked cartridge in the hub with the opt-in direct-launch fixture.
+static int skywire_replay(PlaydateAPI api,const char *module) {
+    enum { STEPS=600 };
+    uint8_t (*frames)[PIXELS_BYTES]=calloc(STEPS+1,sizeof *frames);
+    assert(frames);
+    Note expected[STEPS+1]={0};
+    int matched_notes=0;
+    for (int direct=0;direct<2;direct++) {
+        if (direct) api.file=NULL;
+        void *lib=dlopen(direct?module:"device/CrankHub.pdx/pdex.so",RTLD_NOW|RTLD_LOCAL);
+        if (!lib) {
+            fprintf(stderr,"%s\n",dlerror());
+            free(frames);
+            return 1;
+        }
+        int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
+        assert(event);
+        callback=NULL;
+        mounted=!direct;
+        degrees=90;
+        memset(pixels,0,sizeof pixels);
+        event(&api,kEventInit,0);
+        assert(callback);
+        if (!direct) tap(kButtonLeft);
+        notes=0; // Exclude the library navigation sound.
+        int recorded=0;
+        now=980; // milliseconds() adds 20 before the launch callback seeds Skywire.
+        tap(direct?0:kButtonA);
+        if (!direct) assert(opened==3 && !handles && live);
+        int changes=0;
+        for (int i=0;i<=STEPS;i++) {
+            if (i) {
+                degrees=(i*3)%360;
+                tap(i%130==9?kButtonA:0);
+            }
+            // session_frame emits at most one cue per callback.
+            assert(notes==recorded || notes==recorded+1);
+            Note actual=notes==recorded ? (Note){0} : last_note;
+            recorded=notes;
+            if (!direct) expected[i]=actual;
+            else if (actual.hz!=expected[i].hz || actual.volume!=expected[i].volume ||
+                     actual.length!=expected[i].length) {
+                fprintf(stderr,"Audio mismatch at frame %d (expected %.0f Hz, got %.0f Hz)\n",
+                        i,expected[i].hz,actual.hz);
+                free(frames);
+                return 1;
+            }
+            // Verify each host label, then compare the entire expected image.
+            if (!direct) {
+                // Later mountain tips can touch the first row of the hub label.
+                if (!i) expect_prompt(348,229,"B HUB",1);
+                canvas(frames[i],0);
+                memcpy(frames[i],pixels,sizeof pixels);
+                box(344,229,48,7,0);
+                text(348,229,"B PAUSE",1,1);
+            } else if (memcmp(frames[i],pixels,sizeof pixels)) {
+                fprintf(stderr,"Mismatch frame %d\n",i);
+                free(frames);
+                return 1;
+            }
+            if (i && memcmp(frames[i-1],direct ? pixels : frames[i],sizeof pixels)) changes++;
+        }
+        assert(changes==STEPS && notes>0 && live);
+        matched_notes=notes;
+        if (direct) direct_controls();
+        else {
+            tap(kButtonB);
+            assert(!live && !disabled);
+        }
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles && !disabled);
+        dlclose(lib);
+        printf("%s: %d changed frames\n",direct?"Direct":"Hub",changes);
+    }
+    free(frames);
+    printf("%d matching frames with verified prompts, %d matching playNote calls\n",STEPS+1,matched_notes);
+    return 0;
+}
+
+int main(int argc,char **argv) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
         .getReduceFlashing=reduce_flashing, .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
         .getButtonState=buttons, .getCurrentTimeMilliseconds=milliseconds,
@@ -196,6 +336,8 @@ int main(void) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    if (argc==3 && !strcmp(argv[1],"--skywire")) return skywire_replay(api,argv[2]);
+    if (argc!=1) return 2;
     void *lib = dlopen("./device/CrankHub.pdx/pdex.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib) { fprintf(stderr, "%s\n", dlerror()); return 1; }
     int (*event)(PlaydateAPI *, PDSystemEvent, uint32_t) = dlsym(lib, "eventHandlerShim");

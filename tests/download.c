@@ -5,6 +5,8 @@
 
 static Arcade arcade;
 static uint8_t pixels[PIXELS_BYTES],wire[WIRE_MAX+1],payload[WIRE_MAX+1],disk[PACKAGE_LIMIT+1];
+static uint8_t rejected[PIXELS_BYTES];
+static int custom;
 static int handle,active,done,opens,commits,cleanup,local,mode,has_file;
 static unsigned size,cursor,stored,now;
 static HTTPConnectionCallback *complete;
@@ -41,7 +43,7 @@ static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_
     assert(index || !strcmp(name,"ricochet-1.crank.txt"));
     char filename[90];
     snprintf(filename,sizeof filename,"feed/%s",name);
-    FILE *f=fopen(filename,"rb");
+    FILE *f=fopen(custom && index ? "build/custom-index.txt" : filename,"rb");
     assert(f);
     size=(unsigned)fread(payload,1,sizeof payload,f);
     assert(feof(f) && fclose(f)==0);
@@ -145,6 +147,7 @@ int main(void) {
         for (int j=0;j<10;j++) cycle(idle);
         if (mode==STALL) { now+=46000; cycle(idle); }
         assert(!active);
+        if (mode==BAD_INDEX) memcpy(rejected,pixels,sizeof rejected);
         if (mode==DENY || mode==STALL || mode==NOT_FOUND || mode==BAD_INDEX) {
             assert(cycle(b)==-1 && previous==commits);
             continue;
@@ -162,5 +165,36 @@ int main(void) {
     mode=STALL;
     cycle(a); cycle(idle); assert(active);
     assert(cycle(b)==-1 && !active);
-    printf("Catalog integration passed, %d connections, two installs and all failures recovered\n",opens);
+    // The same valid third-party signature must fail on GitHub and require LAN consent.
+    custom=1;
+    mode=NORMAL;
+    has_file=0;
+    for (int attempt=0;attempt<3;attempt++) {
+        local=attempt!=0;
+        int before=opens;
+        downloads_open(&api,&arcade,wire);
+        if (local) { cycle(down); cycle(a); }
+        cycle(a);
+        for (int j=0;j<10;j++) cycle(idle);
+        assert(!active && opens==before+1 && commits==2);
+        if (!local) {
+            assert(!memcmp(rejected,pixels,sizeof rejected));
+            assert(cycle(b)==-1);
+            continue;
+        }
+        cycle(down);
+        assert(!strcmp(downloads_name(),"moonrush-1.crank"));
+        if (attempt==1) {
+            assert(cycle(b)==-1 && !active && commits==2);
+            continue;
+        }
+        cycle(a); // Explicitly accept the publisher after reopening.
+        cycle(down); cycle(down);
+        assert(!strcmp(downloads_name(),"ricochet-1.crank") && opens==before+1);
+        cycle(a);
+        for (int j=0;j<25;j++) if (cycle(idle)) break;
+        assert(!handle && !active && opens==before+2 && done==3 && commits==3);
+        downloads_close();
+    }
+    printf("Catalog integration passed, %d connections, three installs and custom publisher checks\n",opens);
 }
