@@ -1,0 +1,6 @@
+/build/
+/device/build/
+/device/*.pdx/
+/device/Source/pdex.*
+__pycache__/
+.DS_Store
