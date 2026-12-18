@@ -16,6 +16,7 @@ static int ok, logs, fake_font, closed, lines, failure, done;
 static FILE *recording;
 static PDButtons press, held;
 static int docked, disabled, notes, live;
+static int reduce_flashing(void) { return 0; }
 static int is_docked(void) { return docked; }
 static float degrees = 90;
 static float angle(void) { return degrees; }
@@ -34,6 +35,11 @@ static void note(PDSynth *s, float hz, float vol, float len, uint32_t when) {
 static void tap(PDButtons button) {
     press = button;
     assert(callback(NULL) == 1);
+}
+static void benchmarks(void) {
+    tap(kButtonB);
+    tap(kButtonUp);
+    tap(kButtonA);
 }
 static unsigned now = UINT32_MAX - 1000, interval = 20;
 static unsigned milliseconds(void) {
@@ -134,7 +140,7 @@ static void logline(const char *fmt, ...) {
 
 int main(void) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
-        .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
+        .getReduceFlashing=reduce_flashing, .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
         .getButtonState=buttons, .getCurrentTimeMilliseconds=milliseconds,
         .setUpdateCallback=install, .logToConsole=logline,
         .getElapsedTime=timer, .resetElapsedTime=reset_timer};
@@ -146,7 +152,7 @@ int main(void) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
-    void *lib = dlopen("./device/CrankBench.pdx/pdex.so", RTLD_NOW | RTLD_LOCAL);
+    void *lib = dlopen("./device/CrankHub.pdx/pdex.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib) { fprintf(stderr, "%s\n", dlerror()); return 1; }
     int (*event)(PlaydateAPI *, PDSystemEvent, uint32_t) = dlsym(lib, "eventHandlerShim");
     assert(event);
@@ -189,9 +195,20 @@ int main(void) {
     assert(callback(NULL) == 1 && notes);
     event(&api, kEventTerminate, 0);
     assert(!live && !disabled);
+    // Check platform resources on repeated game switches, even mid-play.
+    event(&api, kEventInit, 0);
+    for (int i=0;i<100;i++) {
+        tap(kButtonRight);
+        tap(kButtonA);
+        assert(disabled && live);
+        for (int j=0;j<12;j++) assert(callback(NULL)==1);
+        tap(kButtonB);
+        assert(!disabled && !live);
+    }
+    event(&api,kEventTerminate,0);
     // Abort mid-Lua, then complete a normal run and one with a short write.
     event(&api, kEventInit, 0);
-    tap(kButtonB);
+    benchmarks();
     for (int i = 0; i < 700; i++) assert(callback(NULL) == 1);
     event(&api, kEventTerminate, 0);
     assert(logs == 2 && !closed);
@@ -200,7 +217,7 @@ int main(void) {
         failure = pass == 2;
         event(&api, kEventInit, 0);
         assert(callback);
-        tap(kButtonB);
+        benchmarks();
         int count = MODES * (WARMUP + SAMPLES) / 4 + AI_MODES * (ARENA_WARMUP + ARENA_SAMPLES);
         for (int i = 0; i < count; i++) assert(callback(NULL) == 1);
         press = kButtonA;

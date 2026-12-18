@@ -1,21 +1,20 @@
 # Handoff · 2026-12-18
 
-Read [VISION](VISION.md) first. The owner selected native C for the installed engine and embedded Lua for downloadable games. Aim for 50 FPS whenever possible with a 30 FPS minimum. The long-term goal is a single installed hub for independent downloads and offline play. Neither networking nor an external game loader is active yet.
+Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask the owner one to three high-level steering questions on every CrankHub prompt, including test submissions. Avoid repeating decisions already recorded here.
 
-**Active phase** · Start [Phase 2](ROADMAP.md#next-playable-milestone) with a provisional local cartridge design. Retain the remaining Phase 1 profiling tasks as follow-up work. CrankBench 0.4.0 build 5 adds [Blacktide](../games/blacktide/README.md) under A and keeps the nine benchmarks under B. Identity remains Bill B. and com.bruu.crankbench. Follow [release policy](RELEASING.md) for each runnable milestone.
+## Active work
 
-**Owner involvement** · Ask one to three high-level steering questions on every CrankHub prompt, including test submissions. See [AGENTS.md](../AGENTS.md). Continue independent technical work without waiting for optional answers. The owner prioritizes the CrankHub engine and loadable game format. Blacktide will eventually be a roguelite with random upgrades and unlockable ships. Defer that expansion while building the hub.
+[Phase 2](ROADMAP.md#next-playable-milestone) · CrankHub 0.5.0 build 6 is the first [offline arcade](HUB.md), with Pip, animated launcher and library art, Blacktide, Moonshift, sound and motion options and nine benchmarks. It installs alongside CrankBench. Use Bill B. and com.bruu.crankhub and follow [release policy](RELEASING.md). The two games are trusted and embedded. No external package loader or networking exists.
 
-**Product decisions** · Build a [playful mini-OS interface](HUB.md), pursue broad SDK coverage plus [physics, particles, animation and game AI](ARCHITECTURE.md), and produce [a cartridge and standalone Lua/C PDX in one command](GAME_BUILDS.md). These are plans. The example command and arcade concept are provisional. The owner will supply an extended Mini3D engine later. No 3D code is available yet.
+**Next independent task** · Use [Moonshift](../games/moonshift/README.md) to test bounded Lua memory and instruction limits before external loading. Verify timeout, allocation failure and cleanup in host tests. Replace hardwired bindings with a versioned subset and validate a provisional [local cartridge](CARTRIDGES.md) on the host. Keep one game payload for [both build targets](GAME_BUILDS.md). Ask before freezing the format or enabling external distribution. Remaining Phase 2 work includes sample playback, shared resource handles and hardware memory profiling.
 
-**Hardware result** · The owner beat Blacktide and enjoyed it. [One photographed run](BENCHMARK.md#blacktide-on-hardware--first-completed-run) showed 50 FPS average, 50 FPS low and a maximum 20 ms callback gap. No repeat required now. Next request should exercise switching games on one installation.
+**Hardware request** · Follow the [short playtest](../device/README.md#hardware-test). Check crank and D-pad selection, dock pause, game switching and a photo of the Moonshift result screen. The target is 50 FPS, minimum 30. The earlier [Blacktide victory](BENCHMARK.md#blacktide-on-hardware--first-completed-run) met 50 FPS on CrankBench. This new release has no hardware measurements yet.
 
-**Previous evidence** · Playdate 0.2.1 passed six checks. The 0.3.0 CSV passed all nine. See [results](BENCHMARK.md). For 64 enemies, Lua used 2.063 ms median frame work and 3.591 ms p99. All three pursuit cases had 20 ms median callback gaps. No additional 0.3.0 run is required.
-
-**Next independent task** · Extract input, fixed-step timing and session teardown from device/main.c. Keep the launcher separate from the session so the standalone entry point can use the same code. Test 100 switches between two trusted sessions on the host. Draft the [cartridge interface](CARTRIDGES.md) against these sessions and keep the format provisional. Ask the owner before freezing the format or enabling external distribution.
+**Owner decisions** · Prioritize the engine and loadable game format. Keep the playful mini-OS identity. Pursue broad SDK coverage plus native physics, particles, animation and game AI. The owner's extended Mini3D source will come later. Blacktide can grow into a roguelite with random upgrades and unlockable ships after the hub. Non-game apps are a future goal. The owner explicitly deferred the voice companion. No microphone, streaming or Codex integration work now.
 
 ## Verification
 
-- `make test` checks motion and pursuit parity, release safeguards, 30 repeated Blacktide sessions, defeat and eight seeded boss victories. Host Lua requested bytes return to zero.
-- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passes locally. LeakSanitizer cannot inspect processes in the restricted workspace. CI runs `make sanitize` with the defaults.
-- `make -j2 package` runs the mocked Linux module and builds the device ZIP with SDK 3.1.2. Smoke tests cover pause, retry, input, audio, results at simulated 25 FPS, benchmark reports and short writes. Total device RAM and performance after separating games from the engine remain open.
+- `make test` covers 100 host session switches, crank wraparound, framebuffer clipping, pause and retry, winning and losing both games, Lua errors, replay parity and release packaging rules.
+- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passes locally. LeakSanitizer cannot inspect processes in this restricted workspace. Lua requested bytes return to zero across switches. CI runs `make sanitize` with defaults.
+- `make -j2 package` builds with SDK 3.1.2 and runs the packaged Linux module with mock SDK callbacks including 100 game launches, synth cleanup, simulated 25 FPS, benchmark reports and short writes. The ZIP verifier checks launcher art and metadata.
+- `./build/test-hub --frames` captures the boot screen, library and Moonshift frames for visual review. Host timing and mock clocks cannot establish hardware performance.

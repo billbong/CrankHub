@@ -28,8 +28,6 @@ static float aim(Tide *g) {
 
 int main(int argc, char **argv) {
     capture=argc>1 && !strcmp(argv[1],"--frames");
-    tide_title(pixels,20);
-    save("build/title.pbm");
     Tide g;
     for (int i=0;i<30;i++) {
         assert(tide_start(&g,42));

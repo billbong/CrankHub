@@ -1,5 +1,6 @@
 #include <lua.h>
 #include "tide.h"
+#include "cart.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -26,7 +27,7 @@ static int move_all(lua_State *L) {
     return 0;
 }
 
-static void *track(void *ud, void *ptr, size_t old, size_t size) {
+void *lua_track(void *ud, void *ptr, size_t old, size_t size) {
     LuaMove *rt = ud;
     if (!ptr) old = 0; // Lua passes a type tag for new objects.
     if (!size) {
@@ -44,7 +45,7 @@ static void *track(void *ud, void *ptr, size_t old, size_t size) {
 
 int lua_begin(LuaMove *rt, World *w, int batch) {
     *rt = (LuaMove){0};
-    lua_State *L = rt->state = lua_newstate(track, rt);
+    lua_State *L = rt->state = lua_newstate(lua_track, rt);
     const char *source = batch ? "local move, crank = ...; move(crank)" : movement;
     if (!L || lua_load(L, reader, &source, "move", "t") != LUA_OK) return 0;
     if (batch) {
@@ -117,7 +118,7 @@ static const char chase[] =
 
 int lua_arena_begin(LuaMove *rt, const Arena *a) {
     *rt = (LuaMove){0};
-    lua_State *L = rt->state = lua_newstate(track, rt);
+    lua_State *L = rt->state = lua_newstate(lua_track, rt);
     const char *source = chase;
     if (!L || lua_load(L, reader, &source, "chase", "t") != LUA_OK) return 0;
     lua_createtable(L, ENEMIES * FIELDS, 0);
@@ -156,7 +157,7 @@ int wave_start(LuaMove *rt) {
 #include "waves.inc"
     ;
     *rt = (LuaMove){0};
-    lua_State *L = rt->state = lua_newstate(track, rt);
+    lua_State *L = rt->state = lua_newstate(lua_track, rt);
     return L && lua_load(L, reader, &source, "blacktide", "t") == LUA_OK;
 }
 

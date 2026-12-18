@@ -1,6 +1,7 @@
-name=CrankBench
+name=CrankHub
 author=Bill B.
-description=Blacktide survival shooter and runtime benchmarks
-bundleID=com.bruu.crankbench
-version=0.4.0
-buildNumber=5
+description=A pocket arcade with Blacktide and Moonshift
+bundleID=com.bruu.crankhub
+version=0.5.0
+buildNumber=6
+imagePath=launcher

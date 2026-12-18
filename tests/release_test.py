@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from zipfile import ZipFile
-from release import IDENTITY, bump, validate, verify
+from release import ART, IDENTITY, bump, validate, verify
 
 
 class ReleaseTests(unittest.TestCase):
@@ -28,15 +28,20 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "game.zip"
             with ZipFile(path, "w") as archive:
-                archive.writestr("CrankBench.pdx/pdxinfo", "".join(
+                archive.writestr("CrankHub.pdx/pdxinfo", "".join(
                     f"{k}={v}\n" for k, v in self.current.items()))
-                archive.writestr("CrankBench.pdx/pdex.bin", b"Playdate PDX")
-                archive.writestr("CrankBench.pdx/LUA-LICENSE.txt", b"fixture")
+                archive.writestr("CrankHub.pdx/pdex.bin", b"Playdate PDX")
+                archive.writestr("CrankHub.pdx/LUA-LICENSE.txt", b"fixture")
+            with self.assertRaises(ValueError):
+                verify(path, self.current)
+            with ZipFile(path, "a") as archive:
+                for name in ART:
+                    archive.writestr("CrankHub.pdx/" + name, b"Playdate IMG")
             verify(path, self.current)
             with self.assertRaises(ValueError):
                 verify(path, self.old)
             with ZipFile(path, "a") as archive:
-                archive.writestr("CrankBench.pdx/pdex.so", b"simulator")
+                archive.writestr("CrankHub.pdx/pdex.so", b"simulator")
             with self.assertRaises(ValueError):
                 verify(path, self.current)
 

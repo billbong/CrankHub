@@ -1,0 +1,19 @@
+#ifndef HUB_ARCADE_H
+#define HUB_ARCADE_H
+#include "world.h"
+
+#include "input.h"
+typedef enum { BOOT, LIBRARY, OPTIONS, LAUNCH_ERROR } Page;
+typedef enum { STAY, PLAY, BENCHMARK } Action;
+typedef struct {
+    Page page;
+    GameId selected;
+    unsigned animation, boot;
+    int offset, option, mute, still, click, tracking;
+    float last_angle, turn;
+} Arcade;
+Action browse(Arcade *a, Input in);
+void home(Arcade *a, int error);
+void arcade_draw(const Arcade *a, uint8_t *pixels);
+void launcher_art(uint8_t *pixels, int width);
+#endif

@@ -7,13 +7,14 @@ $(error Set LUA_SRC to the absolute path of lua-5.4.8/src)
 endif
 HEAP_SIZE = 8388208
 STACK_SIZE = 61800
-PRODUCT = CrankBench.pdx
+PRODUCT = CrankHub.pdx
 CORE := $(abspath ../src)
 UINCDIR = build $(CORE) $(LUA_SRC)
 ULIBS = -lm
 LUA_CORE := lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject \
             lopcodes lparser lstate lstring ltable ltm lundump lvm lzio
-SRC = main.c $(CORE)/tide.c $(CORE)/tide_draw.c $(CORE)/arena.c $(CORE)/arena_vm.c $(CORE)/world.c $(CORE)/vm.c $(CORE)/lua_move.c \
+SRC = main.c $(CORE)/session.c $(CORE)/arcade.c $(CORE)/ink.c $(CORE)/cart.c \
+      $(CORE)/tide.c $(CORE)/tide_draw.c $(CORE)/arena.c $(CORE)/arena_vm.c $(CORE)/world.c $(CORE)/vm.c $(CORE)/lua_move.c \
       $(addprefix $(LUA_SRC)/,$(addsuffix .c,$(LUA_CORE)))
 include $(SDK)/C_API/buildsupport/common.mk
 # The benchmark uses a fixed hash seed, no wall clock, POSIX I/O or C++ unwinding.
@@ -35,3 +36,18 @@ build/waves.inc: ../games/blacktide/waves.lua ../scripts/embed-lua.py
 	mkdir -p build
 	python3 ../scripts/embed-lua.py $< $@
 build/$(CORE)/lua_move.o build/pdex.$(DYLIB_EXT): build/waves.inc
+
+build/moon.inc: ../games/moonshift/main.lua ../scripts/embed-lua.py
+	mkdir -p build
+	python3 ../scripts/embed-lua.py $< $@ --bytes
+build/$(CORE)/cart.o build/pdex.$(DYLIB_EXT): build/moon.inc
+build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h)
+
+# Render launch assets on the build host, then compile them with pdc.
+build/art: ../scripts/launcher.c $(CORE)/arcade.c $(CORE)/ink.c $(wildcard $(CORE)/*.h)
+	mkdir -p build
+	cc -std=c11 -O2 -I$(CORE) ../scripts/launcher.c $(CORE)/arcade.c $(CORE)/ink.c -lm -o $@
+.PHONY: launcher
+launcher: build/art
+	python3 ../scripts/launcher.py build/art Source/launcher
+all: launcher

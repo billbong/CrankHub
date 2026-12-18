@@ -14,7 +14,7 @@ The hub owns the system menu and all device access. Start one game at a time. Pa
 
 ## Order of proof
 
-1. Switch two trusted built-in sessions through one lifecycle. Alternate them 100 times on the host. Check that tracked allocations and live handles return to baseline and no held input, sound or timers leak across games.
+1. Verified on the host in 0.5.0. Switch two trusted built-in sessions through one lifecycle. Alternate them 100 times on the host. Check that tracked allocations and live handles return to baseline and no held input, sound or timers leak across games.
 2. Build two small packages with different mechanics using the same API. Reject invalid lengths, unsupported versions, missing assets and excessive resource requests before starting. Set memory and execution budgets and test runaway scripts. Keep test packages local and trusted.
 3. On the same installed PDX, replace one package with a revision changing a visible rule and an asset. Reboot offline. Confirm the new behavior, an unchanged second game and separate saves. Reject a truncated update and retain the working copy.
 4. Only after the local proof, discuss format stability and catalog ownership with the owner. Use the same validation for staged HTTPS downloads, with publisher authentication before activation.

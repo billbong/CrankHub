@@ -1,17 +1,21 @@
-# CrankHub interface
+# CrankHub · pocket arcade
 
-**Owner direction** · Make CrankHub feel like a small, playful operating system inside one Playdate application. Give the crank a visible purpose and each game its own personality. The interaction below is a first design proposal.
+CrankHub 0.5.0 is a local arcade for Playdate. The owner wants a playful miniature operating system. Pip, a small wind-up cabinet with a blinking face, is its mascot. The logo, launcher card, icon, launch image and skippable boot animation share the same drawing code. See [arcade.c](../src/arcade.c) and the [launcher builder](../scripts/launcher.py).
 
-## First playable idea · a mechanical arcade
+## Controls
 
-A miniature monochrome arcade fills the 400 × 240 display. Each installed game has its own cabinet. Turning the crank moves the row past a fixed viewing window. Turn slowly to inspect one cabinet at a time or spin to travel across the collection. A short click marks each stop. The D-pad works with the crank docked.
+| Where | Interaction |
+| --- | --- |
+| Library | Turn the crank roughly 65 degrees or press Left or Right to switch cabinets. A plays. B opens options. |
+| Options | Up or Down selects an item. A toggles sound or menu motion, or starts the benchmarks. B returns. Settings last until the app exits. |
+| [Blacktide](../games/blacktide/README.md) | D-pad moves, crank aims, cannon fires automatically. Press Left or Right to refit. |
+| [Moonshift](../games/moonshift/README.md) | Crank moves the catcher. A widens the shield briefly. |
+| Either game | Dock to pause. Undock to resume. A retries after a run. B closes the game and restores its cabinet. |
 
-The selected cabinet comes alive. Blacktide's lighthouse sweeps the water while a tentacle curls around the marquee. A second game gets a different silhouette and animation. Press A and the cabinet screen expands into the game. Returning to the library brings the player back to the same cabinet. Make the transition interruptible so an experienced player can launch immediately.
+## Constraints
 
-## Interaction and performance
+A rotating lighthouse beam and rising tentacles identify Blacktide. Satellites orbit a ringed planet on Moonshift's cabinet. Only the selected preview animates. The renderer draws both in native code with no active game or preview Lua state. The device's reduced-flashing preference starts the menu with motion reduced. Selecting a game launches it immediately.
 
-- Start in the offline library. Keep installed games playable while the catalog is unavailable. Leave room for a download desk and settings as later destinations.
-- Show a legible title and launch hint at rest. Use silhouettes, white space and outlines to keep the selection readable on the physical display. Support quiet, reduced-motion navigation.
-- Preview only the selected game with bounded artwork or a short animation. Browsing never executes game scripts. Use a static cover when no preview is available.
-- Release preview resources before allocating the active game. Preserve the selected game ID and restore it on exit. Measure scrolling, launch latency and memory across repeated switches.
-- Prototype with two local games first. Test crank and D-pad selection, immediate launch, return to the same selection and recovery from a failed launch. No catalog or 3D dependency is needed for this test.
+The [session layer](../src/session.c) owns the active game. The two built-in games share one memory slot. Each session has a fresh Lua state. Closing a game checks tracked allocations, clears its session and frees the synth. Game input uses a sampled snapshot and a fixed 20 ms clock with at most four catch-up ticks. The device discards held movement on entry and resets the crank reference on return.
+
+Both titles ship with the application. No updates, downloads, catalog, account or app installation are implemented inside the arcade yet. See [the next milestone](ROADMAP.md#next-playable-milestone).

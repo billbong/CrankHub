@@ -8,18 +8,21 @@ HEADERS := build/waves.inc $(wildcard src/*.h)
 build/bench: $(SRC) $(HEADERS) Makefile
 	@mkdir -p build
 	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o $@
-test: build/bench build/test-tide
+test: build/bench build/test-tide build/test-hub
+	./build/test-hub
 	./build/test-tide
 	python3 tests/check.py ./build/bench
 	PYTHONPATH=scripts python3 tests/release_test.py
 bench: build/bench
 	@./build/bench
-sanitize: build/waves.inc
+sanitize: build/waves.inc build/moon.inc
 	@mkdir -p build
 	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o build/sanitize
 	python3 tests/check.py ./build/sanitize
-	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(TIDE_SRC) $(LUA_LIBS) -lm -o build/tide-sanitize
+	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(TIDE_SRC) tests/tide.c $(LUA_LIBS) -lm -o build/tide-sanitize
 	./build/tide-sanitize
+	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(HUB_SRC) $(LUA_LIBS) -lm -o build/hub-sanitize
+	./build/hub-sanitize
 device:
 	$(MAKE) -C device all
 clean:
@@ -44,6 +47,14 @@ build/waves.inc: games/blacktide/waves.lua scripts/embed-lua.py
 	@mkdir -p build
 	@python3 scripts/embed-lua.py $< $@
 
-TIDE_SRC = src/tide.c src/tide_draw.c src/lua_move.c src/world.c tests/tide.c
-build/test-tide: $(TIDE_SRC) $(HEADERS) Makefile
-	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(TIDE_SRC) $(LUA_LIBS) -lm -o $@
+TIDE_SRC = src/tide.c src/tide_draw.c src/ink.c src/lua_move.c src/world.c
+HUB_SRC = $(TIDE_SRC) src/session.c src/arcade.c src/cart.c tests/hub.c
+build/test-tide: $(TIDE_SRC) tests/tide.c $(HEADERS) Makefile
+	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(TIDE_SRC) tests/tide.c $(LUA_LIBS) -lm -o $@
+
+build/moon.inc: games/moonshift/main.lua scripts/embed-lua.py
+	@mkdir -p build
+	@python3 scripts/embed-lua.py $< $@ --bytes
+
+build/test-hub: $(HUB_SRC) $(HEADERS) build/moon.inc Makefile
+	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(HUB_SRC) $(LUA_LIBS) -lm -o $@

@@ -21,8 +21,12 @@ Install one hub on a Playdate. Browse an independent catalog over Wi-Fi, downloa
 - **Games must be fun on their own.** The [first reference game](../games/blacktide/README.md) is a top-down survival shooter. Move with the left thumb, aim with the right hand on the crank and fire automatically. It exercises the platform without defining every future game's genre.
 - **Codex is the authoring workflow.** A fresh session should be able to create and test a game from examples, documented capabilities, runnable checks and the repository handoff. The owner guides major choices.
 
+## Long-term apps
+
+The owner wants room for non-game apps using the same lifecycle. Keep the current work focused on games. One future idea is an optional pet-like companion that streams voice commands to the owner's own server running Codex. The owner explicitly deferred this idea. Do not start microphone capture, streaming, server integration or agent actions now. Pip is a local visual mascot only.
+
 ## Keep the project on course
 
-CrankBench is a test application. GitHub Releases distribute the current installable builds. The eventual hub will fetch compatible games directly over HTTPS. Keep releases and the in-hub catalog separate. Each benchmark should resolve a question about real games, and each engine feature should help a game or the library.
+CrankHub now has a local offline arcade. CrankBench remains the earlier benchmark app. GitHub Releases distribute the current installable builds. The eventual hub will fetch compatible games directly over HTTPS. Keep releases and the in-hub catalog separate. Each benchmark should resolve a question about real games, and each engine feature should help a game or the library.
 
 Read [STATUS](STATUS.md) for what exists today, [ROADMAP](ROADMAP.md) for milestones and [ARCHITECTURE](ARCHITECTURE.md) for technical boundaries. Update this document when the owner changes the goals.

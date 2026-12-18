@@ -1,4 +1,4 @@
-"""CrankBench version policy, release gate and verified GitHub upload."""
+"""CrankHub version policy, release gate and verified GitHub upload."""
 import argparse
 import hashlib
 import re
@@ -8,8 +8,10 @@ from pathlib import Path
 from zipfile import ZipFile
 
 INFO = Path("device/Source/pdxinfo")
-IDENTITY = {"name": "CrankBench", "author": "Bill B.", "bundleID": "com.bruu.crankbench"}
-FILES = ("pdex.bin", "pdxinfo", "LUA-LICENSE.txt")
+IDENTITY = {"name": "CrankHub", "author": "Bill B.", "bundleID": "com.bruu.crankhub",
+            "imagePath": "launcher"}
+ART = ("launcher/icon.pdi", "launcher/card.pdi", "launcher/launchImage.pdi")
+FILES = ("pdex.bin", "pdxinfo", "LUA-LICENSE.txt", *ART)
 
 
 def parse(text):
@@ -62,6 +64,9 @@ def verify(path, meta):
             raise ValueError("Expected exactly one top-level game.pdx folder and its device files")
         if archive.testzip() or any(not item.file_size for item in archive.infolist()):
             raise ValueError("Empty file or invalid CRC")
+        for name in ART:
+            if not archive.read(root + name).startswith(b"Playdate IMG"):
+                raise ValueError(f"Bad launcher art: {name}")
         packaged = parse(archive.read(root + "pdxinfo").decode())
         if any(packaged.get(k) != v for k, v in meta.items()):
             raise ValueError("Stale or inconsistent packaged pdxinfo")
@@ -91,6 +96,8 @@ def publish(meta):
     checksum = hashlib.sha256(path.read_bytes()).hexdigest()
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
+             "Crank a cabinet into view or use Left/Right. A plays, B returns to the arcade. "
+             "B in the library opens options. This offline prototype includes Blacktide and Moonshift.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256 `{checksum}`")
     subprocess.run(["gh", "release", "create", tag, str(path), "--target", commit,

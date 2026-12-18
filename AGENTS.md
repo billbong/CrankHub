@@ -18,7 +18,7 @@ The owner delegates routine implementation, sequencing, testing and internal too
 
 ## Release policy
 
-The owner authorizes a GitHub Release for every finished runnable phase or version. Follow [RELEASING](docs/RELEASING.md). Use author `Bill B.` and stable `com.bruu.<gamename>` identity. CrankBench is `com.bruu.crankbench`. Increment buildNumber by one and advance MAJOR.MINOR.PATCH by at least a patch for each new build distributed to users. Verify the downloadable ZIP and link it directly. Keep generated assets outside Git. Upload to a personal Playdate account remains a separate user action.
+The owner authorizes a GitHub Release for every finished runnable phase or version. Follow [RELEASING](docs/RELEASING.md). Use author `Bill B.` and stable `com.bruu.<gamename>` identity. CrankHub is `com.bruu.crankhub`. Earlier CrankBench builds used `com.bruu.crankbench`. Increment buildNumber by one and advance MAJOR.MINOR.PATCH by at least a patch for each new build distributed to users. Verify the downloadable ZIP and link it directly. Keep generated assets outside Git. Upload to a personal Playdate account remains a separate user action.
 
 ## Working conventions
 
@@ -27,6 +27,7 @@ The owner authorizes a GitHub Release for every finished runnable phase or versi
 - Keep benchmark workloads deterministic. Validate the reference independently when changing a golden value. Explain workload changes and version the results. Keep timings out of pass/fail criteria on shared hosts.
 - Design for the [playful hub](docs/HUB.md) and [one-command game builds](docs/GAME_BUILDS.md). Keep game logic independent of the launcher. Expose reusable native operations through a common versioned Lua API for both targets. Distinguish plans from working commands.
 - Use bounded storage in frame loops. Measure before optimizing. Document allocation lifetime and teardown when adding a resource. Do not mix the SDK Lua state with embedded Lua.
+- Future apps are in scope long term. The voice companion is deferred by the owner. Keep Pip local.
 - Only trusted, built-in programs are accepted today. No remote execution or arbitrary filesystem access. See the architecture for future cartridge requirements.
 - Keep SDKs, toolchains, credentials, generated binaries and local paths out of Git. The repository is public. Do not redistribute Panic's SDK.
 - Run `make test` and `make sanitize` after code changes. Run `make smoke` after platform changes when the SDK is available. If a check cannot run, record the exact gap. Use `git diff --check` and inspect the staged diff.

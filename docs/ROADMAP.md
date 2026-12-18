@@ -15,7 +15,11 @@ The first end-to-end milestone is a single installed hub that downloads two orig
 
 ## Next playable milestone
 
-The owner prioritizes the engine and loadable games. First demonstrate the [library](HUB.md) switching between two trusted games on one device, with repeatable cleanup. Keep the game lifecycle independent of the menu so the standalone host can reuse it. Then use the [local cartridge prototype](CARTRIDGES.md) to replace a game without rebuilding the PDX. Prove offline launch and recovery before adding the HTTPS catalog. Keep Blacktide as a regression case. Its planned roguelite progression can follow later.
+CrankHub 0.5.0 delivers a [local arcade](HUB.md), two playable built-in games and a shared session layer. Hardware verification is open. Phase 2 still needs resource budgets, broader input and graphics operations, sample playback and device memory measurements.
+
+Use [Moonshift](../games/moonshift/README.md) for the first [local cartridge prototype](CARTRIDGES.md). Prove an independent package can change a visible rule and asset on the same installed PDX. Test failure recovery and match the [standalone build](GAME_BUILDS.md) before the HTTPS catalog. Keep Blacktide as a regression case. Its planned roguelite progression can follow later.
+
+The owner supports non-game apps in the long term. The [voice companion](VISION.md#long-term-apps) is explicitly deferred.
 
 ## Phase 1 work queue
 

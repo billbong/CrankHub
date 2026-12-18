@@ -32,7 +32,6 @@ void tide_stop(Tide *g);
 void tide_tick(Tide *g, int dx, int dy, float angle);
 void tide_refit(Tide *g, int right);
 void tide_draw(const Tide *g, uint8_t *pixels, int docked);
-void tide_title(uint8_t *pixels, unsigned time);
 int wave_start(LuaMove *rt);
 int wave_next(LuaMove *rt, int wave, int time, int event, int *out);
 #endif

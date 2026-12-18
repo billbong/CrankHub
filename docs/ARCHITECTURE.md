@@ -2,13 +2,17 @@
 
 ## Accepted · C owns the game loop
 
-Register a native callback during `kEventInit`. This bypasses the system Lua context. The experiment links a separate Lua core as native code and creates its state for Lua benchmark cases or a Blacktide run. Isolate Lua headers from SDK headers because both declare Lua types. The C engine owns the hardware, clock, memory, input and rendering.
+Register a native callback during `kEventInit`. This bypasses the system Lua context. The experiment links a separate Lua core as native code and creates a fresh state for each active game or Lua benchmark case. Isolate Lua headers from SDK headers because both declare Lua types. The C engine owns the hardware, clock, memory, input and rendering.
 
 ## Accepted · one hub, many original games
 
 One PDX is installed once. Store future cartridges in the hub's writable data directory. Each game targets a versioned subset of engine operations. Keep portable game state separate from resource handles. Close audio, release handles and discard the game arena on exit. The system menu belongs to the hub.
 
 Planned game lifecycle: initialize, process fixed ticks using a sampled input snapshot, draw, pause/resume, save and close. A native batch API should make expensive work possible without hundreds of crossings per frame. Prioritize crank and buttons, 1-bit drawing, sprites, collision, audio and scoped saves. Add accelerometer, microphone, networking and other capabilities explicitly when needed.
+
+## Implemented · first shared sessions
+
+[CrankHub 0.5.0](HUB.md) uses a native shell, a shared [framebuffer renderer](../src/ink.c) and a [fixed-step session](../src/session.c) independent of library navigation. The device owns sound, buttons and crank sampling. Blacktide runs native simulation with embedded Lua spawn rules. [Moonshift](../games/moonshift/README.md) puts update and draw in Lua using a small prototype C API. The loader only receives trusted text embedded at build time. Its protected calls catch errors but cannot stop runaway scripts or enforce memory budgets yet.
 
 ## Accepted · broad Lua API with native services
 
