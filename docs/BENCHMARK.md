@@ -85,7 +85,7 @@ An independent Python reference produces 218 respawns and a rolling digest of `7
 
 ### Linux host · 2026-12-18
 
-[18 raw runs](results/linux-x86_64-v3.csv) with GCC 14.2, -O2 and embedded Lua 5.4.8. Each runtime starts two repetitions. The host empty probe is a pair of monotonic clock reads. The table shows medians of run medians in microseconds. Shared host scheduling affected tail samples. Device results remain pending for this workload.
+[18 raw runs](results/linux-x86_64-v3.csv) with GCC 14.2, -O2 and embedded Lua 5.4.8. Each runtime starts two repetitions. The host empty probe is a pair of monotonic clock reads. The table shows medians of run medians in microseconds. Shared host scheduling affected tail samples. A separate device capture follows below.
 
 | Mode | Logic | Sync | Frame | Lua peak (bytes) |
 | --- | ---: | ---: | ---: | ---: |
@@ -94,3 +94,27 @@ An independent Python reference produces 218 respawns and a rolling digest of `7
 | ai_lua | 3.260 | 2.143 | 6.264 | 11162 |
 
 The local combined ARM build uses 123,004 bytes of text, 708 bytes of data and 29,432 bytes of BSS. Most sample storage belongs to the instrumentation. These values do not measure total runtime memory.
+
+### Playdate · 0.3.0 build 4 · 2026-12-18
+
+One owner-supplied [0.3.0](https://github.com/billbong/CrankHub/releases/tag/v0.3.0) device run in fixed order. Model revision and firmware were not supplied. The device checker validated all nine rows. Motion produced `d23973d1` in all six cases. Pursuit produced `7f24e21b` in all three. The summary below is derived from the measurements. All time columns use microseconds except the last column, which uses milliseconds.
+
+| Mode | Logic p50 | Sync p50 | Frame p50 | Frame p95 | Frame p99 | Frame max | Lua peak (bytes) | Gap p50 / p99 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| native | 75 | — | 227 | 1193 | 1576 | 1738 | 0 | 20 / 20 |
+| vm | 150 | — | 320 | 1260 | 1752 | 2357 | 0 | 20 / 20 |
+| lua54 | 6492 | — | 6773 | 7977 | 8497 | 8860 | 17137 | 26 / 28 |
+| vm_batch | 77 | — | 226 | 1197 | 1597 | 1747 | 0 | 20 / 20 |
+| lua_batch | 152 | — | 390 | 1283 | 1704 | 2663 | 3798 | 20 / 20 |
+| lua_export | 1275 | — | 1522 | 2464 | 2814 | 3494 | 17137 | 26 / 28 |
+| ai_c | 36 | 4 | 150 | 1076 | 1619 | 1641 | 0 | 20 / 20 |
+| ai_vm | 192 | 4 | 299 | 1218 | 1793 | 2430 | 0 | 20 / 20 |
+| ai_lua | 1539 | 407 | 2063 | 3203 | 3591 | 4189 | 9186 | 20 / 20 |
+
+Motion includes four ticks per callback. Its sync field is unused. Lua export skips movement inside its timed region but still advances the simulation before each measurement. The Lua batch median of 152 µs for movement was close to the previous run's 151 µs. Full Lua movement including transfer took 6,492 µs this time, versus 7,811 µs previously. The 42.7× ratio between motion logic medians in 0.3.0 describes this particular change in loop ownership and transfer cost.
+
+Pursuit uses one tick per callback. The Lua logic median was 1,539 µs plus a separately measured median of 407 µs for copying 256 fields. The measured frame median was 2,063 µs and p99 was 3,591 µs, about 10.3% and 18.0% of a 20 ms budget. Percentiles of separate components are not additive. The maximum measured Lua work time was 4,189 µs. Actual callback gaps for C and VM reached 21 ms and Lua reached 20 ms. Display work, other game systems, assets and sustained loads still need full-game tests.
+
+The empty probe had a median of 1 µs in every case and maxima from 1,002 to 1,011 µs. The pursuit empty p99 was 3–8 µs. This shows that occasional millisecond spikes occur even without game work. It does not identify their cause or explain every slow tick. Retain the raw percentiles without subtracting a fixed correction.
+
+Lua's pursuit state initialized in 11,182 µs and its allocator requested at most 9,186 bytes. The counter excludes linked code, stack, engine resources and allocator overhead. These values alone cannot settle the memory budget.

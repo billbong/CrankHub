@@ -6,6 +6,12 @@
 2. Read [ROADMAP](docs/ROADMAP.md) and the relevant [architecture decisions](docs/ARCHITECTURE.md). Use [the benchmark skill](.agents/skills/crankhub-benchmark/SKILL.md) for measurement work.
 3. Pick the first unblocked task in STATUS unless the user gives a different priority. A device is only required for hardware conclusions. Keep improving the host tests when hardware is unavailable.
 
+## Involve the owner on every CrankHub prompt
+
+For every CrankHub prompt, including test uploads, status checks and small changes, ask the owner **one to three brief, high-level steering questions**. Use German when the owner writes in German. Include the questions in the reply or ask them during the turn, once in total. Lead with the requested answer or result. Offer a specific recommendation and the practical trade-off when useful.
+
+Focus on decisions that shape the product, such as which games to prioritize, the authoring experience, compatibility, performance targets or who can publish. Check the latest conversation and docs/STATUS.md for answers first. Avoid repeating settled questions, asking the owner to choose routine implementation details or making independent work wait for optional input. Record accepted decisions and remaining open choices in the relevant project documents. A suggestion or silence does not settle a critical decision.
+
 ## Decision ownership
 
 The owner delegates routine implementation, sequencing, testing and internal tooling. Ask before consequential commitments such as selecting the final runtime or language, freezing the cartridge format or enabling an external distribution service. Bring measurements, alternatives and a recommendation. Continue independent work while awaiting a decision. Coordinate hardware requests around a versioned ZIP with a short test and one clear way to return evidence.

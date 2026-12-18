@@ -18,6 +18,21 @@ Native C is the reference. Lua offers an existing language, tooling and flexible
 
 In the first 0.2.1 hardware capture, direct C movement and one VM call into that same loop both took 73 microseconds at the median. One Lua call into that loop took 151 microseconds. Keep a batch API in the design. These numbers say little about individual game decisions, which motivates [the pursuit workload](BENCHMARK.md). The language choice remains open for the owner.
 
+## Proposed · C engine and downloadable Lua games
+
+The 0.3.0 [hardware results](BENCHMARK.md) favor a C engine with an embedded Lua runtime as the first downloadable game format. This recommendation awaits the owner's choice. Keep the experimental VM as a comparison during memory profiling. Defer a custom language unless representative games expose a bottleneck that native batch operations cannot resolve.
+
+| Component | Proposal | Distribution |
+| --- | --- | --- |
+| Engine and reusable fast operations | Native C for input, rendering, collision, audio, object pools and batch simulation | Linked into the hub PDX |
+| Individual games | Lua for rules, level progression, triggers and rare decisions, plus assets and data | Versioned cartridge over HTTPS once the loader is ready |
+| Native games or specialized C functions | Optional static implementations behind the same engine interface | Hub update or separately built PDX |
+| Downloadable games authored in C | Consider a portable target and interpreter only if source-language support is important | Separate feasibility and performance study |
+
+Expose the same C operations to Lua through handles and bounded calls. A game can configure enemy behavior once and submit a group update each tick. Keep frequent state on the engine side and send events back for decisions. A new mechanic expressible with existing operations can ship in a cartridge. Adding a native operation requires a new hub build.
+
+The SDK documents startup of a linked device binary and writes to the game's data folder. It provides no documented general-purpose native plug-in loader for downloaded games. Supporting C inside the installed application and accepting arbitrary native binaries over the network are separate capabilities. The current benchmark runs only trusted, built-in code. No network loader has been enabled.
+
 ## Planned · transport and trust
 
 Use HTTPS with user permission for one origin. Stream into a bounded staging area. Validate lengths, offsets, identifiers, compatibility, resource limits and a signed manifest covering payload hashes before activation. Keep the last working version recoverable. Separate versioned game data from persistent saves.
