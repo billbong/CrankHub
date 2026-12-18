@@ -13,7 +13,7 @@ UINCDIR = $(CORE) $(LUA_SRC)
 ULIBS = -lm
 LUA_CORE := lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject \
             lopcodes lparser lstate lstring ltable ltm lundump lvm lzio
-SRC = main.c $(CORE)/world.c $(CORE)/vm.c $(CORE)/lua_move.c \
+SRC = main.c $(CORE)/arena.c $(CORE)/arena_vm.c $(CORE)/world.c $(CORE)/vm.c $(CORE)/lua_move.c \
       $(addprefix $(LUA_SRC)/,$(addsuffix .c,$(LUA_CORE)))
 include $(SDK)/C_API/buildsupport/common.mk
 # The benchmark uses a fixed hash seed, no wall clock, POSIX I/O or C++ unwinding.

@@ -1,16 +1,16 @@
 # Handoff · 2026-12-18
 
-**Active phase:** 1. P1.2 complete on host and packaged as CrankBench 0.2.1 (build 3, Bill B., com.bruu.crankbench). The previous dev.crankhub.bench installation has a separate data directory. See [release policy](RELEASING.md). No runtime decision. The owner will test on a physical Playdate. Ask before committing to a runtime or language.
+**Active phase:** P1.3 tested on host and packaged as CrankBench 0.3.0, build 4. Author Bill B. and bundle ID com.bruu.crankbench. Follow [release policy](RELEASING.md) for every runnable milestone.
 
-**Next independent task:** P1.3 in [ROADMAP](ROADMAP.md). Preserve the six-case motion test. Design a second replay with branching enemy decisions, cooldowns and spawning. Start with the C reference and test vectors. Ensure comparable loop ownership, arithmetic and observable outcomes across C, VM and Lua. Add a timer control and p99 instrumentation. Avoid building a general compiler yet.
+**Evidence received:** The first physical Playdate run, 0.2.1, passed all six checks. The screenshot matched the validated CSV. [Results and interpretation](BENCHMARK.md) support a native batch API. The owner has not chosen a final runtime. Consult them before committing to one.
 
-**When hardware data arrives:** Identify the version. For 0.2.0 and 0.2.1 expect six rows and all OK. If a CSV is available run `python3 scripts/check-device.py <path>`. If a photo is available transcribe the pairs in microseconds, flag unclear digits and record the firmware if known. Compare Lua batch and VM batch to C. Lua copy excludes the movement step. Store validated device evidence separately from host results. Investigate any FAIL or crash before interpreting timings.
+**Next hardware input:** Ask for one 0.3.0 CSV or a photo of the Pursuit table. Check `python3 scripts/check-device.py <path>`. Expect six motion and three pursuit rows. Compare timer probes, logic, sync, frame and callback gaps. Investigate failed digests before timing. If a capture arrives, record the derived measurements and version separately from host observations. Keep private captures out of Git.
 
-## Evidence
+**Next independent task:** P1.4 in [ROADMAP](ROADMAP.md). Build isolated ARM variants for C, VM and Lua. Preserve common gameplay and measure standalone binary and ELF sizes, static storage and memory highs separately. Start repeated start/stop checks and an interactive crank trace. No compiler or network loader yet.
 
-- `make test` passed. Six modes, identical state and pixels across 1,320 ticks, 36 timed runs. [Results and raw CSV](BENCHMARK.md).
+## Verification
+
+- `make test` passed. Six motion cases and three pursuit cases, 54 timed host runs. The 660-tick pursuit replay matched an independent oracle with 218 respawns and identical state and pixels across the runtimes.
 - `ASAN_OPTIONS=detect_leaks=0 make sanitize` passed. LeakSanitizer cannot inspect processes in this restricted workspace. Lua requested bytes returned to zero.
-- `make package` passed using Playdate SDK 3.1.2 and ARM GCC 14.2.1. Mock Linux module tests cover early exit during Lua, normal results, CSV validation and short writes. [Setup and test guide](../device/README.md).
-- No graphical simulator or physical Playdate run yet. Device timing, total memory, display layout and real file I/O remain unverified.
-
-Only trusted built-in programs run today. See [architecture](ARCHITECTURE.md) for future cartridge requirements.
+- `make package` passed using Playdate SDK 3.1.2 and ARM GCC 14.2.1. Mock Linux module tests cover early exit, CSV validation, page switching and short writes. [Setup and test guide](../device/README.md).
+- No graphical simulator or physical Playdate run of 0.3.0 yet. Real device pacing, tail timing, new display and total RAM remain unverified.

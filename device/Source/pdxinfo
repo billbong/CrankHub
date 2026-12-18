@@ -2,5 +2,5 @@ name=CrankBench
 author=Bill B.
 description=Phase 1 runtime comparison
 bundleID=com.bruu.crankbench
-version=0.2.1
-buildNumber=3
+version=0.3.0
+buildNumber=4

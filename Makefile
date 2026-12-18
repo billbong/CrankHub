@@ -2,7 +2,7 @@ CC ?= cc
 LUA_CFLAGS ?= $(shell pkg-config --cflags lua5.4)
 LUA_LIBS ?= $(shell pkg-config --libs lua5.4)
 FLAGS := -std=c11 -Wall -Wextra -Wpedantic -Werror -Isrc
-SRC := src/world.c src/vm.c src/lua_move.c src/host.c
+SRC := src/arena.c src/arena_vm.c src/world.c src/vm.c src/lua_move.c src/host.c
 HEADERS := $(wildcard src/*.h)
 .PHONY: test bench sanitize clean device
 build/bench: $(SRC) $(HEADERS) Makefile
@@ -32,3 +32,7 @@ smoke: device
 .PHONY: package
 package: smoke
 	python3 scripts/package.py
+
+.PHONY: arena
+arena: build/bench
+	@./build/bench --arena

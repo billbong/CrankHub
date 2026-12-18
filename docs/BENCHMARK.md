@@ -30,7 +30,22 @@ Peak Lua allocator demand was 19,077 bytes. Shared-host timings can fluctuate. T
 
 ## Device results
 
-Pending. For each pass record revision, physical model, OS, SDK, compiler, order, mode, digest, init time, logic and frame percentiles, Lua peak and anomalies. See [device instructions](../device/README.md).
+### Playdate · 0.2.1 build 3 · 2026-12-18
+
+One owner-supplied run. The screenshot and CSV agreed on every visible value. Six matching final digests, `d23973d1`. Device revision and OS were not supplied. [Release](https://github.com/billbong/CrankHub/releases/tag/v0.2.1) built with SDK 3.1.2. Values below are microseconds except the last column. Rows are in execution order.
+
+| Mode | Init | Logic p50 | Logic p95 | Frame p50 | Frame p95 | Lua heap peak (bytes) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| native | 1582 | 73 | 1024 | 223 | 1177 | 0 |
+| vm | 203 | 148 | 1113 | 321 | 1262 | 0 |
+| lua54 | 12364 | 7811 | 9451 | 8061 | 9690 | 17137 |
+| vm_batch | 201 | 73 | 1034 | 231 | 1186 | 0 |
+| lua_batch | 4500 | 151 | 1137 | 308 | 1301 | 3798 |
+| lua_export | 11387 | 1239 | 1909 | 1441 | 2283 | 17137 |
+
+The Lua batch logic median was about 52 times faster than the table-based movement plus transfer for this workload. The whole timed frame ratio was about 26. The direct C and VM batch logic medians were equal. The non-batch VM still uses a C outer loop. Several p95 values exceed their medians by roughly 1 ms. The origin is unknown. The capture alone cannot identify timer noise, interrupts or other causes. Compare with the new empty probe and repeat before attributing the gaps.
+
+The prior test executed four timed ticks per display update. Frame time excludes presentation. Do not convert these medians into actual displayed FPS.
 
 ## CrankBench 0.2.0 · batch calls and coordinate transfer
 
@@ -53,4 +68,29 @@ In `lua_export` the original Lua loop runs **before** timing starts. The logic t
 
 Coordinate export alone took about 2.9 microseconds at the median. Moving the whole loop and its state to C removes per-actor work from the script and avoids that transfer. The 0.040 microsecond median difference between Lua batch and direct C is too small to extrapolate to hardware. Branch-heavy individual decisions still need a separate comparison.
 
-The combined ARM build contains an 83,912-byte pdex.bin. ARM ELF text/data/BSS sizes are 118,892 / 708 / 14,356 bytes. Only one Lua state is live at a time. No physical device results yet.
+The combined ARM build contains an 83,912-byte pdex.bin. ARM ELF text/data/BSS sizes are 118,892 / 708 / 14,356 bytes. Only one Lua state is live at a time. The later 0.2.1 capture is documented above.
+
+## CrankBench 0.3.0 · pursuit and timing controls
+
+The six motion controls run first. Pursuit then runs C, VM and Lua in order. All three execute their own complete loop over 64 enemy slots for 60 warm-up and 600 measured ticks. Each enemy moves one unit per axis toward a target that jumps every 45 ticks. Contact respawns the enemy at a deterministic offset and starts a cooldown of 6–18 ticks. The VM uses load, store, arithmetic and branch instructions with a fixed dispatch limit. The embedded Lua code uses one protected call per tick.
+
+An independent Python reference produces 218 respawns and a rolling digest of `7f24e21b` over the target and all slot fields after every tick, including warm-up. Host verification compares state and pixels on each tick. The pursuit device digest covers the state trajectory. The original motion digest covers final state and frame bytes. Both digests are computed outside the timer.
+
+### Measurements
+
+- On the device, the CSV contains p50, p95, p99 and maximum values. An empty reset/read probe precedes each measured tick. Its distribution is reported separately. No baseline is subtracted.
+- Pursuit logic stops before Lua state export. Sync covers reading 256 integers from Lua into the renderer's input array. C and VM already use that array, so their sync measurement is a timing control. Frame covers logic, sync and drawing. The motion controls retain the original timing boundaries, with sync set to zero.
+- Device gap is measured in **milliseconds** between update callback starts with the SDK millisecond clock. One callback runs four motion ticks or one pursuit tick. There are 300 motion gap samples per case and 600 pursuit gap samples per case. UI work and scheduling affect the gap. It is not a direct scanout measurement.
+- The display defaults to pursuit p50/p99 in microseconds. A toggles motion p50/p95. See the [device guide](../device/README.md) for CSV retrieval.
+
+### Linux host · 2026-12-18
+
+[18 raw runs](results/linux-x86_64-v3.csv) with GCC 14.2, -O2 and embedded Lua 5.4.8. Each runtime starts two repetitions. The host empty probe is a pair of monotonic clock reads. The table shows medians of run medians in microseconds. Shared host scheduling affected tail samples. Device results remain pending for this workload.
+
+| Mode | Logic | Sync | Frame | Lua peak (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| ai_c | 0.150 | 0.020 | 1.027 | 0 |
+| ai_vm | 2.154 | 0.020 | 3.025 | 0 |
+| ai_lua | 3.260 | 2.143 | 6.264 | 11162 |
+
+The local combined ARM build uses 123,004 bytes of text, 708 bytes of data and 29,432 bytes of BSS. Most sample storage belongs to the instrumentation. These values do not measure total runtime memory.

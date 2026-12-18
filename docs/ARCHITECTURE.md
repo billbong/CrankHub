@@ -12,7 +12,11 @@ Planned game lifecycle: initialize, process fixed ticks using a sampled input sn
 
 ## Open · choose a runtime after hardware data
 
-Native C is the reference. Lua offers an existing language, tooling and flexible logic. The experimental VM executes seven arithmetic instructions per actor in a native loop or one dedicated batch opcode for all actors. It has no branches, validation, compiler or external bytecode reader. Its speed alone cannot justify building a language. Evaluate the cost of tests, debugging and maintenance alongside frame time and memory.
+Native C is the reference. Lua offers an existing language, tooling and flexible logic. The experimental VM executes seven arithmetic instructions per actor in a native loop or one dedicated batch opcode for all actors. The second test uses a separate bounded interpreter with conditional jumps and an in-bytecode enemy loop. Both execute trusted static programs. No compiler, external bytecode reader or validator exists. Its speed alone cannot justify building a language. Evaluate the cost of tests, debugging and maintenance alongside frame time and memory.
+
+## Evidence · batch operations
+
+In the first 0.2.1 hardware capture, direct C movement and one VM call into that same loop both took 73 microseconds at the median. One Lua call into that loop took 151 microseconds. Keep a batch API in the design. These numbers say little about individual game decisions, which motivates [the pursuit workload](BENCHMARK.md). The language choice remains open for the owner.
 
 ## Planned · transport and trust
 

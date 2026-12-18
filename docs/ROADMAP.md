@@ -14,9 +14,9 @@ The first end-to-end milestone is a single installed hub that downloads two orig
 ## Phase 1 work queue
 
 - P1.1 Complete on host. Deterministic movement replay and native collision, particles and rendering. Produce an ARM PDX and a Linux module.
-- P1.2 Complete on host. CrankBench 0.2.0 adds two native batch callers, isolated Lua export, six-mode parity checks, device CSV and hardware ZIP. Awaiting first hardware capture.
-- P1.3 Next. Add branching gameplay, e.g. enemy decisions, cooldowns and spawning. Match branch semantics and loop ownership across runtimes. Add an empty timer control and track frame interval, maximum and p99 separately from work time.
-- P1.4 Build each backend alone to compare code size and total peak memory, including stacks and engine allocations. Measure cold asset load and repeated restarts. Add a recorded real crank trace and a separate interactive input check.
+- P1.2 Verified on the first Playdate capture. CrankBench 0.2.0 adds two native batch callers, isolated Lua export, six-mode parity checks, device CSV and hardware ZIP. All six 0.2.1 device digests passed.
+- P1.3 Built and checked on host. CrankBench 0.3.0 adds three full pursuit loops, cooldowns and respawns, an empty timer control, callback intervals, maximum and p99. Await a device run.
+- P1.4 Next. Build each backend alone to compare code size and total peak memory, including stacks and engine allocations. Measure cold asset load and repeated restarts. Add a recorded real crank trace and a separate interactive input check.
 - P1.5 Run at least three device passes, varying order. Record any missed frame deadlines at 30 Hz and optionally 50 Hz. Prefer the simplest solution that meets the chosen game budget on hardware. If neither candidate fits, move measured hot loops into C and retest before investing in a compiler.
 
 ## Deferred choices

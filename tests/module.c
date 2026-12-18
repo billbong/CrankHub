@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include "pd_api.h"
 #include "run.h"
+#include "pursuit.h"
 #include <assert.h>
 #include <dlfcn.h>
 #include <stdarg.h>
@@ -13,6 +14,17 @@ static PDCallbackFunction *callback;
 static uint8_t pixels[PIXELS_BYTES];
 static int ok, logs, fake_font, closed, lines, failure, done;
 static FILE *recording;
+static int press;
+static unsigned milliseconds(void) {
+    static unsigned now = UINT32_MAX - 1000;
+    now += 20;
+    return now;
+}
+static void buttons(PDButtons *current, PDButtons *pushed, PDButtons *released) {
+    *current = *released = 0;
+    *pushed = press ? kButtonA : 0;
+    press = 0;
+}
 
 static SDFile *open_csv(const char *file, FileOptions option) {
     assert(!strcmp(file, "bench-" CRANK_VERSION ".csv") && option == kFileWrite);
@@ -28,9 +40,12 @@ static int write_csv(SDFile *file, const void *buf, unsigned len) {
     if (!lines) {
         assert(strstr(line, "logic_p50_us") && strstr(line, "digest"));
     } else {
-        const char *key = name(lines - 1);
+        int row = lines - 1;
+        const char *key = row < MODES ? name((Mode)row) : ai_name((Backend)(row - MODES));
         assert(!strncmp(line, key, strlen(key)) && line[strlen(key)] == ',');
-        assert(strstr(line, ",10,10,10,10,10,") && strstr(line, ",d23973d1"));
+        assert(strstr(line, ",10,10,10,10,10,") && strstr(line, ",20,20,20,20,"));
+        assert(strstr(line, row < MODES ? ",0,0,0,0,20,20,20,20," : ",10,10,10,10,30,30,30,30,"));
+        assert(strstr(line, row < MODES ? ",d23973d1" : ",7f24e21b"));
     }
     lines++;
     if (failure && lines == 3) len--;
@@ -45,8 +60,9 @@ static int close_csv(SDFile *file) {
 
 static void install(PDCallbackFunction *fn, void *ud) { assert(!ud); callback = fn; }
 static void refresh(float rate) { assert(rate == 0); }
-static void reset_timer(void) {}
-static float timer(void) { return 0.00001f; }
+static unsigned reads;
+static void reset_timer(void) { reads = 0; }
+static float timer(void) { return ++reads * 0.00001f; }
 static uint8_t *get_frame(void) { return pixels; }
 static void mark(int a, int b) { assert(a == 0 && b == HEIGHT - 1); }
 static void clear(LCDColor c) { assert(c == kColorWhite); }
@@ -59,7 +75,7 @@ static int draw(const void *text, size_t n, PDStringEncoding enc, int x, int y) 
     (void)enc;
     assert(n == strlen(text) && x >= 0 && y >= 0 && y < HEIGHT);
     if (!strcmp(text, "OK")) ok++;
-    if (strstr(text, "Done")) {
+    if (strstr(text, "CSV")) {
         assert(strstr(text, failure ? "write failed" : "saved"));
         done++;
     }
@@ -79,11 +95,12 @@ static void logline(const char *fmt, ...) {
     va_start(ap, fmt);
     vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
-    if (strstr(buf, "hash=d23973d1")) logs++;
+    if (strstr(buf, "hash=d23973d1") || strstr(buf, "hash=7f24e21b")) logs++;
 }
 
 int main(void) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
+        .getButtonState=buttons, .getCurrentTimeMilliseconds=milliseconds,
         .setUpdateCallback=install, .logToConsole=logline,
         .getElapsedTime=timer, .resetElapsedTime=reset_timer};
     struct playdate_display display = {.setRefreshRate=refresh};
@@ -105,9 +122,12 @@ int main(void) {
         failure = pass == 2;
         event(&api, kEventInit, 0);
         assert(callback);
-        for (int i = 0; i < MODES * (WARMUP + SAMPLES) / 4; i++) assert(callback(NULL) == 1);
-        assert(callback(NULL) == 0 && ok == pass * MODES && logs == pass * MODES);
-        assert(closed == pass && done == pass && lines == (failure ? 3 : MODES + 1));
+        int count = MODES * (WARMUP + SAMPLES) / 4 + AI_MODES * (ARENA_WARMUP + ARENA_SAMPLES);
+        for (int i = 0; i < count; i++) assert(callback(NULL) == 1);
+        press = 1;
+        assert(callback(NULL) == 1);
+        assert(callback(NULL) == 0 && ok == pass * (MODES + AI_MODES) && logs == pass * (MODES + AI_MODES));
+        assert(closed == pass && done == pass && lines == (failure ? 3 : MODES + AI_MODES + 1));
         event(&api, kEventTerminate, 0);
     }
     dlclose(lib);

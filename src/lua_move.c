@@ -98,3 +98,54 @@ void lua_end(LuaMove *rt) {
     if (rt->state) lua_close(rt->state);
     rt->state = NULL;
 }
+
+static const char chase[] =
+    "local t, target, n, w, h = ...\n"
+    "for i=0,n-1 do\n"
+    "  local j = i*4+1\n"
+    "  if t[j+2] > 0 then t[j+2] = t[j+2]-1 else\n"
+    "    local x,y = t[j],t[j+1]\n"
+    "    if x < target then x=x+1 elseif x > target then x=x-1 end\n"
+    "    if y < 120 then y=y+1 elseif y > 120 then y=y-1 end\n"
+    "    if x == target and y == 120 then\n"
+    "      x,y = (x+173+i)%w, (y+89+i)%h\n"
+    "      t[j+2],t[j+3] = 6+i%13,t[j+3]+1\n"
+    "    end\n"
+    "    t[j],t[j+1] = x,y\n"
+    "  end\n"
+    "end";
+
+int lua_arena_begin(LuaMove *rt, const Arena *a) {
+    *rt = (LuaMove){0};
+    lua_State *L = rt->state = lua_newstate(track, rt);
+    const char *source = chase;
+    if (!L || lua_load(L, reader, &source, "chase", "t") != LUA_OK) return 0;
+    lua_createtable(L, ENEMIES * FIELDS, 0);
+    for (int i = 0; i < ENEMIES; i++)
+        for (int j = 0; j < FIELDS; j++) {
+            lua_pushinteger(L, a->slots[i][j]);
+            lua_rawseti(L, 2, i * FIELDS + j + 1);
+        }
+    return 1;
+}
+
+int lua_arena_step(LuaMove *rt, int target) {
+    lua_State *L = rt->state;
+    lua_pushvalue(L, 1);
+    lua_pushvalue(L, 2);
+    lua_pushinteger(L, target);
+    lua_pushinteger(L, ENEMIES);
+    lua_pushinteger(L, WIDTH);
+    lua_pushinteger(L, HEIGHT);
+    return lua_pcall(L, 5, 0, 0) == LUA_OK;
+}
+
+void lua_arena_export(LuaMove *rt, Arena *a) {
+    lua_State *L = rt->state;
+    for (int i = 0; i < ENEMIES; i++)
+        for (int j = 0; j < FIELDS; j++) {
+            lua_rawgeti(L, 2, i * FIELDS + j + 1);
+            a->slots[i][j] = (int)lua_tointeger(L, -1);
+            lua_pop(L, 1);
+        }
+}
