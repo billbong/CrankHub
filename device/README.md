@@ -61,11 +61,26 @@ This selects current trixie packages. The tested versions were GCC 14.2.1, binut
 
 ## Hardware test
 
-1. For the Playdate account, upload the named release ZIP directly to [Sideload](https://play.date/account/sideload/). For USB, extract the ZIP. Connect via USB, enter [Data Disk mode](https://help.play.date/games/sideloading/) and copy the contained CrankHub.pdx directory into Games. Replace only the previous CrankHub build if present. Eject safely.
-2. Open the library and press **Up**. Select **GitHub** with A and grant access. Expect Moonrush, Skywire and Ricochet. Earlier USB installs should show INSTALLED.
-3. Choose **Ricochet** and press A. Expect the library to highlight the new game. Undock the crank, press A to play and A again to serve. Turn the crank to move. B returns to the cabinet.
-4. Quit to the Playdate home screen, disable Wi-Fi and relaunch. Check that the download still plays and earlier games still work. Send a photo of the result or the first error screen with the source and step. If possible try [Docker](../docs/NETWORK.md) too. Avoid sharing private addresses.
-5. Optional USB fallback after first launch and exit. Copy trusted release .crank files unchanged into Data/com.bruu.crankhub/Cartridges/ using Data Disk. Eject safely before relaunching. To remove an external game delete its file while the app is closed.
+Use [CrankHub 0.7.0 build 8](https://github.com/billbong/CrankHub/releases/download/v0.7.0/CrankHub-0.7.0.zip). Upload the ZIP to [Sideload](https://play.date/account/sideload/) or extract it and copy CrankHub.pdx into Games in [Data Disk mode](https://help.play.date/games/sideloading/). Eject safely. Keep existing cartridges in place.
+
+1. **Online** · Note the games already present. With Wi-Fi on, press **Up** in the library, select **GitHub** with **A** and grant access if prompted. Expect Moonrush, Skywire and Ricochet. Check that earlier installs show INSTALLED.
+2. **Install** · Select Ricochet and press **A**. Expect the library to highlight it. If already installed, skip the download and record that separately. Launch it, then press **B** to return.
+3. **Offline** · Quit to Home, turn off Wi-Fi and reopen the hub. Launch Ricochet with the crank undocked. Leave the crank still and press **A** at each A LAUNCH prompt. After three misses, photograph SIGNAL LOST before retrying. Press **B** and launch a previously installed game if available.
+4. **Optional [LAN check](../docs/NETWORK.md)** · With Wi-Fi back on and a custom signed feed, cancel the publisher prompt with **B**. Reopen it and accept only if every fingerprint digit matches the offline signer. Omit private addresses from photos.
+
+Send the result photo or first error with the step and source in private. A short report can use this format.
+
+```text
+Device revision / OS / build 8:
+GitHub prompt / catalog / Ricochet downloaded or already installed:
+Offline Ricochet / earlier game and result / optional LAN:
+Ricochet score / AVG fps / LOW fps / MAX MS:
+Optional benchmark ai_lua lua_peak_bytes / first error:
+```
+
+AVG measures active callback rate. LOW is the lowest rounded rate over completed windows of at least one active second. MAX MS is the longest callback gap. Build 8 exposes no total RAM or Ricochet memory reading on the device. For a separate memory sample, use the [runtime comparison](#optional-runtime-comparison) below and return the CSV privately. The `ai_lua` row's `lua_peak_bytes` covers only that benchmark's Lua allocations, excluding stacks, engine resources and allocator overhead.
+
+For USB fallback after first launch and exit, copy trusted release .crank files unchanged into Data/com.bruu.crankhub/Cartridges/ using Data Disk. Eject safely before relaunching.
 
 ## Optional runtime comparison
 
