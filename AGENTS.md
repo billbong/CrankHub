@@ -28,7 +28,7 @@ The owner authorizes a GitHub Release for every finished runnable phase or versi
 - Design for the [playful hub](docs/HUB.md) and [one-command game builds](docs/GAME_BUILDS.md). Keep game logic independent of the launcher. Expose reusable native operations through a common versioned Lua API for both targets. Distinguish plans from working commands.
 - Use bounded storage in frame loops. Measure before optimizing. Document allocation lifetime and teardown when adding a resource. Do not mix the SDK Lua state with embedded Lua.
 - Future apps are in scope long term. The voice companion is deferred by the owner. Keep Pip local.
-- Only trusted, built-in programs are accepted today. No remote execution or arbitrary filesystem access. See the architecture for future cartridge requirements.
+- Use only trusted built-ins and manually installed local development cartridges. See [USB packages](docs/CARTRIDGES.md). No remote execution or arbitrary filesystem access. Start with one self-hosted origin, then one central catalog. Do not deploy services or freeze the format without the owner. See the architecture for future cartridge requirements.
 - Keep SDKs, toolchains, credentials, generated binaries and local paths out of Git. The repository is public. Do not redistribute Panic's SDK.
 - Run `make test` and `make sanitize` after code changes. Run `make smoke` after platform changes when the SDK is available. If a check cannot run, record the exact gap. Use `git diff --check` and inspect the staged diff.
 - Update STATUS at handoff with completed work, exact commands, remaining uncertainties and a concrete next step. Keep design rationale in ARCHITECTURE and results in BENCHMARK. Never promote host timings to Playdate measurements.

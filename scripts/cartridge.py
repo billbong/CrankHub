@@ -1,0 +1,51 @@
+"""Build the provisional v1 USB package from a trusted local project."""
+import argparse
+import json
+from pathlib import Path
+import re
+import struct
+import zlib
+
+HEADER = struct.Struct("<4sBBHI16s10s18s8x")
+PROJECTS = ("moonrush", "skywire")
+
+
+def build(project):
+    project = Path(project)
+    meta = json.loads((project / "game.json").read_text())
+    game, rev = meta["id"], meta["revision"]
+    title, hint = meta["title"], meta["hint"]
+    if not re.fullmatch("[a-z][a-z0-9]{0,14}", game) or type(rev) is not int or not 1 <= rev <= 9999:
+        raise ValueError("Invalid game ID or revision")
+    if not re.fullmatch("[A-Z]{1,9}", title) or not re.fullmatch("[A-Z0-9 ]{1,17}", hint) or hint.strip() != hint:
+        raise ValueError("Invalid title or hint")
+    rows = (project / "cover.txt").read_text().splitlines()
+    if len(rows) != 16 or not all(re.fullmatch(r"[.#]{32}", row) for row in rows):
+        raise ValueError("Cover must be 32 x 16 monochrome pixels")
+    stamp = b"".join(int(row.replace(".", "0").replace("#", "1"), 2).to_bytes(4, "big") for row in rows)
+    # Optional shared source is selected by the build author, never by the device.
+    src = (project / "main.lua").read_bytes()
+    if "shared" in meta:
+        src += b"\n" + (project / meta["shared"]).read_bytes()
+    if not 1 <= len(src) <= 16384 or b"\0" in src or src.startswith(b"\x1b"):
+        raise ValueError("Expected 1..16384 bytes of Lua source")
+    header = HEADER.pack(b"CRK\1", 1, 0, len(src), rev, game.encode(), title.encode(), hint.encode())
+    body = header + stamp + src
+    return f"{game}-{rev}.crank", body + struct.pack("<I", zlib.crc32(body))
+
+
+def products():
+    for game in PROJECTS:
+        name, data = build(Path("games") / game)
+        yield Path("build") / name, data
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--out", type=Path, default=Path("build"))
+    args = parser.parse_args()
+    name, data = build(args.project)
+    args.out.mkdir(exist_ok=True, parents=True)
+    (args.out / name).write_bytes(data)
+    print(args.out / name)

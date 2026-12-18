@@ -2,6 +2,7 @@
 #include "ink.h"
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 void home(Arcade *a, int error) {
     a->page = error ? LAUNCH_ERROR : LIBRARY;
@@ -49,7 +50,8 @@ Action browse(Arcade *a, Input in) {
     a->last_angle=in.angle;
     a->tracking=!in.docked;
     if (dir) {
-        a->selected=(a->selected+GAME_COUNT+dir)%GAME_COUNT;
+        int total=GAME_COUNT+a->count;
+        a->selected=(a->selected+total+dir)%total;
         a->offset=a->still ? 0 : dir*262;
         a->click=1;
     }
@@ -170,17 +172,33 @@ static void space(int x,int y,int t) {
     }
 }
 
-static void cabinet(int x, GameId id,int t,int active) {
+static void preview(int x,int y,const Cover *cover,int t) {
+    stars(x+4,y+4,200,68,31,64);
+    int top=y+6+(int)(4*sinf(t*.08f));
+    for (int i=0;i<512;i++) if (cover->stamp[i/8] & (128>>(i%8)))
+        box(x+42+(i%32)*4,top+(i/32)*4,4,4,1);
+    box(x+1,y+1,36,13,1);
+    text(x+10,y+4,"USB",1,0);
+    box(x+171,y+64,40,13,0);
+    text(x+173,y+67,"R",1,1);
+    number(x+182,y+67,cover->revision,4,1,1);
+}
+
+static void cabinet(int x,int id,int t,int active,const Arcade *a) {
+    const Cover *cover=id>=GAME_COUNT ? &a->covers[id-GAME_COUNT] : NULL;
+    const char *name=cover ? cover->title : id==BLACKTIDE ? "BLACKTIDE" : "MOONSHIFT";
+    const char *hint=cover ? cover->hint : id==BLACKTIDE ? "SURVIVE THE TIDE" : "CATCH THE STARS";
     plate(x,33,248,172,11,0);
     plate(x+2,35,244,168,10,1);
     plate(x+5,38,238,162,9,0);
     plate(x+9,42,230,33,5,1);
-    logo_text(x+41,48,id==BLACKTIDE?"BLACKTIDE":"MOONSHIFT",3,0);
+    logo_text(x+122-9*(int)strlen(name),48,name,3,0);
     for (int i=0;i<3;i++) {
         box(x+15,53+4*i,15-i*2,2,0); box(x+218+i*2,53+4*i,15-i*2,2,0);
     }
     plate(x+12,79,224,90,6,1); plate(x+13,80,222,88,5,0);
-    if (id==BLACKTIDE) sea(x+18,85,t);
+    if (cover) preview(x+18,85,cover,t);
+    else if (id==BLACKTIDE) sea(x+18,85,t);
     else space(x+18,85,t);
     box(x+8,173,232,25,1);
     box(x+32,188,23,4,0); box(x+42,177,3,13,0); disc(x+43,178,7,0);
@@ -189,7 +207,7 @@ static void cabinet(int x, GameId id,int t,int active) {
         disc(x+195+i*20,187-i*3,7,0); ring(x+195+i*20,186-i*3,4,1);
     }
     plate(x+65,177,118,17,3,0);
-    if (active) text(x+74,182,id==BLACKTIDE?"SURVIVE THE TIDE":"CATCH THE STARS",1,1);
+    if (active) text(x+124-3*(int)strlen(hint),182,hint,1,1);
     for (int i=0;i<2;i++) {
         box(x+26+i*166,203,30,5,0); box(x+27+i*166,205,28,2,1);
     }
@@ -217,24 +235,25 @@ void arcade_draw(const Arcade *a, uint8_t *pixels) {
             if (active) plate(135,v,197,30,5,1);
             text(150,v+8,labels[i],2,!active);
         }
+        if (a->skipped) centered(193,"USB FILE SKIPPED / CHECK PACKAGES",1,1);
         centered(213,"UP / DOWN    A  SELECT    B  LIBRARY",1,1);
         return;
     }
     for (int y=36;y<210;y+=4)
         for (int x=(y%8)/2;x<400;x+=4) dot(x,y,1);
+    int total=GAME_COUNT+a->count;
     for (int i=-2;i<=2;i++) {
         int x=76+a->offset+i*262;
         if (x>399 || x+248<0) continue;
-        cabinet(x,(a->selected+i+GAME_COUNT)%GAME_COUNT,i ? 0 : t,!i);
+        cabinet(x,(a->selected+i+total)%total,i ? 0 : t,!i,a);
     }
     pip(8,0,1,t); logo_text(49,8,"CRANKHUB",2,1);
-    text(255,12,"LIBRARY",1,1);
-    for (int i=0;i<GAME_COUNT;i++) {
-        int x=311+i*38;
-        plate(x,5,32,20,4,1);
-        if (i!=(int)a->selected) plate(x+1,6,30,18,3,0);
-        number(x+10,12,i+1,2,1,i!=(int)a->selected);
-    }
+    if (a->skipped) text(161,12,"USB CHECK",1,1);
+    text(241,12,"LIBRARY",1,1);
+    plate(300,5,88,20,4,1);
+    number(316,12,a->selected+1,2,1,0);
+    text(341,12,"/",1,0);
+    number(360,12,total,2,1,0);
     box(0,214,400,26,1);
     text(13,224,"< >  OR CRANK",1,0);
     text(159,220,"A  PLAY",2,0);

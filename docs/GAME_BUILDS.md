@@ -1,6 +1,6 @@
 # One game project, two outputs
 
-**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. This is a design target. The current Makefile packages the CrankHub app with two built-in games. Use Moonshift for the first shared-payload experiment.
+**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. This is a design target. The current Makefile builds the CrankHub app and separate [USB cartridges](CARTRIDGES.md). Standalone game output remains open. Use Skywire for the first shared-payload experiment.
 
 ## Proposed developer experience
 

@@ -1,7 +1,7 @@
 name=CrankHub
 author=Bill B.
-description=A pocket arcade with Blacktide and Moonshift
+description=Pocket arcade with local USB game cartridges
 bundleID=com.bruu.crankhub
-version=0.5.0
-buildNumber=6
+version=0.6.0
+buildNumber=7
 imagePath=launcher

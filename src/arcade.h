@@ -3,11 +3,13 @@
 #include "world.h"
 
 #include "input.h"
+#include "package.h"
 typedef enum { BOOT, LIBRARY, OPTIONS, LAUNCH_ERROR } Page;
 typedef enum { STAY, PLAY, BENCHMARK } Action;
 typedef struct {
     Page page;
-    GameId selected;
+    int selected, count, skipped;
+    Cover covers[SLOT_LIMIT];
     unsigned animation, boot;
     int offset, option, mute, still, click, tracking;
     float last_angle, turn;

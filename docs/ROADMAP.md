@@ -15,9 +15,9 @@ The first end-to-end milestone is a single installed hub that downloads two orig
 
 ## Next playable milestone
 
-CrankHub 0.5.0 delivers a [local arcade](HUB.md), two playable built-in games and a shared session layer. Hardware verification is open. Phase 2 still needs resource budgets, broader input and graphics operations, sample playback and device memory measurements.
+CrankHub 0.6.0 build 7 adds [local USB packages](CARTRIDGES.md) and runtime limits to the 0.5.0 arcade. The two built-in games remain available offline. Skywire and Moonrush exercise independent game logic and artwork. Check the device install, interrupted copy handling and memory on hardware.
 
-Use [Moonshift](../games/moonshift/README.md) for the first [local cartridge prototype](CARTRIDGES.md). Prove an independent package can change a visible rule and asset on the same installed PDX. Test failure recovery and match the [standalone build](GAME_BUILDS.md) before the HTTPS catalog. Keep Blacktide as a regression case. Its planned roguelite progression can follow later.
+Next, reuse one validated payload for the [standalone and cartridge builds](GAME_BUILDS.md). Replay both hosts with identical inputs. Keep resource handles, persistent saves, sample playback and on-device timings in the queue. The development catalog can be staged locally. Plan the first network test for one self-hosted origin, then a central catalog later. Confirm the origin and publisher trust model first.
 
 The owner supports non-game apps in the long term. The [voice companion](VISION.md#long-term-apps) is explicitly deferred.
 

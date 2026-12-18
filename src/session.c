@@ -23,6 +23,17 @@ int session_start(Session *s, GameId id, unsigned seed) {
     return ok;
 }
 
+int session_package(Session *s,const Package *p,unsigned seed) {
+    if (s->active || !p) return 0;
+    memset(s,0,sizeof *s);
+    s->id=GAME_COUNT;
+    s->package=p;
+    s->active=1;
+    if (cart_package(&s->game.lua,p,seed)) return 1;
+    session_close(s);
+    return 0;
+}
+
 void session_resume(Session *s) {
     s->clock.running=0;
     s->pressed=0;
@@ -74,7 +85,7 @@ static int advance(Session *s,Input in,Cue *sound) {
             s->score=g->score;
         } else {
             int result,note;
-            if (!cart_tick(&s->game.lua,in.angle,s->pressed,&result,&note,&s->score)) return 0;
+            if (!cart_tick(&s->game.lua,in.angle,s->pressed,in.dx,in.dy,&result,&note,&s->score)) return 0;
             s->phase=result==2 ? WON : result==1 ? LOST : SAIL;
             cue=(Cue)note;
         }
@@ -95,10 +106,10 @@ static void overlay(const Session *s) {
     box(46,64,308,112,0);
     if (s->phase==SAIL) {
         centered(80,"UNDOCK TO PLAY",2,1);
-        centered(112,"CRANK TO CATCH STARS",2,1);
-        centered(150,"A  WIDEN SHIELD     B  HUB",1,1);
+        centered(112,s->package ? s->package->cover.hint : "CRANK TO CATCH STARS",2,1);
+        centered(150,s->package ? "B   BACK TO HUB" : "A  WIDEN SHIELD     B  HUB",1,1);
     } else {
-        centered(78,s->phase==WON?"ORBIT CLEAR":"SIGNAL LOST",3,1);
+        centered(78,s->phase==WON ? (s->package ? "ALL CLEAR" : "ORBIT CLEAR") : "SIGNAL LOST",3,1);
         text(126,111,"SCORE",2,1); number(201,111,s->score,6,2,1);
         text(98,138,"AVG",1,1); number(122,138,s->clock.avg_fps,2,1,1);
         text(158,138,"LOW",1,1); number(182,138,s->clock.low_fps,2,1,1);
@@ -112,7 +123,9 @@ int session_frame(Session *s,Input in,uint8_t *pixels,Cue *sound) {
     if (!s->active) return 0;
     if ((s->phase==WON || s->phase==LOST) && in.a) {
         GameId id=s->id;
-        if (!session_close(s) || !session_start(s,id,in.ms)) return 0;
+        const Package *p=s->package;
+        if (!session_close(s)) return 0;
+        if (!(p ? session_package(s,p,in.ms) : session_start(s,id,in.ms))) return 0;
     }
     if (!advance(s,in,sound)) return 0;
     if (s->id==BLACKTIDE) {

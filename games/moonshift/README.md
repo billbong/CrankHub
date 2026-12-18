@@ -12,6 +12,6 @@ Press **A** to widen the shield for 0.9 seconds. It recharges in 4.5 seconds, in
 - `draw()` runs once per displayed frame. The native renderer provides lines, rectangles, discs, rings, labels, digits and two centered polar helpers. Drawing occurs directly in the monochrome framebuffer.
 - [Session](../../src/session.c) owns the clock, pause behavior, result overlay and retry. The library never executes previews as Lua.
 
-Only trusted built-in source is supported. There is no file loader, external code execution, persistent progress or network access. The current API is intentionally provisional. Measure CPU, allocation and timing on hardware before expanding it.
+Moonshift remains built in. Its [Moonrush variant](../moonrush/main.lua) uses the [USB package loader](../../docs/CARTRIDGES.md). Use trusted projects only. There is no persistent progress or network access. The current API is intentionally provisional. Measure CPU, allocation and timing on hardware before expanding it.
 
 Run `make test` for two deterministic Moonshift replays. The perfect run scores 1,880 and the missed-catch replay loses on star three. Run `./build/test-hub --frames` to capture host renderings in build.

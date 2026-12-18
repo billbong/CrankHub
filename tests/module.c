@@ -66,7 +66,44 @@ static void expect_digit(int x, int value) {
     }
 }
 
-static SDFile *open_csv(const char *file, FileOptions option) {
+static FILE *usb;
+static int mounted, broken, opened, handles;
+static int folder(const char *name) {
+    assert(!strcmp(name,"Cartridges"));
+    return 0;
+}
+static int list_games(const char *path,void (*found)(const char *,void *),void *ud,int hidden) {
+    assert(!strcmp(path,"Cartridges") && !hidden);
+    if (mounted) {
+        found("skywire-1.crank",ud);
+        found("notes.txt",ud);
+        found("../fake-1.crank",ud);
+        found("missing-1.crank",ud);
+        found("moonrush-1.crank",ud);
+    }
+    return 0;
+}
+static int read_game(SDFile *file,void *buf,unsigned size) {
+    assert(file==usb);
+    if (broken==2) return -1;
+    // Force partial reads.
+    return (int)fread(buf,1,size>73 ? 73 : size,usb);
+}
+
+static SDFile *open_file(const char *file, FileOptions option) {
+    if (option==kFileReadData) {
+        assert(!usb && mounted);
+        if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
+        int sky=!strcmp(file,"Cartridges/skywire-1.crank");
+        assert(sky || !strcmp(file,"Cartridges/moonrush-1.crank"));
+        if (opened==2) assert(sky);
+        if (opened==3) assert(!sky);
+        usb=fopen(sky ? "build/skywire-1.crank" : "build/moonrush-1.crank","rb");
+        assert(usb);
+        opened++;
+        handles++;
+        return usb;
+    }
     assert(!strcmp(file, "bench-" CRANK_VERSION ".csv") && option == kFileWrite);
     recording = fopen(failure ? "build/mock-short.csv" : "build/mock-device.csv", "w");
     assert(recording);
@@ -91,7 +128,13 @@ static int write_csv(SDFile *file, const void *buf, unsigned len) {
     if (failure && lines == 3) len--;
     return (int)fwrite(buf, 1, len, recording);
 }
-static int close_csv(SDFile *file) {
+static int close_file(SDFile *file) {
+    if (file==usb) {
+        assert(!fclose(usb));
+        usb=NULL;
+        handles--;
+        return 0;
+    }
     assert(file == &lines);
     assert(fclose(recording) == 0);
     closed++;
@@ -147,7 +190,8 @@ int main(void) {
     struct playdate_display display = {.setRefreshRate=refresh};
     struct playdate_graphics gfx = {.clear=clear, .loadFont=load, .setFont=font,
         .drawText=draw, .getFrame=get_frame, .markUpdatedRows=mark};
-    struct playdate_file files = {.open=open_csv, .write=write_csv, .close=close_csv};
+    struct playdate_file files = {.open=open_file, .write=write_csv, .close=close_file,
+        .read=read_game,.mkdir=folder,.listfiles=list_games};
     struct playdate_sound_synth synth = {.newSynth=make_synth,.freeSynth=free_synth,
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
@@ -206,6 +250,32 @@ int main(void) {
         assert(!disabled && !live);
     }
     event(&api,kEventTerminate,0);
+    // Discovery is deterministic, ignores invalid names and runs no game code.
+    mounted=1;
+    event(&api,kEventInit,0);
+    assert(opened==2 && !handles && !live);
+    tap(kButtonLeft);
+    tap(kButtonA);
+    assert(disabled && live && opened==3 && !handles);
+    for (int i=0;i<120;i++) assert(callback(NULL)==1);
+    tap(kButtonB);
+    assert(!live && !disabled);
+    tap(kButtonLeft);
+    tap(kButtonA);
+    assert(disabled && live && opened==4 && !handles);
+    tap(kButtonB);
+    // Loss of media and I/O errors must return to the same usable library.
+    for (broken=1;broken<=2;broken++) {
+        tap(kButtonA);
+        assert(!live && !disabled && !handles);
+        tap(kButtonB);
+    }
+    broken=0;
+    tap(kButtonA);
+    assert(live && disabled);
+    event(&api,kEventTerminate,0);
+    assert(!live && !disabled && !handles);
+    mounted=0;
     // Abort mid-Lua, then complete a normal run and one with a short write.
     event(&api, kEventInit, 0);
     benchmarks();

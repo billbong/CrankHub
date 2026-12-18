@@ -21,6 +21,10 @@ Install one hub on a Playdate. Browse an independent catalog over Wi-Fi, downloa
 - **Games must be fun on their own.** The [first reference game](../games/blacktide/README.md) is a top-down survival shooter. Move with the left thumb, aim with the right hand on the crank and fire automatically. It exercises the platform without defining every future game's genre.
 - **Codex is the authoring workflow.** A fresh session should be able to create and test a game from examples, documented capabilities, runnable checks and the repository handoff. The owner guides major choices.
 
+## Catalog direction
+
+Start with one self-hosted origin during development. Move to a single central CrankHub catalog in the longer term. The current [USB prototype](CARTRIDGES.md) can generate an offline catalog. Internet delivery is a later milestone. Keep Pip as he is until the owner revisits the mascot.
+
 ## Long-term apps
 
 The owner wants room for non-game apps using the same lifecycle. Keep the current work focused on games. One future idea is an optional pet-like companion that streams voice commands to the owner's own server running Codex. The owner explicitly deferred this idea. Do not start microphone capture, streaming, server integration or agent actions now. Pip is a local visual mascot only.

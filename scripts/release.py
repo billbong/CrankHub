@@ -1,5 +1,6 @@
 """CrankHub version policy, release gate and verified GitHub upload."""
 import argparse
+import catalog
 import hashlib
 import re
 import subprocess
@@ -87,29 +88,46 @@ def checked_metadata():
     return meta
 
 
+def game_files():
+    extras = []
+    for name, expected in catalog.files():
+        path = Path("build/catalog") / name
+        if path.read_bytes() != expected:
+            raise ValueError(f"Stale catalog file {name}")
+        if name.endswith(".crank") and (Path("build") / name).read_bytes() != expected:
+            raise ValueError(f"Cartridge differs from the tested payload {name}")
+        extras.append(path)
+    return extras
+
+
 def publish(meta):
     path = asset(meta)
     verify(path, meta)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     tag = "v" + meta["version"]
     title = f"{meta['name']} {meta['version']} (build {meta['buildNumber']})"
-    checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+    assets = [path, *game_files()]
+    sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "Crank a cabinet into view or use Left/Right. A plays, B returns to the arcade. "
+             "Launch CrankHub once, then quit. Copy the two trusted **.crank** files unchanged into "
+             "`Data/com.bruu.crankhub/Cartridges/` in USB Data Disk mode. Eject and relaunch for Moonrush and Skywire. "
+             "Keep catalog.json on the server for development only. This build has no network client.\n\n"
+             "Select with the crank or Left/Right. A plays, B returns to the arcade. "
              "B in the library opens options. This offline prototype includes Blacktide and Moonshift.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
-             f"SHA-256 `{checksum}`")
-    subprocess.run(["gh", "release", "create", tag, str(path), "--target", commit,
+             f"SHA-256\n\n{sums}")
+    subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,
                     "--title", title, "--notes", notes], check=True)
     with tempfile.TemporaryDirectory() as directory:
-        subprocess.run(["gh", "release", "download", tag, "--pattern", path.name,
-                        "--dir", directory], check=True)
-        downloaded = Path(directory) / path.name
-        verify(downloaded, meta)
-        if downloaded.read_bytes() != path.read_bytes():
-            raise ValueError("Published ZIP differs from the tested build")
-    print(f"Verified {path.name} {checksum}")
+        subprocess.run(["gh", "release", "download", tag, "--dir", directory], check=True)
+        for tested in assets:
+            downloaded = Path(directory) / tested.name
+            if tested == path:
+                verify(downloaded, meta)
+            if downloaded.read_bytes() != tested.read_bytes():
+                raise ValueError(f"Published {tested.name} differs from tested file")
+            print(f"Verified {tested.name} {hashlib.sha256(tested.read_bytes()).hexdigest()}")
 
 
 if __name__ == "__main__":

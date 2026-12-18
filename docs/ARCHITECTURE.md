@@ -12,7 +12,7 @@ Planned game lifecycle: initialize, process fixed ticks using a sampled input sn
 
 ## Implemented · first shared sessions
 
-[CrankHub 0.5.0](HUB.md) uses a native shell, a shared [framebuffer renderer](../src/ink.c) and a [fixed-step session](../src/session.c) independent of library navigation. The device owns sound, buttons and crank sampling. Blacktide runs native simulation with embedded Lua spawn rules. [Moonshift](../games/moonshift/README.md) puts update and draw in Lua using a small prototype C API. The loader only receives trusted text embedded at build time. Its protected calls catch errors but cannot stop runaway scripts or enforce memory budgets yet.
+[CrankHub 0.5.0](HUB.md) uses a native shell, a shared [framebuffer renderer](../src/ink.c) and a [fixed-step session](../src/session.c) independent of library navigation. The device owns sound, buttons and crank sampling. Blacktide runs native simulation with embedded Lua spawn rules. [Moonshift](../games/moonshift/README.md) puts update and draw in Lua using a small prototype C API. CrankHub 0.6.0 adds the [local USB package reader](CARTRIDGES.md), bounded Lua allocator and per-call instruction and rendering budgets. The local prototype accepts only manually supplied trusted games. Its integrity check catches corruption without verifying identity.
 
 ## Accepted · broad Lua API with native services
 
@@ -47,11 +47,11 @@ The 0.3.0 [hardware results](BENCHMARK.md) favor a C engine with an embedded Lua
 
 Expose the same C operations to Lua through handles and bounded calls. A game can configure enemy behavior once and submit a group update each tick. Keep frequent state on the engine side and send events back for decisions. A new mechanic expressible with existing operations can ship in a cartridge. Adding a native operation requires a new hub build.
 
-The SDK documents startup of a linked device binary and writes to the game's data folder. It provides no documented general-purpose native plug-in loader for downloaded games. Supporting C inside the installed application and accepting arbitrary native binaries over the network are separate capabilities. The current benchmark runs only trusted, built-in code. No network loader has been enabled.
+The SDK documents startup of a linked device binary and writes to the game's data folder. It provides no documented general-purpose native plug-in loader for downloaded games. Supporting C inside the installed application and accepting arbitrary native binaries over the network are separate capabilities. Benchmarks still run only trusted built-in code. No network loader has been enabled.
 
 ## Planned · transport and trust
 
-Use HTTPS with user permission for one origin. Stream into a bounded staging area. Validate lengths, offsets, identifiers, compatibility, resource limits and a signed manifest covering payload hashes before activation. Keep the last working version recoverable. Separate versioned game data from persistent saves.
+Use HTTPS with user permission for one self-hosted origin first. The long-term destination is one central catalog. Stream into a bounded staging area. Validate lengths, offsets, identifiers, compatibility, resource limits and a signed manifest covering payload hashes before activation. Keep the last working version recoverable. Separate versioned game data from persistent saves.
 
 Never pass downloaded bytes to the current interpreter prototype. Before accepting external programs require instruction, memory and handle limits, checked host calls, deterministic cancellation and recovery tests. A signature identifies the publisher. It cannot guarantee safe behavior. Avoid general native plugin loading. Lua candidates should use restricted text input and explicitly granted host functions.
 

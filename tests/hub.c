@@ -128,9 +128,113 @@ static void failures(void) {
     assert(cart_open(&rt,fail,strlen(fail),0));
     int r,c,s;
     assert(!cart_draw(&rt,pixels));
-    assert(!cart_tick(&rt,0,0,&r,&c,&s));
+    assert(!cart_tick(&rt,0,0,0,0,&r,&c,&s));
     lua_end(&rt);
     assert(!rt.live);
+}
+
+static void limits(void) {
+    LuaMove rt;
+    int r,c,s;
+    const char *rejected[]={
+        "while true do end",
+        "local s='12345678' for i=1,16 do s=s..s end",
+        "rect(0,0,1,1,1)",
+        "return rect,line",
+        "return io.open,os.time"
+    };
+    for (unsigned i=0;i<sizeof rejected/sizeof rejected[0];i++) {
+        assert(!cart_open(&rt,rejected[i],strlen(rejected[i]),7));
+        assert(rt.peak<=CART_HEAP && !rt.live && !rt.state);
+    }
+    const char *broken[]={
+        "return function() while true do end end, function() end",
+        "return function() return 0,7,0 end, function() end",
+        "return function() return 0,0,-1 end, function() end",
+        "return function() rect(0,0,1,1,1) end, function() end",
+        "return function() local t={} for i=1,4800 do t[i]=i end end, function() end"
+    };
+    for (unsigned i=0;i<sizeof broken/sizeof broken[0];i++) {
+        assert(cart_open(&rt,broken[i],strlen(broken[i]),7));
+        assert(!cart_tick(&rt,0,0,0,0,&r,&c,&s));
+        lua_end(&rt);
+        assert(!rt.live && rt.peak<=CART_HEAP);
+    }
+    const char *bad_draw[]={
+        "return function() end, function() while true do end end",
+        "return function() end, function() arc(0/0,5,5,5) end",
+        "return function() end, function() stamp(0,0,4) end",
+        "return function() end, function() for i=1,8 do rect(0,0,400,240,1) end end"
+    };
+    for (unsigned i=0;i<sizeof bad_draw/sizeof bad_draw[0];i++) {
+        assert(cart_open(&rt,bad_draw[i],strlen(bad_draw[i]),7));
+        assert(!cart_draw(&rt,pixels));
+        lua_end(&rt);
+        assert(!rt.live && rt.peak<=CART_HEAP);
+    }
+}
+
+static void packages(void) {
+    static uint8_t bytes[PACKAGE_LIMIT+1];
+    Package p;
+    Arcade a={.page=LIBRARY};
+    const char *files[]={"moonrush-1.crank","skywire-1.crank"};
+    const char *bad[]={"","../abc-1.crank","a-0.crank","a-001.crank","a-1.crank/","foo.crank","a-1.crank.txt","a-10000.crank"};
+    for (unsigned i=0;i<sizeof bad/sizeof bad[0];i++) assert(!package_name(bad[i]));
+    for (int i=0;i<2;i++) {
+        char path[80];
+        snprintf(path,sizeof path,"build/%s",files[i]);
+        FILE *file=fopen(path,"rb");
+        assert(file);
+        size_t n=fread(bytes,1,sizeof bytes,file);
+        assert(feof(file) && !fclose(file));
+        assert(!package_parse(&p,bytes,n,files[1-i]));
+        for (size_t j=0;j<n;j++) assert(!package_parse(&p,bytes,j,files[i]));
+        assert(!package_parse(&p,bytes,n+1,files[i]));
+        assert(!package_parse(&p,bytes,sizeof bytes,files[i]));
+        const int flips[]={0,4,5,6,8,12,28,38,56,64,128,(int)n-1};
+        for (unsigned j=0;j<sizeof flips/sizeof flips[0];j++) {
+            bytes[flips[j]]^=1;
+            assert(!package_parse(&p,bytes,n,files[i]));
+            bytes[flips[j]]^=1;
+        }
+        assert(package_parse(&p,bytes,n,files[i]));
+        a.covers[a.count++]=p.cover;
+        Session game={0};
+        Cue sound;
+        assert(session_package(&game,&p,7));
+        assert(session_frame(&game,(Input){0},pixels,&sound));
+        unsigned seed=7;
+        int direction=0, step=0;
+        for (int j=0;j<(i ? 18 : 12);j++) {
+            seed=(seed*1664525u+1013904223u)&0x7fffffffu;
+            direction=(direction+55+(seed>>8)%250)%360;
+            float angle=i ? ((int)((seed>>10)%97)+39)*180.0f/174 : direction;
+            int frames=i ? 0 : (58-j/4*7+(j ? 11 : 0));
+            int prev=game.score;
+            for (int k=0;k<(i ? 180 : frames);k++) {
+                Input in={.angle=angle,.ms=20u*++step};
+                assert(session_frame(&game,in,pixels,&sound));
+                if (step==41) save(i ? "build/sky.pbm" : "build/rush.pbm");
+                if (i && game.score>prev) break;
+            }
+            assert(game.score>prev);
+        }
+        assert(game.phase==WON);
+        printf("USB %s victory, score %d, peak %zu bytes\n",files[i],game.score,game.game.lua.peak);
+        assert(session_frame(&game,(Input){.a=1},pixels,&sound));
+        assert(game.package==&p && game.phase==SAIL && game.score==0);
+        for (int k=1;k<550 && game.phase==SAIL;k++) {
+            assert(session_frame(&game,(Input){.ms=20u*k},pixels,&sound));
+        }
+        assert(game.phase==LOST);
+        assert(session_close(&game) && !game.active);
+    }
+    a.selected=GAME_COUNT+1;
+    arcade_draw(&a,pixels);
+    save("build/usb.pbm");
+    assert(browse(&a,(Input){.horizontal=1})==STAY && a.selected==BLACKTIDE);
+    assert(browse(&a,(Input){.horizontal=-1})==STAY && a.selected==GAME_COUNT+1);
 }
 
 int main(int argc,char **argv) {
@@ -140,5 +244,7 @@ int main(int argc,char **argv) {
     moon(0);
     moon(1);
     failures();
+    limits();
+    packages();
     puts("Hub navigation, 100 switches, Moonshift, retries and Lua failure checks passed");
 }

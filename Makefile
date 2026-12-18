@@ -8,14 +8,15 @@ HEADERS := build/waves.inc $(wildcard src/*.h)
 build/bench: $(SRC) $(HEADERS) Makefile
 	@mkdir -p build
 	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o $@
-test: build/bench build/test-tide build/test-hub
+test: cartridges build/bench build/test-tide build/test-hub
 	./build/test-hub
 	./build/test-tide
 	python3 tests/check.py ./build/bench
 	PYTHONPATH=scripts python3 tests/release_test.py
+	PYTHONPATH=scripts python3 tests/cartridge_test.py
 bench: build/bench
 	@./build/bench
-sanitize: build/waves.inc build/moon.inc
+sanitize: cartridges build/waves.inc build/moon.inc
 	@mkdir -p build
 	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o build/sanitize
 	python3 tests/check.py ./build/sanitize
@@ -28,7 +29,7 @@ device:
 clean:
 	rm -rf build
 .PHONY: smoke
-smoke: device
+smoke: device cartridges
 	@mkdir -p build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc '-DCRANK_VERSION="$(shell sed -n "s/^version=//p" device/Source/pdxinfo)"' tests/module.c -ldl -o build/module
 	./build/module
@@ -36,7 +37,7 @@ smoke: device
 	@if python3 scripts/check-device.py build/mock-short.csv; then exit 1; else echo "Short write rejected as expected"; fi
 
 .PHONY: package
-package: smoke
+package: smoke catalog
 	python3 scripts/package.py
 
 .PHONY: arena
@@ -48,7 +49,7 @@ build/waves.inc: games/blacktide/waves.lua scripts/embed-lua.py
 	@python3 scripts/embed-lua.py $< $@
 
 TIDE_SRC = src/tide.c src/tide_draw.c src/ink.c src/lua_move.c src/world.c
-HUB_SRC = $(TIDE_SRC) src/session.c src/arcade.c src/cart.c tests/hub.c
+HUB_SRC = $(TIDE_SRC) src/package.c src/session.c src/arcade.c src/cart.c tests/hub.c
 build/test-tide: $(TIDE_SRC) tests/tide.c $(HEADERS) Makefile
 	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(TIDE_SRC) tests/tide.c $(LUA_LIBS) -lm -o $@
 
@@ -58,3 +59,12 @@ build/moon.inc: games/moonshift/main.lua scripts/embed-lua.py
 
 build/test-hub: $(HUB_SRC) $(HEADERS) build/moon.inc Makefile
 	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(HUB_SRC) $(LUA_LIBS) -lm -o $@
+
+.PHONY: cartridges
+cartridges:
+	python3 scripts/cartridge.py games/moonrush
+	python3 scripts/cartridge.py games/skywire
+
+.PHONY: catalog
+catalog:
+	python3 scripts/catalog.py

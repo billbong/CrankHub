@@ -35,6 +35,7 @@ void *lua_track(void *ud, void *ptr, size_t old, size_t size) {
         rt->live -= old;
         return NULL;
     }
+    if (rt->limit && size > rt->limit-(rt->live-old)) return NULL;
     void *next = realloc(ptr, size);
     if (next) {
         rt->live = rt->live - old + size;

@@ -18,4 +18,4 @@ A rotating lighthouse beam and rising tentacles identify Blacktide. Satellites o
 
 The [session layer](../src/session.c) owns the active game. The two built-in games share one memory slot. Each session has a fresh Lua state. Closing a game checks tracked allocations, clears its session and frees the synth. Game input uses a sampled snapshot and a fixed 20 ms clock with at most four catch-up ticks. The device discards held movement on entry and resets the crank reference on return.
 
-Both titles ship with the application. No updates, downloads, catalog, account or app installation are implemented inside the arcade yet. See [the next milestone](ROADMAP.md#next-playable-milestone).
+Both original titles ship with the application. Version 0.6.0 adds [USB cabinets](CARTRIDGES.md) after them, sorted by filename. Moonrush is a quicker 12-star variant with two lives. Skywire uses the crank as an altimeter. Fly through 18 gaps and use A to shield the plane. No network client or accounts yet. See [the next milestone](ROADMAP.md#next-playable-milestone).

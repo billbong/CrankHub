@@ -1,20 +1,20 @@
 # Handoff · 2026-12-18
 
-Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask the owner one to three high-level steering questions on every CrankHub prompt, including test submissions. Avoid repeating decisions already recorded here.
+Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask the owner one to three high-level steering questions on every CrankHub prompt, including test submissions. Avoid repeating settled questions.
 
 ## Active work
 
-[Phase 2](ROADMAP.md#next-playable-milestone) · CrankHub 0.5.0 build 6 is the first [offline arcade](HUB.md), with Pip, animated launcher and library art, Blacktide, Moonshift, sound and motion options and nine benchmarks. It installs alongside CrankBench. Use Bill B. and com.bruu.crankhub and follow [release policy](RELEASING.md). The two games are trusted and embedded. No external package loader or networking exists.
+CrankHub 0.6.0 build 7 adds the first [USB cartridge prototype](CARTRIDGES.md) to the [arcade](HUB.md). Blacktide and Moonshift stay built in. Skywire and Moonrush ship as separate Lua games with stamps. The startup scan checks local data, and launching revalidates the selected file. Local packages are unsigned and only for trusted projects. Keep author Bill B., bundle ID com.bruu.crankhub and the [release policy](RELEASING.md).
 
-**Next independent task** · Use [Moonshift](../games/moonshift/README.md) to test bounded Lua memory and instruction limits before external loading. Verify timeout, allocation failure and cleanup in host tests. Replace hardwired bindings with a versioned subset and validate a provisional [local cartridge](CARTRIDGES.md) on the host. Keep one game payload for [both build targets](GAME_BUILDS.md). Ask before freezing the format or enabling external distribution. Remaining Phase 2 work includes sample playback, shared resource handles and hardware memory profiling.
+**Hardware request** · Follow the [USB playtest](../device/README.md#hardware-test). Confirm four cabinets after copying two files, launch both and photograph Skywire results. The 50 FPS target and 30 FPS minimum are unverified on this version. The [previous victory](BENCHMARK.md#blacktide-on-hardware--first-completed-run) was in CrankBench.
 
-**Hardware request** · Follow the [short playtest](../device/README.md#hardware-test). Check crank and D-pad selection, dock pause, game switching and a photo of the Moonshift result screen. The target is 50 FPS, minimum 30. The earlier [Blacktide victory](BENCHMARK.md#blacktide-on-hardware--first-completed-run) met 50 FPS on CrankBench. This new release has no hardware measurements yet.
+**Owner decisions** · First self-host the development catalog, then use one central CrankHub catalog. No running service or network client yet. Pip stays as is. Non-game apps are a future goal. The owner deferred microphone, streaming and the optional Codex companion. Keep engine and game packaging ahead of Blacktide's roguelite expansion. The owner's extended Mini3D source will come later.
 
-**Owner decisions** · Prioritize the engine and loadable game format. Keep the playful mini-OS identity. Pursue broad SDK coverage plus native physics, particles, animation and game AI. The owner's extended Mini3D source will come later. Blacktide can grow into a roguelite with random upgrades and unlockable ships after the hub. Non-game apps are a future goal. The owner explicitly deferred the voice companion. No microphone, streaming or Codex integration work now.
+**Next independent task** · Use the [standalone build plan](GAME_BUILDS.md) to produce a direct-launch Skywire PDX and .crank file from a single payload. Compare inputs, frame and score output across hosts. Keep the USB format provisional. Plan authenticated staged updates with recovery and a measured resource budget. Ask before freezing formats or enabling an external service. Earlier work on sample playback, shared resource handles, save isolation and device memory remains open.
 
 ## Verification
 
-- `make test` covers 100 host session switches, crank wraparound, framebuffer clipping, pause and retry, winning and losing both games, Lua errors, replay parity and release packaging rules.
-- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passes locally. LeakSanitizer cannot inspect processes in this restricted workspace. Lua requested bytes return to zero across switches. CI runs `make sanitize` with defaults.
-- `make -j2 package` builds with SDK 3.1.2 and runs the packaged Linux module with mock SDK callbacks including 100 game launches, synth cleanup, simulated 25 FPS, benchmark reports and short writes. The ZIP verifier checks launcher art and metadata.
-- `./build/test-hub --frames` captures the boot screen, library and Moonshift frames for visual review. Host timing and mock clocks cannot establish hardware performance.
+- `make test` covers package limits and corruption, two USB games including victories, defeats and retries, 100 built-in switches, benchmark parity, catalog checks and release rules.
+- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passes locally. LeakSanitizer cannot inspect processes in this restricted workspace. Lua requested bytes return to zero. CI runs `make sanitize` with defaults.
+- `make -j2 package` builds with SDK 3.1.2 and runs the packaged Linux module with mock SDK callbacks. Tests include data scans, partial reads, missing files, read errors, sound cleanup, benchmark reports and short writes. It also generates the static catalog. `make catalog` stages it alone.
+- `./build/test-hub --frames` captures the library and game renders. Host rendering and mock clocks cannot establish actual Playdate performance.

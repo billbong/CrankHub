@@ -218,6 +218,66 @@ static PDSynth *synth;
 static int crank_sounds;
 static PDButtons blocked;
 
+// Browse only data-folder files. The single buffer is reused until a game starts,
+// then stays immutable for the entire session, including retries.
+static uint8_t bytes[PACKAGE_LIMIT+1];
+static Package loaded;
+static char paths[SLOT_LIMIT][sizeof "Cartridges/"+NAME_BYTES];
+static int candidates;
+
+static void collect(const char *name,void *ud) {
+    (void)ud;
+    size_t n=strlen(name);
+    if (n<6 || strcmp(name+n-6,".crank")) return;
+    if (!package_name(name) || candidates>=SLOT_LIMIT) {
+        arcade.skipped=1;
+        return;
+    }
+    int at=candidates++;
+    while (at && strcmp(name,paths[at-1]+sizeof "Cartridges/"-1)<0) {
+        memcpy(paths[at],paths[at-1],sizeof paths[0]);
+        at--;
+    }
+    strcpy(paths[at],"Cartridges/");
+    strcat(paths[at],name);
+}
+
+static int read_package(const char *path) {
+    SDFile *f=pd->file->open(path,kFileReadData);
+    if (!f) return 0;
+    unsigned n=0;
+    int count=0;
+    while (n<sizeof bytes) {
+        count=pd->file->read(f,bytes+n,(unsigned)sizeof bytes-n);
+        if (count<=0) break;
+        n+=(unsigned)count;
+    }
+    int closed=pd->file->close(f)==0;
+    return closed && count==0 && package_parse(&loaded,bytes,n,path+sizeof "Cartridges/"-1);
+}
+
+static void discover(void) {
+    candidates=0;
+    pd->file->mkdir("Cartridges");
+    if (pd->file->listfiles("Cartridges",collect,NULL,0)!=0) {
+        arcade.skipped=1;
+        return;
+    }
+    for (int i=0;i<candidates;i++) {
+        if (!read_package(paths[i])) { arcade.skipped=1; continue; }
+        if (arcade.count!=i) memcpy(paths[arcade.count],paths[i],sizeof paths[0]);
+        arcade.covers[arcade.count++]=loaded.cover;
+    }
+}
+
+static int launch(unsigned seed) {
+    int index=arcade.selected-GAME_COUNT;
+    if (index<0) return session_start(&session,(GameId)arcade.selected,seed);
+    if (index>=arcade.count || !read_package(paths[index])
+        || loaded.cover.checksum!=arcade.covers[index].checksum) return 0;
+    return session_package(&session,&loaded,seed);
+}
+
 static void stop_audio(void) {
     if (synth) pd->sound->synth->freeSynth(synth);
     synth=NULL;
@@ -287,7 +347,7 @@ static int update(void *ud) {
             in.a=in.b=in.dx=in.dy=0;
             view=GAME;
             crank_sounds=pd->system->setCrankSoundsDisabled(1);
-            if (!session_start(&session,arcade.selected,in.ms)) leave(1);
+            if (!launch(in.ms)) leave(1);
             else start_audio();
         } else if (arcade.mute) stop_audio();
         else if (arcade.click) {
@@ -313,6 +373,7 @@ int eventHandler(PlaydateAPI *api, PDSystemEvent event, uint32_t arg) {
         view=HUB;
         blocked=0;
         arcade=(Arcade){.still=pd->system->getReduceFlashing()};
+        discover();
         const char *err=NULL;
         font=pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft",&err);
         if (!font) pd->system->error("Font load failed: %s",err);

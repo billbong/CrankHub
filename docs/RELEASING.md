@@ -14,6 +14,10 @@ The release workflow targets main on changes to device/Source/pdxinfo. It checks
 
 For a manual release from an authenticated GitHub CLI checkout with full history, run `python3 scripts/release.py check` after committing, rebuild from a clean checkout, then run `python3 scripts/release.py publish` from that exact pushed commit. Confirm the release is public and the named asset is downloadable before announcing success.
 
+## Local development samples
+
+Starting with 0.6.0, `make package` also stages two trusted USB packages and a static catalog. Attach the individual .crank files and catalog.json alongside the sideload ZIP. Check generated payloads against the tested files, then download and compare all published assets. Keep the catalog unsigned and offline for now. Never deploy a service from this release workflow.
+
 ## Delivery format
 
 Attach CrankHub-MAJOR.MINOR.PATCH.zip with one CrankHub.pdx directory at the root containing pdxinfo, pdex.bin, LUA-LICENSE.txt and the compiled launcher files card.pdi, icon.pdi and launchImage.pdi under launcher/. Exclude simulator modules, hidden files, debug artifacts and SDK content. Update the explicit allowlist and tests when adding any assets.
