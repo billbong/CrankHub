@@ -1,0 +1,27 @@
+CC ?= cc
+LUA_CFLAGS ?= $(shell pkg-config --cflags lua5.4)
+LUA_LIBS ?= $(shell pkg-config --libs lua5.4)
+FLAGS := -std=c11 -Wall -Wextra -Wpedantic -Werror -Isrc
+SRC := src/world.c src/vm.c src/lua_move.c src/host.c
+HEADERS := $(wildcard src/*.h)
+.PHONY: test bench sanitize clean device
+build/bench: $(SRC) $(HEADERS) Makefile
+	@mkdir -p build
+	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o $@
+test: build/bench
+	python3 tests/check.py ./build/bench
+bench: build/bench
+	@./build/bench
+sanitize:
+	@mkdir -p build
+	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o build/sanitize
+	python3 tests/check.py ./build/sanitize
+device:
+	$(MAKE) -C device all
+clean:
+	rm -rf build
+.PHONY: smoke
+smoke: device
+	@mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc tests/module.c -ldl -o build/module
+	./build/module

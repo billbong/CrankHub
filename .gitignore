@@ -4,3 +4,4 @@
 /device/Source/pdex.*
 __pycache__/
 .DS_Store
+/.crankhub-deps/
