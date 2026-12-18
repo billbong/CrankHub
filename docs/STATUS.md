@@ -14,7 +14,7 @@ CrankHub 0.7.0 build 8 introduces [GitHub HTTPS snapshots and a private Docker L
 
 From `7304261`, run `export PLAYDATE_SDK_LICENSE_ACCEPTED=yes` after license acceptance and `source scripts/setup-linux.sh`. Host tests and sanitizers below passed before and after the [custom publisher test](../tests/custom_feed.py). Each `make download-test` signs the sample catalog with a temporary key. The mock rejects this catalog on GitHub, cancels LAN verification, then reopens and installs Ricochet after confirmation (24 connections, three installs total). Check the displayed fingerprint on hardware. See the [prioritized backlog](BACKLOG.md).
 
-This cloud image lacks `arm-none-eabi-gcc`, so `make smoke` stops before the ARM build. `make -C device launcher simulator && make -o device smoke` passed with SDK 3.1.2, including the packaged Linux module and short-write rejection. This run excludes ARM, Docker and physical Wi-Fi.
+The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian-13-amd64) resolved the missing compiler. On test branch commit `9173ed0` (unchanged device sources from `v0.7.0`, build 8), `make -j2 package` passed twice with SDK 3.1.2 and GCC 14.2.1, including a fresh source tree. Both builds produced identical 124,359-byte ARM `pdex.bin` files. The Linux module passed twice per build with mock callbacks and rejected the short report. `python3 scripts/release.py check` and `unzip -t build/CrankHub-0.7.0.zip` passed. No release was published. Docker, sideloading and physical Wi-Fi remain untested in this run.
 
 ## Verification
 

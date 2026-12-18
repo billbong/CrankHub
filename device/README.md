@@ -19,6 +19,40 @@ The script verifies the initial archive hashes, extracts Playdate SDK 3.1.2 and 
 
 The SDK's build rules produce `device/CrankHub.pdx` with an ARM binary and a Linux module. The device uses the Lua core without standard libraries. Newlib may warn about unsupported POSIX file operations through nosys. The benchmark uses no POSIX file I/O. Preserve the Lua license with the build. Do not commit generated files.
 
+### Workspace-only ARM tools on Debian 13 amd64
+
+If the host build dependencies are installed but ARM GCC is missing, use Debian's signed trixie packages in a fresh sibling directory. This requires Bash, APT, dpkg-deb and the Debian archive keyring. Run once from the repository root. The two relative links supply the newlib paths normally configured during package installation.
+
+```bash
+(
+    set -eu
+    mkdir ../crankhub-arm
+    cd ../crankhub-arm
+    mkdir -p lists/partial cache
+    echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main' > debian.list
+    opts=(-o Dir::Etc::sourcelist="$PWD/debian.list" -o Dir::Etc::sourceparts=-
+          -o Dir::State::lists="$PWD/lists" -o Dir::Cache="$PWD/cache" -o Acquire::Languages=none)
+    apt-get "${opts[@]}" update
+    apt-get "${opts[@]}" download gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-dev libnewlib-arm-none-eabi
+    for pkg in *.deb; do dpkg-deb -x "$pkg" root; done
+    cd root/usr/lib/arm-none-eabi
+    ln -s ../../include/newlib include
+    ln -s newlib lib
+)
+```
+
+After successful extraction, run these commands in each new shell from the project root after SDK license acceptance. Use a fresh checkout or clean device outputs when switching compilers.
+
+```bash
+export PATH="$PWD/../crankhub-arm/root/usr/bin:$PATH"
+source scripts/setup-linux.sh
+arm-none-eabi-gcc --version
+make -j2 package
+arm-none-eabi-size device/build/pdex.elf
+```
+
+This selects current trixie packages. The tested versions were GCC 14.2.1, binutils 2.44 and newlib 4.5.0. The local ZIP includes build metadata and is for verification only.
+
 ## Three levels of testing
 
 1. `make smoke` uses dlopen and mock SDK callbacks to exercise the packaged Linux module twice. It catches unresolved symbols, bad digests, missing results and lifecycle errors. Its clock is fake.
