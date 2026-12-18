@@ -88,6 +88,7 @@ DL_FLAGS = -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -Idevice -I$(PLAYDATE_SDK_P
 .PHONY: download-test
 download-test:
 	@mkdir -p build
+	PYTHONPATH=scripts python3 tests/custom_feed.py
 	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) tests/download.c device/download.c src/ink.c $(FEED_SRC) -lm -o build/download-test
 	./build/download-test
 ifeq ($(GITHUB_ACTIONS),true)
