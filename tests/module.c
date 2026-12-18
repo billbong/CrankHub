@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include "pd_api.h"
 #include "run.h"
+#include "ink.h"
 #include "pursuit.h"
 #include <assert.h>
 #include <dlfcn.h>
@@ -186,12 +187,68 @@ static void logline(const char *fmt, ...) {
     if (strstr(buf, "hash=d23973d1") || strstr(buf, "hash=7f24e21b")) logs++;
 }
 
+// Match a black-backed prompt in the actual SDK framebuffer.
+static void expect_prompt(int x,int y,const char *label,int scale) {
+    uint8_t reference[PIXELS_BYTES];
+    canvas(reference,0);
+    int width=((int)strlen(label)*6-1)*scale;
+    if (x<0) x=(WIDTH-width)/2;
+    text(x,y,label,scale,1);
+    for (int row=y;row<y+7*scale;row++)
+        for (int col=x;col<x+width;col++) {
+            int pos=row*STRIDE+col/8;
+            if ((pixels[pos]^reference[pos]) & (128>>(col%8))) {
+                fprintf(stderr,"Expected %s at %d,%d, mismatch at %d,%d (clock %u)\n",
+                        label,x,y,col,row,now);
+                exit(1);
+            }
+        }
+}
+
+static void direct_controls(void) {
+    uint8_t before[PIXELS_BYTES];
+    memcpy(before,pixels,sizeof before);
+    int prior=notes;
+    tap(kButtonB);
+    expect_prompt(-1,78,"PAUSED",2);
+    expect_prompt(-1,154,"B   RESUME",1);
+    uint8_t frozen[PIXELS_BYTES];
+    memcpy(frozen,pixels,sizeof frozen);
+    now+=5000;
+    tap(kButtonA);
+    assert(!memcmp(frozen,pixels,sizeof frozen));
+    tap(kButtonB);
+    assert(!memcmp(before,pixels,sizeof before) && notes==prior);
+    docked=1;
+    tap(0);
+    expect_prompt(-1,78,"UNDOCK TO PLAY",2);
+    docked=0;
+    tap(0);
+    assert(!memcmp(before,pixels,sizeof before));
+    degrees=0; // Fly above the gates without shields until all hull points are gone.
+    for (int i=0;i<600;i++) tap(0);
+    expect_prompt(-1,78,"SIGNAL LOST",3);
+    expect_prompt(-1,159,"A   RETRY     B   HELP",1);
+    memcpy(before,pixels,sizeof before);
+    tap(kButtonB);
+    expect_prompt(-1,78,"CONTROLS",2);
+    tap(kButtonB);
+    assert(!memcmp(before,pixels,sizeof before));
+    tap(kButtonA);
+    expect_prompt(348,229,"B PAUSE",1);
+    prior=notes;
+    tap(kButtonA);
+    assert(notes==prior+1 && last_note.hz==110);
+    puts("Direct pause, undock, loss, help and retry passed");
+}
+
 // Compare the checked cartridge in the hub with the opt-in direct-launch fixture.
 static int skywire_replay(PlaydateAPI api,const char *module) {
     enum { STEPS=600 };
     uint8_t (*frames)[PIXELS_BYTES]=calloc(STEPS+1,sizeof *frames);
     assert(frames);
     Note expected[STEPS+1]={0};
+    int matched_notes=0;
     for (int direct=0;direct<2;direct++) {
         if (direct) api.file=NULL;
         void *lib=dlopen(direct?module:"device/CrankHub.pdx/pdex.so",RTLD_NOW|RTLD_LOCAL);
@@ -232,22 +289,35 @@ static int skywire_replay(PlaydateAPI api,const char *module) {
                 free(frames);
                 return 1;
             }
-            if (!direct) memcpy(frames[i],pixels,sizeof pixels);
-            else if (memcmp(frames[i],pixels,sizeof pixels)) {
+            // Verify each host label, then compare the entire expected image.
+            if (!direct) {
+                // Later mountain tips can touch the first row of the hub label.
+                if (!i) expect_prompt(348,229,"B HUB",1);
+                canvas(frames[i],0);
+                memcpy(frames[i],pixels,sizeof pixels);
+                box(344,229,48,7,0);
+                text(348,229,"B PAUSE",1,1);
+            } else if (memcmp(frames[i],pixels,sizeof pixels)) {
                 fprintf(stderr,"Mismatch frame %d\n",i);
                 free(frames);
                 return 1;
             }
-            if (i && memcmp(frames[i-1],pixels,sizeof pixels)) changes++;
+            if (i && memcmp(frames[i-1],direct ? pixels : frames[i],sizeof pixels)) changes++;
         }
         assert(changes==STEPS && notes>0 && live);
+        matched_notes=notes;
+        if (direct) direct_controls();
+        else {
+            tap(kButtonB);
+            assert(!live && !disabled);
+        }
         event(&api,kEventTerminate,0);
         assert(!live && !handles && !disabled);
         dlclose(lib);
         printf("%s: %d changed frames\n",direct?"Direct":"Hub",changes);
     }
     free(frames);
-    printf("%d matching framebuffers, %d matching playNote calls\n",STEPS+1,notes);
+    printf("%d matching frames with verified prompts, %d matching playNote calls\n",STEPS+1,matched_notes);
     return 0;
 }
 
