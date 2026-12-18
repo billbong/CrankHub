@@ -25,6 +25,7 @@ The owner authorizes a GitHub Release for every finished runnable phase or versi
 - Use English for code and repository documentation. Answer the project owner in German when they write in German.
 - Keep shared simulation in `src/`, platform glue in `device/`, validation in `tests/`. Avoid SDK dependencies in the host build. Use explicit units on timing and memory fields.
 - Keep benchmark workloads deterministic. Validate the reference independently when changing a golden value. Explain workload changes and version the results. Keep timings out of pass/fail criteria on shared hosts.
+- Design for the [playful hub](docs/HUB.md) and [one-command game builds](docs/GAME_BUILDS.md). Keep game logic independent of the launcher. Expose reusable native operations through a common versioned Lua API for both targets. Distinguish plans from working commands.
 - Use bounded storage in frame loops. Measure before optimizing. Document allocation lifetime and teardown when adding a resource. Do not mix the SDK Lua state with embedded Lua.
 - Only trusted, built-in programs are accepted today. No remote execution or arbitrary filesystem access. See the architecture for future cartridge requirements.
 - Keep SDKs, toolchains, credentials, generated binaries and local paths out of Git. The repository is public. Do not redistribute Panic's SDK.

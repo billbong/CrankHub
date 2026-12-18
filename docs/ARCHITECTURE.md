@@ -10,6 +10,18 @@ One PDX is installed once. Store future cartridges in the hub's writable data di
 
 Planned game lifecycle: initialize, process fixed ticks using a sampled input snapshot, draw, pause/resume, save and close. A native batch API should make expensive work possible without hundreds of crossings per frame. Prioritize crank and buttons, 1-bit drawing, sprites, collision, audio and scoped saves. Add accelerometer, microphone, networking and other capabilities explicitly when needed.
 
+## Accepted · broad Lua API with native services
+
+Use the Playdate SDK as a coverage goal. Track supported operations, usage examples, costs and missing features by module. Full source compatibility with arbitrary SDK games is outside the goal. The same game-facing API must work in the library and [standalone host](GAME_BUILDS.md).
+
+| Layer | Planned examples | Design constraint |
+| --- | --- | --- |
+| Device and game basics | Crank, buttons, clock, graphics, sprites, sound, saves, sensors | Scope handles and access to the active session |
+| Higher-level operations | Physics bodies and contacts, particle emitters, animation timelines, steering and pathfinding | Configure from Lua, process groups in C, bound work and release pools on exit |
+| Optional 3D | Evaluate the owner's extended Mini3D engine when supplied | Measure binary cost, RAM and frame time on hardware before choosing bindings |
+
+The 3D source has not been supplied. Review its interfaces and distribution terms when available. Keep 2D development independent. Any shared native module needs to be present in both hosts for a game to use it. Expose supported capabilities to the build tools and validate them again at load time.
+
 ## Decision context · runtime experiments
 
 Native C is the reference. Lua offers an existing language, tooling and flexible logic. The experimental VM executes seven arithmetic instructions per actor in a native loop or one dedicated batch opcode for all actors. The second test uses a separate bounded interpreter with conditional jumps and an in-bytecode enemy loop. Both execute trusted static programs. No compiler, external bytecode reader or validator exists. Its speed alone cannot justify building a language. Evaluate the cost of tests, debugging and maintenance alongside frame time and memory.

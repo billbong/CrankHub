@@ -8,6 +8,8 @@
 
 ## Start here
 
+- [Hub interface concept](docs/HUB.md)
+- [Planned cartridge and standalone builds](docs/GAME_BUILDS.md)
 - [Publishing a device build](docs/RELEASING.md)
 - [Current state and next task](docs/STATUS.md)
 - [Roadmap and acceptance criteria](docs/ROADMAP.md)

@@ -8,12 +8,16 @@ Install one hub on a Playdate. Browse an independent catalog over Wi-Fi, downloa
 2. Discover two genuinely different games, download both, then reboot offline. Each has its own rules, graphics, sound and saves.
 3. Switch between them from the hub. An interrupted update leaves the last working game playable. Removing a game offers a way to keep its progress.
 4. Create a third game with Codex, test it locally, package it against the documented API and publish it to the independent catalog. The installed hub stays unchanged.
+5. Build that same project once to produce both a hub cartridge and an independently launchable Lua/C PDX.
 
 ## Decisions from the owner
 
 - **Native C engine, embedded Lua games.** Use C for timing, input, rendering, sound and frequent group operations. Let Lua express new rules and mechanics. Downloadable cartridges will carry logic and assets. Compatibility with arbitrary existing PDX games and native plug-in loading are out of scope.
 - **Aim for 50 FPS whenever possible. Require at least 30 FPS in active play.** At 50 FPS the budget is 20 ms, at 30 FPS about 33.3 ms. Measure actual update cadence on a physical Playdate, including crowded scenes. Protect input, readable hazards and simulation speed before optional effects.
-- **Playdate first.** Make the crank meaningful. Let developers use the device's distinctive features through a small, versioned API. Keep downloads, memory, CPU time and battery use in mind.
+- **Playdate first.** Make the crank meaningful. Keep downloads, memory, CPU time and battery use in mind.
+- **A playful home for games.** Design the [hub interface](HUB.md) like a miniature operating system. Give navigation, transitions and games their own character on the monochrome screen.
+- **Broad Lua API.** Aim for the breadth of the Playdate SDK and add higher-level physics, particles, animation and game AI. Grow a versioned API in measured modules. Preserve native performance and avoid paying for inactive features.
+- **One project, one command, two outputs.** Produce a [hub cartridge and a standalone Lua/C PDX](GAME_BUILDS.md) from shared game logic and assets. Both should work offline.
 - **Games must be fun on their own.** The [first reference game](../games/blacktide/README.md) is a top-down survival shooter. Move with the left thumb, aim with the right hand on the crank and fire automatically. It exercises the platform without defining every future game's genre.
 - **Codex is the authoring workflow.** A fresh session should be able to create and test a game from examples, documented capabilities, runnable checks and the repository handoff. The owner guides major choices.
 

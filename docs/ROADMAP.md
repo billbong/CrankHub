@@ -7,15 +7,15 @@ The first end-to-end milestone is a single installed hub that downloads two orig
 | Phase | Deliverable | Exit check |
 | --- | --- | --- |
 | 1. Runtime experiments | C reference, embedded Lua and small VM, shared replay, host tests and PDX | Equivalent output on hardware. Compare frame tails, memory, load time and package cost across representative workloads. Validate the approved native C and Lua split. Keep the VM as a benchmark control. |
-| 2. Native engine | C input snapshot, clock, resource pools, 1-bit renderer, sprite batches, collision, sample playback and teardown | Two built-in demos switch repeatedly with stable memory. Exercise crank, buttons, sound, pause, resume and return to hub. |
-| 3. Cartridge runtime | Selected adapter, versioned manifest, bounded loader, offline packer, API fixtures and diagnostics | Two games with different rules run from local data. Unsupported versions, invalid resources, timeouts and failed initialization return safely to the hub. |
+| 2. Native engine | Shared game sessions, [playful library](HUB.md), C input snapshot, clock, resource pools, 1-bit renderer, sprite batches, collision, sample playback and teardown | Two built-in demos switch repeatedly with stable memory. Exercise crank, buttons, sound, pause, resume and return to hub. |
+| 3. Cartridge runtime | Versioned manifest, bounded loader and first [one-command cartridge and standalone PDX build](GAME_BUILDS.md) | Two games with different rules run from local data. One portable test game passes the same replay in both hosts. Unsupported versions, invalid resources, timeouts and failed initialization return safely to the hub. |
 | 4. Network hub | One HTTPS origin, catalog, covers, downloads, verified updates, separate saves, offline library and removal | Interrupted downloads and full storage preserve the installed game. The two-game milestone passes on device. |
 | 5. Authoring | Project template, API reference, local preview, tests, pack and publish tooling, game creation instructions for Codex | A new session can build, validate and install an original game using repository instructions alone. |
-| 6. Extensions | Profile-driven additions such as tilemaps, particles, synth, pathfinding, local development server and multiplayer | Each new capability has a measured cost, version, tests and a sample game. |
+| 6. Extensions | Expand SDK coverage and add native physics, particles, animation and game AI. Evaluate the owner’s extended Mini3D engine when supplied | Each new capability has a measured cost, version, tests and a sample game. |
 
 ## Next playable milestone
 
-The owner prioritizes the engine and loadable games. First demonstrate a hub menu switching between two trusted games on one device, with repeatable cleanup. Then use the [local cartridge prototype](CARTRIDGES.md) to replace a game without rebuilding the PDX. Prove offline launch and recovery before adding the HTTPS catalog. Keep Blacktide as a regression case. Its planned roguelite progression can follow later.
+The owner prioritizes the engine and loadable games. First demonstrate the [library](HUB.md) switching between two trusted games on one device, with repeatable cleanup. Keep the game lifecycle independent of the menu so the standalone host can reuse it. Then use the [local cartridge prototype](CARTRIDGES.md) to replace a game without rebuilding the PDX. Prove offline launch and recovery before adding the HTTPS catalog. Keep Blacktide as a regression case. Its planned roguelite progression can follow later.
 
 ## Phase 1 work queue
 
@@ -27,4 +27,4 @@ The owner prioritizes the engine and loadable games. First demonstrate a hub men
 
 ## Deferred choices
 
-CrankScript, a native compiler backend, WebAssembly, public uploads and accounts are ideas. Revisit after evidence about authoring cost, safety and runtime performance. No server framework or hosting provider is required for Phase 1.
+Tilemaps, synth, a local development server, multiplayer, CrankScript, a native compiler backend, WebAssembly, public uploads and accounts remain candidates. Revisit after evidence about authoring cost, safety and runtime performance. No server framework or hosting provider is required for Phase 1.

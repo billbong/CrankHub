@@ -2,6 +2,8 @@
 
 The first proof is a change to game rules on a Playdate without a new hub build. A local file transfer isolates loading from network delivery. This is a design sketch, with no stable file extension, encoding or public API yet.
 
+A cartridge is one of [two outputs from the same game project](GAME_BUILDS.md). Declare which API modules the game needs so the hub can detect missing support before launch. The standalone host bundles the matching engine operations.
+
 ## What lives where
 
 | Installed C engine | Per-game package | Per-game writable data |
