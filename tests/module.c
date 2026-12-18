@@ -14,16 +14,50 @@ static PDCallbackFunction *callback;
 static uint8_t pixels[PIXELS_BYTES];
 static int ok, logs, fake_font, closed, lines, failure, done;
 static FILE *recording;
-static int press;
+static PDButtons press, held;
+static int docked, disabled, notes, live;
+static int is_docked(void) { return docked; }
+static float degrees = 90;
+static float angle(void) { return degrees; }
+static int mute(int flag) { int old = disabled; disabled = flag; return old; }
+static PDSynth *make_synth(void) {
+    assert(!live);
+    live = 1;
+    return (PDSynth *)&live;
+}
+static void free_synth(PDSynth *s) { assert(live && s == (PDSynth *)&live); live = 0; }
+static void waveform(PDSynth *s, SoundWaveform wave) { assert(s && wave == kWaveformTriangle); }
+static void note(PDSynth *s, float hz, float vol, float len, uint32_t when) {
+    assert(s && live && hz > 0 && vol > 0 && len > 0 && !when);
+    notes++;
+}
+static void tap(PDButtons button) {
+    press = button;
+    assert(callback(NULL) == 1);
+}
+static unsigned now = UINT32_MAX - 1000, interval = 20;
 static unsigned milliseconds(void) {
-    static unsigned now = UINT32_MAX - 1000;
-    now += 20;
+    now += interval;
     return now;
 }
 static void buttons(PDButtons *current, PDButtons *pushed, PDButtons *released) {
-    *current = *released = 0;
-    *pushed = press ? kButtonA : 0;
+    *current = held;
+    *released = 0;
+    *pushed = press;
     press = 0;
+}
+
+// Read the actual 5x7 result digits rendered by the packaged module.
+static void expect_digit(int x, int value) {
+    static const unsigned digits[][5] = {
+        [0]={62,81,73,69,62}, [2]={98,81,73,73,70},
+        [4]={24,20,18,127,16}, [5]={39,69,69,69,57}
+    };
+    for (int i=0;i<5;i++) for (int j=0;j<7;j++) {
+        unsigned mask = 128u >> ((x+i)%8);
+        int white = !!(pixels[(155+j)*STRIDE+(x+i)/8] & mask);
+        assert(white == !!(digits[value][i] & (1u<<j)));
+    }
 }
 
 static SDFile *open_csv(const char *file, FileOptions option) {
@@ -59,7 +93,7 @@ static int close_csv(SDFile *file) {
 }
 
 static void install(PDCallbackFunction *fn, void *ud) { assert(!ud); callback = fn; }
-static void refresh(float rate) { assert(rate == 0); }
+static void refresh(float rate) { assert(rate == 0 || rate == 50); }
 static unsigned reads;
 static void reset_timer(void) { reads = 0; }
 static float timer(void) { return ++reads * 0.00001f; }
@@ -100,6 +134,7 @@ static void logline(const char *fmt, ...) {
 
 int main(void) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
+        .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
         .getButtonState=buttons, .getCurrentTimeMilliseconds=milliseconds,
         .setUpdateCallback=install, .logToConsole=logline,
         .getElapsedTime=timer, .resetElapsedTime=reset_timer};
@@ -107,13 +142,56 @@ int main(void) {
     struct playdate_graphics gfx = {.clear=clear, .loadFont=load, .setFont=font,
         .drawText=draw, .getFrame=get_frame, .markUpdatedRows=mark};
     struct playdate_file files = {.open=open_csv, .write=write_csv, .close=close_csv};
-    PlaydateAPI api = {.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    struct playdate_sound_synth synth = {.newSynth=make_synth,.freeSynth=free_synth,
+        .setWaveform=waveform,.playNote=note};
+    struct playdate_sound sound = {.synth=&synth};
+    PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
     void *lib = dlopen("./device/CrankBench.pdx/pdex.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib) { fprintf(stderr, "%s\n", dlerror()); return 1; }
     int (*event)(PlaydateAPI *, PDSystemEvent, uint32_t) = dlsym(lib, "eventHandlerShim");
     assert(event);
+    event(&api, kEventInit, 0);
+    assert(callback(NULL) == 1);
+    docked = 1;
+    tap(kButtonA);
+    uint8_t paused[PIXELS_BYTES];
+    memcpy(paused,pixels,sizeof pixels);
+    for (int i=0;i<60;i++) assert(callback(NULL) == 1);
+    assert(live && disabled && !notes && !memcmp(paused,pixels,sizeof pixels));
+    docked = 0;
+    held = kButtonRight;
+    for (int i=0;i<80;i++) assert(callback(NULL) == 1);
+    assert(notes && memcmp(paused,pixels,sizeof pixels));
+    held = 0;
+    docked = 1;
+    tap(kButtonB);
+    assert(!live && !disabled);
+    // Seed 17, stationary north-facing pilot loses in wave one.
+    // Simulate 25 FPS, including a clock wrap and a long OS pause.
+    docked = 0;
+    degrees = 0;
+    interval = 40;
+    now = 17u-interval;
+    tap(kButtonA);
+    for (int i=0;i<400;i++) {
+        if (i==50) {
+            now += 10000;
+            event(&api, kEventResume, 0);
+        }
+        assert(callback(NULL) == 1);
+    }
+    expect_digit(103,2); expect_digit(109,5);
+    expect_digit(201,2); expect_digit(207,5);
+    expect_digit(293,0); expect_digit(299,0); expect_digit(305,4); expect_digit(311,0);
+    interval = 20;
+    notes = 0;
+    tap(kButtonA);
+    assert(callback(NULL) == 1 && notes);
+    event(&api, kEventTerminate, 0);
+    assert(!live && !disabled);
     // Abort mid-Lua, then complete a normal run and one with a short write.
     event(&api, kEventInit, 0);
+    tap(kButtonB);
     for (int i = 0; i < 700; i++) assert(callback(NULL) == 1);
     event(&api, kEventTerminate, 0);
     assert(logs == 2 && !closed);
@@ -122,9 +200,10 @@ int main(void) {
         failure = pass == 2;
         event(&api, kEventInit, 0);
         assert(callback);
+        tap(kButtonB);
         int count = MODES * (WARMUP + SAMPLES) / 4 + AI_MODES * (ARENA_WARMUP + ARENA_SAMPLES);
         for (int i = 0; i < count; i++) assert(callback(NULL) == 1);
-        press = 1;
+        press = kButtonA;
         assert(callback(NULL) == 1);
         assert(callback(NULL) == 0 && ok == pass * (MODES + AI_MODES) && logs == pass * (MODES + AI_MODES));
         assert(closed == pass && done == pass && lines == (failure ? 3 : MODES + AI_MODES + 1));

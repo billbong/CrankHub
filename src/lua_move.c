@@ -1,5 +1,5 @@
 #include <lua.h>
-#include "lua_move.h"
+#include "tide.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -148,4 +148,26 @@ void lua_arena_export(LuaMove *rt, Arena *a) {
             a->slots[i][j] = (int)lua_tointeger(L, -1);
             lua_pop(L, 1);
         }
+}
+
+// No Lua objects cross the SDK boundary. Read four integers per spawn group.
+int wave_start(LuaMove *rt) {
+    const char *source =
+#include "waves.inc"
+    ;
+    *rt = (LuaMove){0};
+    lua_State *L = rt->state = lua_newstate(track, rt);
+    return L && lua_load(L, reader, &source, "blacktide", "t") == LUA_OK;
+}
+
+int wave_next(LuaMove *rt, int wave, int time, int event, int *out) {
+    lua_State *L = rt->state;
+    lua_pushvalue(L, 1);
+    lua_pushinteger(L, wave);
+    lua_pushinteger(L, time);
+    lua_pushinteger(L, event);
+    if (lua_pcall(L, 3, 4, 0) != LUA_OK) return 0;
+    for (int i = 0; i < 4; i++) out[i] = (int)lua_tointeger(L, i + 2);
+    lua_settop(L, 1);
+    return out[0] >= 1 && out[0] <= 4 && out[1] > 0 && out[1] <= 8 && out[2] > 0;
 }

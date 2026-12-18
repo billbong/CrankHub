@@ -1,18 +1,19 @@
 # Handoff · 2026-12-18
 
-**Active phase:** P1.3 verified on hardware. CrankBench 0.3.0 build 4 remains the current runnable release. Author Bill B. and bundle ID com.bruu.crankbench. Follow [release policy](RELEASING.md) for each runnable milestone.
+Read [VISION](VISION.md) first. The owner selected native C for the installed engine and embedded Lua for downloadable games. Aim for 50 FPS whenever possible with a 30 FPS minimum. The long-term goal is a single installed hub for independent downloads and offline play. Neither networking nor an external game loader is active yet.
 
-**Owner involvement:** Ask one to three high-level steering questions on every CrankHub prompt, including test submissions. See [AGENTS.md](../AGENTS.md). Continue independent technical work without waiting for optional answers.
+**Active phase** · P1.4 in progress. CrankBench 0.4.0 build 5 adds [Blacktide](../games/blacktide/README.md) under A and keeps the nine benchmarks under B. Identity remains Bill B. and com.bruu.crankbench. Follow [release policy](RELEASING.md) for each runnable milestone.
 
-**Evidence received:** Playdate 0.2.1 passed six checks. The 0.3.0 CSV passed all nine. See [results](BENCHMARK.md). For 64 enemies, Lua used 2.063 ms median frame work and 3.591 ms p99. All three pursuit cases had 20 ms median callback gaps. No additional 0.3.0 run is required now.
+**Owner involvement** · Ask one to three high-level steering questions on every CrankHub prompt, including test submissions. See [AGENTS.md](../AGENTS.md). Continue independent technical work without waiting for optional answers. Open choice for Blacktide is short score runs versus longer progression. No new direction is assumed.
 
-**Open product questions:** The owner is interested in both Lua and C. The [proposal](ARCHITECTURE.md) uses native C for the installed engine and embedded Lua for downloadable games. Clarify whether downloadable games authored entirely in C are also a priority, and which style of game should establish the performance target. A language or cartridge decision is still pending. Keep the experimental VM as a baseline.
+**Hardware request** · Follow the [short playtest](../device/README.md#hardware-test). Get a photo of the end screen, aiming impressions and any stutter. Capture the version, model and OS if available. The frame target has yet to be verified in live play.
 
-**Next independent task:** P1.4 in [ROADMAP](ROADMAP.md). Build isolated ARM variants for C, VM and Lua. Preserve common gameplay and measure standalone binary and ELF sizes, static storage and memory highs separately. Start repeated start/stop checks and an interactive crank trace. No compiler or network loader yet.
+**Previous evidence** · Playdate 0.2.1 passed six checks. The 0.3.0 CSV passed all nine. See [results](BENCHMARK.md). For 64 enemies, Lua used 2.063 ms median frame work and 3.591 ms p99. All three pursuit cases had 20 ms median callback gaps. No additional 0.3.0 run is required.
+
+**Next independent task** · Continue [P1.4](ROADMAP.md). Build isolated ARM variants for C, VM and Lua with a shared workload. Compare standalone binary and ELF sizes, static storage and peak memory including stacks and engine allocations. Add a bounded crank trace for repeatable testing. Use Blacktide to identify reusable engine operations and move game-specific decisions into Lua before attempting a cartridge loader. Keep VM as a benchmark control. Confirm format and distribution decisions with the owner.
 
 ## Verification
 
-- `make test` passed. Six motion cases and three pursuit cases, 54 timed host runs. The 660-tick pursuit replay matched an independent oracle with 218 respawns and identical state and pixels across the runtimes.
-- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passed. LeakSanitizer cannot inspect processes in this restricted workspace. Lua requested bytes returned to zero.
-- `make package` passed using Playdate SDK 3.1.2 and ARM GCC 14.2.1. Mock Linux module tests cover early exit, CSV validation, page switching and short writes. [Setup and test guide](../device/README.md).
-- `python3 scripts/check-device.py <capture>` validated the 0.3.0 hardware CSV. Total RAM and real game workloads remain open. No user-supplied capture files are committed.
+- `make test` checks motion and pursuit parity, release safeguards, 30 repeated Blacktide sessions, defeat and eight seeded boss victories. Host Lua requested bytes return to zero.
+- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passes locally. LeakSanitizer cannot inspect processes in the restricted workspace. CI runs `make sanitize` with the defaults.
+- `make -j2 package` runs the mocked Linux module and builds the device ZIP with SDK 3.1.2. Smoke tests cover pause, retry, input, audio, results at simulated 25 FPS, benchmark reports and short writes. Full device RAM and real gameplay timing remain open.

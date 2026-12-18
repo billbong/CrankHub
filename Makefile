@@ -1,22 +1,25 @@
 CC ?= cc
 LUA_CFLAGS ?= $(shell pkg-config --cflags lua5.4)
 LUA_LIBS ?= $(shell pkg-config --libs lua5.4)
-FLAGS := -std=c11 -Wall -Wextra -Wpedantic -Werror -Isrc
+FLAGS := -std=c11 -Wall -Wextra -Wpedantic -Werror -Isrc -Ibuild
 SRC := src/arena.c src/arena_vm.c src/world.c src/vm.c src/lua_move.c src/host.c
-HEADERS := $(wildcard src/*.h)
+HEADERS := build/waves.inc $(wildcard src/*.h)
 .PHONY: test bench sanitize clean device
 build/bench: $(SRC) $(HEADERS) Makefile
 	@mkdir -p build
 	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o $@
-test: build/bench
+test: build/bench build/test-tide
+	./build/test-tide
 	python3 tests/check.py ./build/bench
 	PYTHONPATH=scripts python3 tests/release_test.py
 bench: build/bench
 	@./build/bench
-sanitize:
+sanitize: build/waves.inc
 	@mkdir -p build
 	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o build/sanitize
 	python3 tests/check.py ./build/sanitize
+	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(TIDE_SRC) $(LUA_LIBS) -lm -o build/tide-sanitize
+	./build/tide-sanitize
 device:
 	$(MAKE) -C device all
 clean:
@@ -36,3 +39,11 @@ package: smoke
 .PHONY: arena
 arena: build/bench
 	@./build/bench --arena
+
+build/waves.inc: games/blacktide/waves.lua scripts/embed-lua.py
+	@mkdir -p build
+	@python3 scripts/embed-lua.py $< $@
+
+TIDE_SRC = src/tide.c src/tide_draw.c src/lua_move.c src/world.c tests/tide.c
+build/test-tide: $(TIDE_SRC) $(HEADERS) Makefile
+	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(TIDE_SRC) $(LUA_LIBS) -lm -o $@

@@ -1,6 +1,6 @@
 name=CrankBench
 author=Bill B.
-description=Phase 1 runtime comparison
+description=Blacktide survival shooter and runtime benchmarks
 bundleID=com.bruu.crankbench
-version=0.3.0
-buildNumber=4
+version=0.4.0
+buildNumber=5

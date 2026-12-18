@@ -2,7 +2,7 @@
 
 ## Accepted · C owns the game loop
 
-Register a native callback during `kEventInit`. This bypasses the system Lua context. The experiment links a separate Lua core as native code and creates its state only during the Lua cases. Isolate Lua headers from SDK headers because both declare Lua types. The C engine owns the hardware, clock, memory, input and rendering.
+Register a native callback during `kEventInit`. This bypasses the system Lua context. The experiment links a separate Lua core as native code and creates its state for Lua benchmark cases or a Blacktide run. Isolate Lua headers from SDK headers because both declare Lua types. The C engine owns the hardware, clock, memory, input and rendering.
 
 ## Accepted · one hub, many original games
 
@@ -10,19 +10,19 @@ One PDX is installed once. Store future cartridges in the hub's writable data di
 
 Planned game lifecycle: initialize, process fixed ticks using a sampled input snapshot, draw, pause/resume, save and close. A native batch API should make expensive work possible without hundreds of crossings per frame. Prioritize crank and buttons, 1-bit drawing, sprites, collision, audio and scoped saves. Add accelerometer, microphone, networking and other capabilities explicitly when needed.
 
-## Open · choose a runtime after hardware data
+## Decision context · runtime experiments
 
 Native C is the reference. Lua offers an existing language, tooling and flexible logic. The experimental VM executes seven arithmetic instructions per actor in a native loop or one dedicated batch opcode for all actors. The second test uses a separate bounded interpreter with conditional jumps and an in-bytecode enemy loop. Both execute trusted static programs. No compiler, external bytecode reader or validator exists. Its speed alone cannot justify building a language. Evaluate the cost of tests, debugging and maintenance alongside frame time and memory.
 
 ## Evidence · batch operations
 
-In the first 0.2.1 hardware capture, direct C movement and one VM call into that same loop both took 73 microseconds at the median. One Lua call into that loop took 151 microseconds. Keep a batch API in the design. These numbers say little about individual game decisions, which motivates [the pursuit workload](BENCHMARK.md). The language choice remains open for the owner.
+In the first 0.2.1 hardware capture, direct C movement and one VM call into that same loop both took 73 microseconds at the median. One Lua call into that loop took 151 microseconds. Keep a batch API in the design. These numbers say little about individual game decisions, which motivates [the pursuit workload](BENCHMARK.md). The owner selected the hybrid design after reviewing the pursuit results.
 
-## Proposed · C engine and downloadable Lua games
+## Accepted · C engine and downloadable Lua games
 
-The 0.3.0 [hardware results](BENCHMARK.md) favor a C engine with an embedded Lua runtime as the first downloadable game format. This recommendation awaits the owner's choice. Keep the experimental VM as a comparison during memory profiling. Defer a custom language unless representative games expose a bottleneck that native batch operations cannot resolve.
+The 0.3.0 [hardware results](BENCHMARK.md) favor a C engine with an embedded Lua runtime as the first downloadable game format. The owner approved this architecture. The cartridge format remains open. Keep the experimental VM as a comparison during memory profiling. Defer a custom language unless representative games expose a bottleneck that native batch operations cannot resolve.
 
-| Component | Proposal | Distribution |
+| Component | Direction | Distribution |
 | --- | --- | --- |
 | Engine and reusable fast operations | Native C for input, rendering, collision, audio, object pools and batch simulation | Linked into the hub PDX |
 | Individual games | Lua for rules, level progression, triggers and rare decisions, plus assets and data | Versioned cartridge over HTTPS once the loader is ready |

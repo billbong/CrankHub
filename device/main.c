@@ -1,5 +1,6 @@
 #include "pd_api.h"
 #include "run.h"
+#include "tide.h"
 #include "pursuit.h"
 #include <stdlib.h>
 #include <string.h>
@@ -144,11 +145,8 @@ static void progress(uint8_t *pixels) {
     label("v" CRANK_VERSION, 315, 2);
 }
 
-static int update(void *ud) {
-    (void)ud;
+static int benchmark_update(PDButtons pushed) {
     if (index_now == CASES) {
-        PDButtons current, pushed = 0, released;
-        pd->system->getButtonState(&current, &pushed, &released);
         if (!(pushed & kButtonA)) return 0;
         motion_page = !motion_page;
         pd->graphics->setFont(font);
@@ -212,19 +210,148 @@ static int update(void *ud) {
     return 1;
 }
 
+static enum { TITLE, GAME, BENCH } view;
+static Tide game;
+static PDSynth *synth;
+static int crank_sounds;
+static unsigned title_time, scene_ms;
+typedef struct {
+    unsigned last, pending, frames, elapsed, window_ms, window_count;
+    int running;
+} Clock;
+static Clock clock_state;
+
+static void leave(void) {
+    if (view == BENCH && tick && index_now < CASES) lua_end(active_lua());
+    if (view == GAME) {
+        tide_stop(&game);
+        if (game.script.live) pd->system->error("Blacktide Lua allocation imbalance");
+        if (synth) pd->sound->synth->freeSynth(synth);
+        synth = NULL;
+        pd->system->setCrankSoundsDisabled(crank_sounds);
+    }
+    view = TITLE;
+    pd->display->setRefreshRate(50);
+}
+
+static void launch(void) {
+    unsigned now = pd->system->getCurrentTimeMilliseconds();
+    if (view == GAME) tide_stop(&game);
+    else {
+        crank_sounds = pd->system->setCrankSoundsDisabled(1);
+        synth = pd->sound->synth->newSynth();
+        if (synth) pd->sound->synth->setWaveform(synth,kWaveformTriangle);
+    }
+    view = GAME;
+    if (!tide_start(&game,now)) {
+        leave();
+        return;
+    }
+    clock_state = (Clock){0};
+}
+
+static void play(Cue sound) {
+    static const float hz[] = {0, 174, 587, 784, 110, 82, 1047};
+    static const float length[] = {0, .018f, .046f, .12f, .18f, .14f, .22f};
+    if (sound && synth)
+        pd->sound->synth->playNote(synth,hz[sound],sound == FIRE ? .09f : .32f,length[sound],0);
+}
+
+// Measure actual callback spacing, independently of simulation catch-up.
+static void measure(Clock *c, unsigned gap) {
+    c->frames++;
+    c->elapsed += gap;
+    c->window_count++;
+    c->window_ms += gap;
+    if (gap > game.max_ms) game.max_ms = gap;
+    if (c->window_ms >= 1000) {
+        unsigned fps = (1000*c->window_count+c->window_ms/2)/c->window_ms;
+        if (!game.low_fps || fps < game.low_fps) game.low_fps = fps;
+        c->window_count = c->window_ms = 0;
+    }
+    if (c->elapsed) game.avg_fps = (1000*c->frames+c->elapsed/2)/c->elapsed;
+}
+
+static void sail(PDButtons held, PDButtons pushed, int docked) {
+    Clock *c = &clock_state;
+    unsigned now = pd->system->getCurrentTimeMilliseconds();
+    if (game.scene == REFIT && now-scene_ms >= 200 && (pushed & (kButtonLeft|kButtonRight))) {
+        tide_refit(&game,!!(pushed & kButtonRight));
+        play(REPAIR);
+    }
+    if (docked || game.scene != SAIL) {
+        c->running = 0;
+        return;
+    }
+    if (!c->running) {
+        c->last = now;
+        c->running = 1;
+        return;
+    }
+    unsigned gap = now-c->last;
+    c->last = now;
+    measure(c,gap);
+    c->pending += gap > 80 ? 80 : gap;
+    int dx = !!(held & kButtonRight) - !!(held & kButtonLeft);
+    int dy = !!(held & kButtonDown) - !!(held & kButtonUp);
+    float angle = pd->system->getCrankAngle();
+    Cue sound = SILENT;
+    while (c->pending >= 20 && game.scene == SAIL) {
+        tide_tick(&game,dx,dy,angle);
+        c->pending -= 20;
+        if (game.cue > sound) sound = game.cue;
+    }
+    if (game.scene != SAIL) {
+        scene_ms = now;
+        c->running = c->pending = 0;
+    }
+    play(sound);
+}
+
+static int update(void *ud) {
+    (void)ud;
+    PDButtons held, pushed, released;
+    pd->system->getButtonState(&held,&pushed,&released);
+    if (view == TITLE) {
+        if (pushed & kButtonB) {
+            view = BENCH;
+            index_now = motion_page = tick = 0;
+            pd->display->setRefreshRate(0);
+            return 1;
+        }
+        if (pushed & kButtonA) launch();
+    } else if (view == BENCH) {
+        if (!(pushed & kButtonB)) return benchmark_update(pushed);
+        leave();
+    } else if (game.scene != SAIL || pd->system->isCrankDocked()) {
+        if (pushed & kButtonB) leave();
+        else if (game.scene != REFIT && (pushed & kButtonA) && game.scene != SAIL) launch();
+    }
+    if (view == GAME) {
+        int docked = pd->system->isCrankDocked();
+        sail(held,pushed,docked);
+        tide_draw(&game,pd->graphics->getFrame(),docked);
+    } else {
+        tide_title(pd->graphics->getFrame(),title_time++);
+    }
+    pd->graphics->markUpdatedRows(0,HEIGHT-1);
+    return 1;
+}
+
 int eventHandler(PlaydateAPI *api, PDSystemEvent event, uint32_t arg) {
     (void)arg;
     if (event == kEventInit) {
         pd = api;
-        index_now = motion_page = 0;
-        tick = 0;
+        view = TITLE;
         const char *err = NULL;
         font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", &err);
         if (!font) pd->system->error("Font load failed: %s", err);
-        pd->display->setRefreshRate(0);
+        pd->display->setRefreshRate(50);
         pd->system->setUpdateCallback(update, NULL);
-    } else if (event == kEventTerminate && tick && index_now < CASES) {
-        lua_end(active_lua());
+    } else if (event == kEventResume || event == kEventUnlock) {
+        clock_state.running = 0;
+    } else if (event == kEventTerminate) {
+        leave();
     }
     return 0;
 }

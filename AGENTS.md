@@ -2,7 +2,7 @@
 
 ## Resume a session
 
-1. Read [STATUS](docs/STATUS.md) for the active task, evidence and blockers. Check `git status --short --branch` and `git log -3 --oneline` before editing. Preserve concurrent changes.
+1. Read [VISION](docs/VISION.md) first. Preserve the one-install offline hub goal, native C engine with Lua games, and 50 FPS target with a 30 FPS floor. Read [STATUS](docs/STATUS.md) for the active task, evidence and blockers. Check `git status --short --branch` and `git log -3 --oneline` before editing. Preserve concurrent changes.
 2. Read [ROADMAP](docs/ROADMAP.md) and the relevant [architecture decisions](docs/ARCHITECTURE.md). Use [the benchmark skill](.agents/skills/crankhub-benchmark/SKILL.md) for measurement work.
 3. Pick the first unblocked task in STATUS unless the user gives a different priority. A device is only required for hardware conclusions. Keep improving the host tests when hardware is unavailable.
 
@@ -14,7 +14,7 @@ Focus on decisions that shape the product, such as which games to prioritize, th
 
 ## Decision ownership
 
-The owner delegates routine implementation, sequencing, testing and internal tooling. Ask before consequential commitments such as selecting the final runtime or language, freezing the cartridge format or enabling an external distribution service. Bring measurements, alternatives and a recommendation. Continue independent work while awaiting a decision. Coordinate hardware requests around a versioned ZIP with a short test and one clear way to return evidence.
+The owner delegates routine implementation, sequencing, testing and internal tooling. Ask before consequential commitments such as changing the approved C/Lua architecture, freezing the cartridge format or enabling an external distribution service. Bring measurements, alternatives and a recommendation. Continue independent work while awaiting a decision. Coordinate hardware requests around a versioned ZIP with a short test and one clear way to return evidence.
 
 ## Release policy
 
