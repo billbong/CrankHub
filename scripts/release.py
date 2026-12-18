@@ -114,7 +114,7 @@ def publish(meta):
              "Press A at the cabinet, undock the crank and press A to serve. Turn the crank to move. "
              "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
              f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/NETWORK.md). "
-             "The GitHub list is a signed snapshot for this version. Standalone .crank files are optional for USB. "
+             "GitHub reads the signed [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. New games can arrive without a new hub release. Standalone .crank files are optional for USB. "
              "catalog.json is for development. Only upload the ZIP to Playdate.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")

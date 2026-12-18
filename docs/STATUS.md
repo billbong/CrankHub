@@ -4,9 +4,9 @@ Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three h
 
 ## Active work
 
-CrankHub 0.7.0 build 8 introduces [GitHub HTTPS snapshots and a private Docker LAN mirror](NETWORK.md). The owner approved both. Existing trusted [USB games](CARTRIDGES.md) still work. Ricochet is a separate download for devices with Moonrush and Skywire already installed. No automatic background requests. No persistent server provisioned. The public snapshot uses a one-time demo key. A private publisher can add games without another app build. Keep Bill B., com.bruu.crankhub and the [release policy](RELEASING.md).
+CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand. The old 0.7.0 tag is unchanged. The new public test key is pinned. Arrange secure long-term signing key custody before relying on continued updates. Anonymous raw downloads matched all four files. The same host parser and download tests passed against the live bytes and a locally reordered, re-signed index without rebuilding.
 
-**Hardware request** · The owner confirmed USB and [Skywire results](BENCHMARK.md#skywire-on-hardware--usb-cartridge). Now follow the [Wi-Fi playtest](../device/README.md#hardware-test). Verify permission prompts, TLS, download, offline relaunch and previous games. Record errors, peak RAM, frame timing and cancellation on hardware. No physical Wi-Fi evidence yet.
+**Hardware feedback** · The owner confirmed a GitHub Wi-Fi installation and recalls a minimum around 49 FPS. Build, game, setup and exact value were unconfirmed. This predates 0.8.0. Check the new branch lookup and offline relaunch on hardware.
 
 **Next independent task** · Test custom publisher acceptance and recovery on device. Plan safe in-app removal and per-game saves. Continue the [dual build](GAME_BUILDS.md) with one Skywire cartridge and direct-launch PDX, then compare identical replays. The format is provisional. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
 

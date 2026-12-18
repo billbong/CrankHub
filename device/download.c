@@ -4,7 +4,7 @@
 #include <string.h>
 
 #define REMOTE "raw.githubusercontent.com"
-#define REMOTE_PATH "/billbong/CrankHub/v" CRANK_VERSION "/feed/"
+#define REMOTE_PATH "/billbong/CrankHub/catalog/feed/"
 #define TEMP_FILE "Cartridges/.crankhub.part"
 
 typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, VERIFY_KEY, LIST, PROBLEM } Step;

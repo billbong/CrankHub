@@ -15,7 +15,7 @@ The first end-to-end milestone is a single installed hub that downloads two orig
 
 ## Next playable milestone
 
-CrankHub 0.7.0 build 8 adds [signed GitHub and Docker downloads](NETWORK.md). The owner completed Skywire via USB on hardware. Check GitHub access, LAN transfer, interrupted installs and offline relaunch with Ricochet on the handheld. Then add safe removal and isolated saves. A changing central catalog still needs a publisher and recovery policy.
+CrankHub 0.7.0 build 8 adds [signed GitHub and Docker downloads](NETWORK.md). The owner completed Skywire via USB on hardware. Version 0.8.0 reads the independent catalog branch. Check offline relaunch, LAN and interrupted installs. Then add safe removal and isolated saves. A changing central catalog still needs a publisher and recovery policy.
 
 In parallel, reuse one validated payload for the [standalone and cartridge builds](GAME_BUILDS.md). Replay both hosts with identical inputs. Keep resource handles, sample playback and on-device timings in the queue.
 

@@ -34,7 +34,7 @@ static void set_complete(HTTPConnection *c,HTTPConnectionCallback *cb) { assert(
 static void set_closed(HTTPConnection *c,HTTPConnectionCallback *cb) { (void)c; (void)cb; }
 static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_t n) {
     assert(c && !n && !headers);
-    const char *prefix=local ? "/feed/" : "/billbong/CrankHub/v" CRANK_VERSION "/feed/";
+    const char *prefix=local ? "/feed/" : "/billbong/CrankHub/catalog/feed/";
     assert(!strncmp(path,prefix,strlen(prefix)));
     const char *name=path+strlen(prefix);
     int index=!strcmp(name,"index.txt");

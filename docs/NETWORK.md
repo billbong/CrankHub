@@ -1,10 +1,10 @@
-# Wi-Fi downloads · 0.7.0
+# Wi-Fi downloads · 0.8.0
 
-Install [CrankHub-0.7.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.7.0/CrankHub-0.7.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
+Install [CrankHub-0.8.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.8.0/CrankHub-0.8.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
 
 ## Sources
 
-- **GitHub** reads the public, version-specific snapshot at [v0.7.0/feed](https://github.com/billbong/CrankHub/tree/v0.7.0/feed) via raw.githubusercontent.com over HTTPS. No token, account login or local server. A later tag does not change this list.
+- **GitHub** reads [catalog/feed/index.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/index.txt) on each explicit connection. Games come from the same branch over HTTPS without credentials. GitHub caching may delay changes. Reopen GitHub to retry. Older 0.7.0 clients still read the original tag. Old Docker mirrors may show their prior publisher fingerprint.
 - **Docker** reads a LAN mirror or a custom catalog on a private IPv4 address over HTTP on port 8080. Both sources use the same signed format. The server sees the client's IP and requested files. LAN traffic is visible to the network. Only use a trusted network.
 
 Opening the menu does not contact either server. B cancels a transfer. Existing filenames are marked INSTALLED. Up to six external games fit, including USB games. Clear any skipped .crank files or free slots via Data Disk before installing. The hub never intentionally replaces an existing revision. New revisions get distinct files. Game saves, automatic updates, rollback protection and in-app removal are pending.
@@ -14,7 +14,7 @@ Opening the menu does not contact either server. B cancels a transfer. Existing 
 Use a host with Git, Docker Engine and Compose v2 on the same LAN as the Playdate. No Playdate SDK is needed. From a new checkout run
 
 ```sh
-git clone --branch v0.7.0 --depth 1 https://github.com/billbong/CrankHub.git
+git clone --branch v0.8.0 --depth 1 https://github.com/billbong/CrankHub.git
 cd CrankHub
 docker compose up -d --build --wait
 curl -fsS http://127.0.0.1:8080/feed/index.txt
@@ -40,7 +40,13 @@ Make only the public feed directory and files readable by container UID 65534. T
 
 ## Implementation and checks
 
-[feed.py](../scripts/feed.py) produces index.txt with a lowercase hex public key, Ed25519 signature and the signed body starting at CRANKHUB1. Each LF-terminated row carries the filename, title, size and SHA-512 digest separated by pipes. The fingerprint is the first 12 bytes of SHA-512 of the 64 lowercase ASCII public-key characters. The demo signing key was disposable. The signature and public key suffice to reproduce and verify this snapshot. For a changed public demo, review all games, generate a fresh offline key, run the signing command with --pin and the default feed directory, then commit the signed files and src/feed_key.inc with the corresponding new app version. A production updating catalog will need a separate key custody and rotation plan.
+[feed.py](../scripts/feed.py) produces index.txt with a lowercase hex public key, Ed25519 signature and the signed body starting at CRANKHUB1. Each LF-terminated row carries the filename, title, size and SHA-512 digest separated by pipes. The fingerprint is the first 12 bytes of SHA-512 of the 64 lowercase ASCII public-key characters. The 0.7.0 demo key was disposable. The new branch uses a dedicated Ed25519 key pinned in 0.8.0. Rotation requires a new client.
+
+## Update the GitHub catalog independently
+
+Use a separate checkout via `git clone -b catalog --single-branch https://github.com/billbong/CrankHub.git ../catalog`. Review and test compatible game sources in the app checkout. Update PROJECTS there, keeping at most six entries. Give changed packages new revisions. With the existing private catalog key outside both checkouts, run `python3 scripts/feed.py --sign /private/path/catalog.pem --output ../catalog/feed`. Check the fingerprint against the pinned publisher (`428D08856ED1D64FB691284C`). Never use --pin for a content update.
+
+Review the diff, preserve prior payload files for cached indexes, and commit only the signed index and new payloads together on catalog. Push normally to origin catalog. Check the public raw files against local bytes after cache propagation. Do not change app metadata or tags. Keep the private key backed up offline. No background installation or rollback protection is implied.
 
 [The client](../device/download.c) asks for access before HTTP, accepts status 200, caps the index at 1,400 bytes and reads at most 2,048 bytes per frame. [Verification](../src/feed.c) checks the signature and requires the embedded key for GitHub. Payloads are single-line base64 with a final LF. The 22,026-byte static buffer doubles as game storage. After decoding it checks the signed hash, name, size, title, format and CRC. It closes and rechecks Cartridges/.crankhub.part before renaming. Stale partial files are ignored. The normal launcher starts Lua only on A. Integrity on subsequent launches assumes trusted local storage. A USB writer can replace local files. A valid signature alone cannot establish that the game is safe.
 

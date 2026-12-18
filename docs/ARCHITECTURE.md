@@ -51,7 +51,7 @@ The SDK documents startup of a linked device binary and writes to the game's dat
 
 ## Transport and trust · prototype
 
-The owner selected [GitHub snapshots and a private Docker mirror](NETWORK.md). Only the C hub can use the SDK HTTP client. Both paths use signed manifests and hashed packages, bounded staging, readback and installation without replacing an earlier revision. Custom LAN keys need manual fingerprint verification. Once installed, games share the trusted USB storage boundary and the restricted [Lua host](CARTRIDGES.md).
+The owner selected [a signed GitHub catalog branch and a private Docker mirror](NETWORK.md). Only the C hub can use the SDK HTTP client. Both paths use signed manifests and hashed packages, bounded staging, readback and installation without replacing an earlier revision. Custom LAN keys need manual fingerprint verification. Once installed, games share the trusted USB storage boundary and the restricted [Lua host](CARTRIDGES.md).
 
 A future central service needs continuing key custody, freshness, update and recovery policies, save isolation and real-device interruption tests. Keep downloads separate from activation. A signature identifies the publisher and cannot guarantee safe behavior. Do not add general native plugin loading or arbitrary network calls to games.
 
