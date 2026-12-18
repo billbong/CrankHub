@@ -237,6 +237,36 @@ static void packages(void) {
     assert(browse(&a,(Input){.horizontal=-1})==STAY && a.selected==GAME_COUNT+1);
 }
 
+// Keep Ricochet waiting for a serve. Only the supplied callback times vary.
+static void callback_windows(const Package *p) {
+    Session s={0};
+    Cue cue;
+    assert(session_package(&s,p,7));
+    const FrameClock *clock=&s.clock;
+    for (unsigned i=0;i<=50;i++)
+        assert(session_frame(&s,(Input){.ms=i*20},pixels,&cue));
+    assert(clock->avg_fps==50 && clock->low_fps==50 && clock->max_ms==20);
+
+    // Thirty intervals in one second require both 33 and 34 ms gaps.
+    for (unsigned i=1;i<=30;i++)
+        assert(session_frame(&s,(Input){.ms=1000+i*1000/30},pixels,&cue));
+    assert(clock->avg_fps==40 && clock->low_fps==30 && clock->max_ms==34);
+
+    for (unsigned i=1;i<=28;i++)
+        assert(session_frame(&s,(Input){.ms=2000+i*32},pixels,&cue));
+    assert(clock->low_fps==30); // The partial window cannot change LOW.
+    // 2896 to 3000 ms exceeds the 80 ms simulation catch-up limit.
+    assert(session_frame(&s,(Input){.ms=3000},pixels,&cue));
+    assert(clock->frames==109 && clock->elapsed==3000);
+    assert(clock->low_fps==29 && clock->max_ms==104);
+
+    for (unsigned i=1;i<=50;i++)
+        assert(session_frame(&s,(Input){.ms=3000+i*20},pixels,&cue));
+    assert(clock->avg_fps==40 && clock->low_fps==29 && clock->max_ms==104);
+    assert(session_close(&s));
+    puts("Callback window accounting passed with scripted timestamps");
+}
+
 static void ricochet(void) {
     static uint8_t bytes[PACKAGE_LIMIT+1];
     Package p;
@@ -247,6 +277,7 @@ static void ricochet(void) {
     size_t n=fread(bytes,1,sizeof bytes,f);
     assert(feof(f) && !fclose(f));
     assert(package_parse(&p,bytes,n,"ricochet-1.crank"));
+    callback_windows(&p);
     assert(session_package(&s,&p,7));
     for (unsigned k=0;k<1200 && s.phase==SAIL;k++) {
         assert(session_frame(&s,(Input){.ms=20*k,.a=k%2},pixels,&cue));

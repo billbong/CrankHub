@@ -20,6 +20,8 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
+The [Ricochet clock regression](../tests/hub.c) passed in `make test` and `ASAN_OPTIONS=detect_leaks=0 make sanitize`. It drives `session_frame` with four scripted one-second windows (50, 30, 29 and 50 callbacks). The rounded average is 40, LOW stays at 29 after recovery and MAX MS preserves a 104 ms gap despite the 80 ms simulation cap. `make smoke` passed separately. These checks validate accounting only. Compare the next physical Ricochet result with the [hardware checklist](../device/README.md#hardware-test).
+
 - `make test` rebuilds and compares the sample feed, rejects tampering, runs Ricochet through loss and retry, checks both earlier external games, 100 built-in switches, benchmark parity and release rules.
 - `ASAN_OPTIONS=detect_leaks=0 make sanitize` runs the host suite including the signed parser. LeakSanitizer cannot inspect processes in this restricted workspace. CI uses default settings.
 - `make -j2 package` builds with SDK 3.1.2 and runs the packaged Linux module and a mock HTTP integration test covering 24 connections, three installs, corruption, permission, timeout, cancellation and storage failures. Host mocks cannot establish actual device behavior.
