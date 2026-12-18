@@ -124,3 +124,7 @@ Lua's pursuit state initialized in 11,182 µs and its allocator requested at mos
 The owner returned a photo after the [CrankBench 0.4.0 build 5](https://github.com/billbong/CrankHub/releases/tag/v0.4.0) playtest. The screen shows DAWN BREAKS, wave 4, 8,910 points, 113 kills, AVG FPS 50, LOW FPS 50 and MAX MS 0020. The device revision and OS were not reported. The photo stays private.
 
 This run met the 50 FPS target through the boss. The counters measure active callback intervals. LOW FPS uses the lowest rounded rate in consecutive complete windows of at least one active second. The largest observed interval was 20 ms. See [measurement details](../games/blacktide/README.md#performance-check). C handles simulation and drawing while bundled Lua selects spawn groups. Repeat the test after moving more rules to Lua. This run does not measure cartridge loading, memory headroom or other games.
+
+## Skywire on hardware · USB cartridge
+
+The owner confirmed the 0.6.0 USB workflow. The supplied Skywire photo shows ALL CLEAR, 18/18 gates, three hull marks and 2,510 points. AVG 50 FPS, LOW 49 FPS and MAX MS 46. LOW is the lowest completed measurement window of roughly one second. A 46 ms callback gap exceeds the 33.3 ms budget for a single frame at 30 FPS. One run cannot establish a strict floor or explain that gap. This is separate from network installation and Ricochet testing.

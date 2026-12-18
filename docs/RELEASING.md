@@ -16,7 +16,7 @@ For a manual release from an authenticated GitHub CLI checkout with full history
 
 ## Local development samples
 
-Starting with 0.6.0, `make package` also stages two trusted USB packages and a static catalog. Attach the individual .crank files and catalog.json alongside the sideload ZIP. Check generated payloads against the tested files, then download and compare all published assets. Keep the catalog unsigned and offline for now. Never deploy a service from this release workflow.
+Attach the three trusted .crank files and development catalog.json alongside the sideload ZIP. Check generated payloads against the tested files, then download and compare all published assets. The device reads the signed [text feed](NETWORK.md) under the release tag. Keep it synchronized with game sources. CI runs make docker-test during packaging and tears down its loopback server. After publication check every tagged raw file against feed/.
 
 ## Delivery format
 

@@ -7,7 +7,7 @@ import struct
 import zlib
 
 HEADER = struct.Struct("<4sBBHI16s10s18s8x")
-PROJECTS = ("moonrush", "skywire")
+PROJECTS = ("moonrush", "skywire", "ricochet")
 
 
 def build(project):

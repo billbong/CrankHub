@@ -13,7 +13,7 @@ class CartridgeTests(unittest.TestCase):
     def test_catalog(self):
         files = dict(catalog.files())
         index = json.loads(files.pop("catalog.json"))
-        self.assertEqual(len(index["games"]), 2)
+        self.assertEqual(len(index["games"]), 3)
         for item in index["games"]:
             data = files.pop(item["file"])
             self.assertEqual(len(data), item["bytes"])

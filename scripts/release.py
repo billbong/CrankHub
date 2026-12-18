@@ -110,11 +110,12 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "Launch CrankHub once, then quit. Copy the two trusted **.crank** files unchanged into "
-             "`Data/com.bruu.crankhub/Cartridges/` in USB Data Disk mode. Eject and relaunch for Moonrush and Skywire. "
-             "Keep catalog.json on the server for development only. This build has no network client.\n\n"
-             "Select with the crank or Left/Right. A plays, B returns to the arcade. "
-             "B in the library opens options. This offline prototype includes Blacktide and Moonshift.\n\n"
+             "In the library press **Up → GitHub → A**, allow network access and choose **Ricochet** with A. "
+             "Press A at the cabinet, undock the crank and press A to serve. Turn the crank to move. "
+             "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
+             f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/NETWORK.md). "
+             "The GitHub list is a signed snapshot for this version. Standalone .crank files are optional for USB. "
+             "catalog.json is for development. Only upload the ZIP to Playdate.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

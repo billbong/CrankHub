@@ -8,7 +8,9 @@ HEADERS := build/waves.inc $(wildcard src/*.h)
 build/bench: $(SRC) $(HEADERS) Makefile
 	@mkdir -p build
 	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o $@
-test: cartridges build/bench build/test-tide build/test-hub
+test: cartridges build/test-feed build/bench build/test-tide build/test-hub
+	python3 scripts/feed.py
+	./build/test-feed
 	./build/test-hub
 	./build/test-tide
 	python3 tests/check.py ./build/bench
@@ -24,12 +26,14 @@ sanitize: cartridges build/waves.inc build/moon.inc
 	./build/tide-sanitize
 	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(HUB_SRC) $(LUA_LIBS) -lm -o build/hub-sanitize
 	./build/hub-sanitize
+	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -I$(MONO) -I$(MONO)/optional tests/feed.c $(FEED_SRC) -o build/feed-sanitize
+	./build/feed-sanitize
 device:
 	$(MAKE) -C device all
 clean:
 	rm -rf build
 .PHONY: smoke
-smoke: device cartridges
+smoke: device cartridges download-test
 	@mkdir -p build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc '-DCRANK_VERSION="$(shell sed -n "s/^version=//p" device/Source/pdxinfo)"' tests/module.c -ldl -o build/module
 	./build/module
@@ -64,7 +68,28 @@ build/test-hub: $(HUB_SRC) $(HEADERS) build/moon.inc Makefile
 cartridges:
 	python3 scripts/cartridge.py games/moonrush
 	python3 scripts/cartridge.py games/skywire
+	python3 scripts/cartridge.py games/ricochet
 
 .PHONY: catalog
 catalog:
 	python3 scripts/catalog.py
+
+MONO := third_party/monocypher
+FEED_SRC := src/package.c src/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c
+build/test-feed: tests/feed.c $(FEED_SRC) src/feed.h src/feed_key.inc src/package.h Makefile
+	@mkdir -p build
+	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/feed.c $(FEED_SRC) -o $@
+
+.PHONY: docker-test
+docker-test:
+	bash scripts/check-docker.sh
+
+DL_FLAGS = -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -Idevice -I$(PLAYDATE_SDK_PATH)/C_API -I$(MONO) -I$(MONO)/optional '-DCRANK_VERSION="$(shell sed -n "s/^version=//p" device/Source/pdxinfo)"'
+.PHONY: download-test
+download-test:
+	@mkdir -p build
+	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) tests/download.c device/download.c src/ink.c $(FEED_SRC) -lm -o build/download-test
+	./build/download-test
+ifeq ($(GITHUB_ACTIONS),true)
+package: docker-test
+endif

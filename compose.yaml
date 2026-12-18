@@ -1,0 +1,16 @@
+services:
+  catalog:
+    build: .
+    ports:
+      - "${CRANK_BIND:-0.0.0.0}:8080:8080"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 96m
+    healthcheck:
+      test: ["CMD", "python", "-IBc", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/feed/index.txt',timeout=3).read()"]
+      interval: 20s
+      timeout: 5s
+      retries: 3

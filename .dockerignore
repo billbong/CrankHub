@@ -1,0 +1,5 @@
+**
+!feed/
+!feed/*.txt
+!server/
+!server/server.py

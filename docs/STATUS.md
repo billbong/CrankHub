@@ -1,20 +1,19 @@
 # Handoff · 2026-12-18
 
-Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask the owner one to three high-level steering questions on every CrankHub prompt, including test submissions. Avoid repeating settled questions.
+Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three high-level steering questions per CrankHub prompt, including test submissions. Avoid repeating settled questions.
 
 ## Active work
 
-CrankHub 0.6.0 build 7 adds the first [USB cartridge prototype](CARTRIDGES.md) to the [arcade](HUB.md). Blacktide and Moonshift stay built in. Skywire and Moonrush ship as separate Lua games with stamps. The startup scan checks local data, and launching revalidates the selected file. Local packages are unsigned and only for trusted projects. Keep author Bill B., bundle ID com.bruu.crankhub and the [release policy](RELEASING.md).
+CrankHub 0.7.0 build 8 introduces [GitHub HTTPS snapshots and a private Docker LAN mirror](NETWORK.md). The owner approved both. Existing trusted [USB games](CARTRIDGES.md) still work. Ricochet is a separate download for devices with Moonrush and Skywire already installed. No automatic background requests. No persistent server provisioned. The public snapshot uses a one-time demo key. A private publisher can add games without another app build. Keep Bill B., com.bruu.crankhub and the [release policy](RELEASING.md).
 
-**Hardware request** · Follow the [USB playtest](../device/README.md#hardware-test). Confirm four cabinets after copying two files, launch both and photograph Skywire results. The 50 FPS target and 30 FPS minimum are unverified on this version. The [previous victory](BENCHMARK.md#blacktide-on-hardware--first-completed-run) was in CrankBench.
+**Hardware request** · The owner confirmed USB and [Skywire results](BENCHMARK.md#skywire-on-hardware--usb-cartridge). Now follow the [Wi-Fi playtest](../device/README.md#hardware-test). Verify permission prompts, TLS, download, offline relaunch and previous games. Record errors, peak RAM, frame timing and cancellation on hardware. No physical Wi-Fi evidence yet.
 
-**Owner decisions** · First self-host the development catalog, then use one central CrankHub catalog. No running service or network client yet. Pip stays as is. Non-game apps are a future goal. The owner deferred microphone, streaming and the optional Codex companion. Keep engine and game packaging ahead of Blacktide's roguelite expansion. The owner's extended Mini3D source will come later.
-
-**Next independent task** · Use the [standalone build plan](GAME_BUILDS.md) to produce a direct-launch Skywire PDX and .crank file from a single payload. Compare inputs, frame and score output across hosts. Keep the USB format provisional. Plan authenticated staged updates with recovery and a measured resource budget. Ask before freezing formats or enabling an external service. Earlier work on sample playback, shared resource handles, save isolation and device memory remains open.
+**Next independent task** · Test custom publisher acceptance and recovery on device. Plan safe in-app removal and per-game saves. Continue the [dual build](GAME_BUILDS.md) with one Skywire cartridge and direct-launch PDX, then compare identical replays. The format is provisional. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
 
 ## Verification
 
-- `make test` covers package limits and corruption, two USB games including victories, defeats and retries, 100 built-in switches, benchmark parity, catalog checks and release rules.
-- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passes locally. LeakSanitizer cannot inspect processes in this restricted workspace. Lua requested bytes return to zero. CI runs `make sanitize` with defaults.
-- `make -j2 package` builds with SDK 3.1.2 and runs the packaged Linux module with mock SDK callbacks. Tests include data scans, partial reads, missing files, read errors, sound cleanup, benchmark reports and short writes. It also generates the static catalog. `make catalog` stages it alone.
-- `./build/test-hub --frames` captures the library and game renders. Host rendering and mock clocks cannot establish actual Playdate performance.
+- `make test` rebuilds and compares the sample feed, rejects tampering, runs Ricochet through loss and retry, checks both earlier external games, 100 built-in switches, benchmark parity and release rules.
+- `ASAN_OPTIONS=detect_leaks=0 make sanitize` runs the host suite including the signed parser. LeakSanitizer cannot inspect processes in this restricted workspace. CI uses default settings.
+- `make -j2 package` builds with SDK 3.1.2 and runs the packaged Linux module and a mock HTTP integration test covering 20 connections, two installs, corruption, permission, timeout, cancellation and storage failures. Host mocks cannot establish actual device behavior.
+- `make docker-test` requires Docker Compose v2 and a free port 8080. Release CI runs it during packaging. The development workspace has no Docker daemon. See [NETWORK](NETWORK.md) for reproduction.
+- `./build/test-hub --frames` captures the library and games. `make download-test` captures source, address and list screens.

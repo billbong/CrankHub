@@ -5,7 +5,7 @@
 #include "input.h"
 #include "package.h"
 typedef enum { BOOT, LIBRARY, OPTIONS, LAUNCH_ERROR } Page;
-typedef enum { STAY, PLAY, BENCHMARK } Action;
+typedef enum { STAY, PLAY, BENCHMARK, DOWNLOAD } Action;
 typedef struct {
     Page page;
     int selected, count, skipped;

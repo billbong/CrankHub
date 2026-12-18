@@ -1,0 +1,12 @@
+#ifndef HUB_DOWNLOAD_H
+#define HUB_DOWNLOAD_H
+#include "pd_api.h"
+#include "arcade.h"
+#include "feed.h"
+
+void downloads_open(PlaydateAPI *api,Arcade *arcade,uint8_t buffer[WIRE_MAX+1]);
+void downloads_close(void);
+// Returns -1 on cancel, 0 while browsing, 1 when a new cabinet needs indexing.
+int downloads_frame(Input in,uint8_t *pixels);
+const char *downloads_name(void);
+#endif

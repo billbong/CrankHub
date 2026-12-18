@@ -6,3 +6,6 @@ __pycache__/
 .DS_Store
 /.crankhub-deps/
 /device/Source/launcher/
+*.pem
+*.key
+.env

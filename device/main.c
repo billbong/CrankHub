@@ -1,4 +1,5 @@
 #include "pd_api.h"
+#include "download.h"
 #include "run.h"
 #include "arcade.h"
 #include "session.h"
@@ -211,7 +212,7 @@ static int benchmark_update(PDButtons pushed) {
     return 1;
 }
 
-static enum { HUB, GAME, BENCH } view;
+static enum { HUB, GAME, BENCH, SHOP } view;
 static Arcade arcade;
 static Session session;
 static PDSynth *synth;
@@ -220,7 +221,7 @@ static PDButtons blocked;
 
 // Browse only data-folder files. The single buffer is reused until a game starts,
 // then stays immutable for the entire session, including retries.
-static uint8_t bytes[PACKAGE_LIMIT+1];
+static uint8_t bytes[WIRE_MAX+1];
 static Package loaded;
 static char paths[SLOT_LIMIT][sizeof "Cartridges/"+NAME_BYTES];
 static int candidates;
@@ -247,8 +248,8 @@ static int read_package(const char *path) {
     if (!f) return 0;
     unsigned n=0;
     int count=0;
-    while (n<sizeof bytes) {
-        count=pd->file->read(f,bytes+n,(unsigned)sizeof bytes-n);
+    while (n<PACKAGE_LIMIT+1) {
+        count=pd->file->read(f,bytes+n,PACKAGE_LIMIT+1-n);
         if (count<=0) break;
         n+=(unsigned)count;
     }
@@ -257,7 +258,7 @@ static int read_package(const char *path) {
 }
 
 static void discover(void) {
-    candidates=0;
+    arcade.count=arcade.skipped=candidates=0;
     pd->file->mkdir("Cartridges");
     if (pd->file->listfiles("Cartridges",collect,NULL,0)!=0) {
         arcade.skipped=1;
@@ -297,6 +298,7 @@ static void start_audio(void) {
 }
 
 static void leave(int error) {
+    if (view==SHOP) downloads_close();
     if (view==BENCH && tick && index_now<CASES) lua_end(active_lua());
     if (view==GAME) {
         if (!session_close(&session)) pd->system->error("Lua allocation imbalance");
@@ -334,6 +336,12 @@ static int update(void *ud) {
     };
     if (view==HUB) {
         Action action=browse(&arcade,in);
+        if (action==DOWNLOAD) {
+            stop_audio();
+            downloads_open(pd,&arcade,bytes);
+            in=(Input){.ms=in.ms};
+            view=SHOP;
+        }
         if (action==BENCHMARK) {
             stop_audio();
             view=BENCH;
@@ -354,8 +362,22 @@ static int update(void *ud) {
             start_audio();
             play(FIRE);
         }
-    } else if (in.b) leave(0);
+    } else if (view==GAME && in.b) leave(0);
     uint8_t *pixels=pd->graphics->getFrame();
+    if (view==SHOP) {
+        int result=downloads_frame(in,pixels);
+        if (result) {
+            leave(0);
+            if (result>0) {
+                arcade.selected=BLACKTIDE;
+                discover();
+                for (int i=0;i<arcade.count;i++)
+                    if (!strcmp(paths[i]+sizeof "Cartridges/"-1,downloads_name()))
+                        arcade.selected=GAME_COUNT+i;
+                if (arcade.selected==BLACKTIDE) home(&arcade,1);
+            }
+        }
+    }
     if (view==GAME) {
         Cue sound;
         if (!session_frame(&session,in,pixels,&sound)) leave(1);

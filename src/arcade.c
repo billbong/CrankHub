@@ -14,7 +14,7 @@ Action browse(Arcade *a, Input in) {
     a->click = 0;
     if (!a->still) a->animation = (a->animation + 1) % 60000;
     if (a->page == BOOT) {
-        if (++a->boot < 65 && !a->still && !in.a && !in.b && !in.horizontal) return STAY;
+        if (++a->boot < 65 && !a->still && !in.a && !in.b && !in.horizontal && !in.vertical) return STAY;
         home(a,0);
     }
     if (a->page == LAUNCH_ERROR) {
@@ -23,15 +23,17 @@ Action browse(Arcade *a, Input in) {
     }
     if (a->page == OPTIONS) {
         if (in.b) home(a,0);
-        else if (in.vertical) a->option = (a->option+3+in.vertical)%3;
+        else if (in.vertical) a->option = (a->option+4+in.vertical)%4;
         else if (in.a || in.horizontal) {
             if (a->option == 0) a->mute ^= 1;
             if (a->option == 1) a->still ^= 1;
-            if (a->option == 2 && in.a) return BENCHMARK;
+            if (a->option == 2 && in.a) return DOWNLOAD;
+            if (a->option == 3 && in.a) return BENCHMARK;
         }
         a->click = in.vertical || in.horizontal || in.a;
         return STAY;
     }
+    if (in.vertical<0) return DOWNLOAD;
     if (in.a) return PLAY;
     if (in.b) { a->page=OPTIONS; a->option=0; return STAY; }
     if (a->offset) a->offset -= (a->offset + (a->offset>0 ? 3 : -3))/4;
@@ -178,7 +180,7 @@ static void preview(int x,int y,const Cover *cover,int t) {
     for (int i=0;i<512;i++) if (cover->stamp[i/8] & (128>>(i%8)))
         box(x+42+(i%32)*4,top+(i/32)*4,4,4,1);
     box(x+1,y+1,36,13,1);
-    text(x+10,y+4,"USB",1,0);
+    text(x+7,y+4,"CART",1,0);
     box(x+171,y+64,40,13,0);
     text(x+173,y+67,"R",1,1);
     number(x+182,y+67,cover->revision,4,1,1);
@@ -229,13 +231,13 @@ void arcade_draw(const Arcade *a, uint8_t *pixels) {
             return;
         }
         const char *labels[]={a->mute?"SOUND     OFF":"SOUND      ON",
-            a->still?"MOTION    LOW":"MOTION   FULL","BENCHMARKS  >"};
-        for (int i=0;i<3;i++) {
-            int v=83+i*35, active=i==a->option;
+            a->still?"MOTION    LOW":"MOTION   FULL","DOWNLOADS   >","BENCHMARKS  >"};
+        for (int i=0;i<4;i++) {
+            int v=70+i*30, active=i==a->option;
             if (active) plate(135,v,197,30,5,1);
             text(150,v+8,labels[i],2,!active);
         }
-        if (a->skipped) centered(193,"USB FILE SKIPPED / CHECK PACKAGES",1,1);
+        if (a->skipped) centered(193,"FILE SKIPPED / CHECK PACKAGES",1,1);
         centered(213,"UP / DOWN    A  SELECT    B  LIBRARY",1,1);
         return;
     }
@@ -249,6 +251,7 @@ void arcade_draw(const Arcade *a, uint8_t *pixels) {
     }
     pip(8,0,1,t); logo_text(49,8,"CRANKHUB",2,1);
     if (a->skipped) text(161,12,"USB CHECK",1,1);
+    else text(151,12,"UP  DOWNLOADS",1,1);
     text(241,12,"LIBRARY",1,1);
     plate(300,5,88,20,4,1);
     number(316,12,a->selected+1,2,1,0);

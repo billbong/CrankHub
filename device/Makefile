@@ -9,11 +9,13 @@ HEAP_SIZE = 8388208
 STACK_SIZE = 61800
 PRODUCT = CrankHub.pdx
 CORE := $(abspath ../src)
-UINCDIR = build $(CORE) $(LUA_SRC)
+MONO := $(abspath ../third_party/monocypher)
+UINCDIR = $(MONO) $(MONO)/optional build $(CORE) $(LUA_SRC)
 ULIBS = -lm
 LUA_CORE := lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject \
             lopcodes lparser lstate lstring ltable ltm lundump lvm lzio
-SRC = main.c $(CORE)/package.c $(CORE)/session.c $(CORE)/arcade.c $(CORE)/ink.c $(CORE)/cart.c \
+SRC = main.c download.c $(CORE)/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c \
+      $(CORE)/package.c $(CORE)/session.c $(CORE)/arcade.c $(CORE)/ink.c $(CORE)/cart.c \
       $(CORE)/tide.c $(CORE)/tide_draw.c $(CORE)/arena.c $(CORE)/arena_vm.c $(CORE)/world.c $(CORE)/vm.c $(CORE)/lua_move.c \
       $(addprefix $(LUA_SRC)/,$(addsuffix .c,$(LUA_CORE)))
 include $(SDK)/C_API/buildsupport/common.mk
@@ -30,7 +32,7 @@ RELEASE_VERSION := $(shell sed -n 's/^version=//p' Source/pdxinfo)
 VERSION_FLAG := '-DCRANK_VERSION="$(RELEASE_VERSION)"'
 UDEFS += $(VERSION_FLAG)
 SIMCOMPILER += $(VERSION_FLAG)
-build/main.o build/pdex.$(DYLIB_EXT): Source/pdxinfo
+build/main.o build/download.o build/pdex.$(DYLIB_EXT): Source/pdxinfo
 
 build/waves.inc: ../games/blacktide/waves.lua ../scripts/embed-lua.py
 	mkdir -p build
@@ -41,7 +43,8 @@ build/moon.inc: ../games/moonshift/main.lua ../scripts/embed-lua.py
 	mkdir -p build
 	python3 ../scripts/embed-lua.py $< $@ --bytes
 build/$(CORE)/cart.o build/pdex.$(DYLIB_EXT): build/moon.inc
-build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h)
+build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h) download.h $(CORE)/feed_key.inc
+build/$(CORE)/feed.o: $(CORE)/feed_key.inc
 
 # Render launch assets on the build host, then compile them with pdc.
 build/art: ../scripts/launcher.c $(CORE)/arcade.c $(CORE)/ink.c $(wildcard $(CORE)/*.h)

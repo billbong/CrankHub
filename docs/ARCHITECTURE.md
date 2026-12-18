@@ -41,19 +41,19 @@ The 0.3.0 [hardware results](BENCHMARK.md) favor a C engine with an embedded Lua
 | Component | Direction | Distribution |
 | --- | --- | --- |
 | Engine and reusable fast operations | Native C for input, rendering, collision, audio, object pools and batch simulation | Linked into the hub PDX |
-| Individual games | Lua for rules, level progression, triggers and rare decisions, plus assets and data | Versioned cartridge over HTTPS once the loader is ready |
+| Individual games | Lua for rules, level progression, triggers and rare decisions, plus assets and data | Versioned cartridge via the hub |
 | Native games or specialized C functions | Optional static implementations behind the same engine interface | Hub update or separately built PDX |
 | Downloadable games authored in C | Consider a portable target and interpreter only if source-language support is important | Separate feasibility and performance study |
 
 Expose the same C operations to Lua through handles and bounded calls. A game can configure enemy behavior once and submit a group update each tick. Keep frequent state on the engine side and send events back for decisions. A new mechanic expressible with existing operations can ship in a cartridge. Adding a native operation requires a new hub build.
 
-The SDK documents startup of a linked device binary and writes to the game's data folder. It provides no documented general-purpose native plug-in loader for downloaded games. Supporting C inside the installed application and accepting arbitrary native binaries over the network are separate capabilities. Benchmarks still run only trusted built-in code. No network loader has been enabled.
+The SDK documents startup of a linked device binary and writes to the game's data folder. It provides no documented general-purpose native plug-in loader for downloaded games. Supporting C inside the installed application and accepting arbitrary native binaries over the network are separate capabilities. Benchmarks still run only trusted built-in code. The hub can fetch signed Lua games. Only the user can launch them.
 
-## Planned · transport and trust
+## Transport and trust · prototype
 
-Use HTTPS with user permission for one self-hosted origin first. The long-term destination is one central catalog. Stream into a bounded staging area. Validate lengths, offsets, identifiers, compatibility, resource limits and a signed manifest covering payload hashes before activation. Keep the last working version recoverable. Separate versioned game data from persistent saves.
+The owner selected [GitHub snapshots and a private Docker mirror](NETWORK.md). Only the C hub can use the SDK HTTP client. Both paths use signed manifests and hashed packages, bounded staging, readback and installation without replacing an earlier revision. Custom LAN keys need manual fingerprint verification. Once installed, games share the trusted USB storage boundary and the restricted [Lua host](CARTRIDGES.md).
 
-Never pass downloaded bytes to the current interpreter prototype. Before accepting external programs require instruction, memory and handle limits, checked host calls, deterministic cancellation and recovery tests. A signature identifies the publisher. It cannot guarantee safe behavior. Avoid general native plugin loading. Lua candidates should use restricted text input and explicitly granted host functions.
+A future central service needs continuing key custody, freshness, update and recovery policies, save isolation and real-device interruption tests. Keep downloads separate from activation. A signature identifies the publisher and cannot guarantee safe behavior. Do not add general native plugin loading or arbitrary network calls to games.
 
 ## References
 

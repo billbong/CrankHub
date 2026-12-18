@@ -237,6 +237,27 @@ static void packages(void) {
     assert(browse(&a,(Input){.horizontal=-1})==STAY && a.selected==GAME_COUNT+1);
 }
 
+static void ricochet(void) {
+    static uint8_t bytes[PACKAGE_LIMIT+1];
+    Package p;
+    Session s={0};
+    Cue cue;
+    FILE *f=fopen("build/ricochet-1.crank","rb");
+    assert(f);
+    size_t n=fread(bytes,1,sizeof bytes,f);
+    assert(feof(f) && !fclose(f));
+    assert(package_parse(&p,bytes,n,"ricochet-1.crank"));
+    assert(session_package(&s,&p,7));
+    for (unsigned k=0;k<1200 && s.phase==SAIL;k++) {
+        assert(session_frame(&s,(Input){.ms=20*k,.a=k%2},pixels,&cue));
+        if (k==37) save("build/ricochet.pbm");
+    }
+    assert(s.phase==LOST && s.score>0);
+    printf("Ricochet score %d, peak %zu bytes\n",s.score,s.game.lua.peak);
+    assert(session_frame(&s,(Input){.a=1},pixels,&cue) && s.phase==SAIL && !s.score);
+    assert(session_close(&s));
+}
+
 int main(int argc,char **argv) {
     capture=argc>1 && !strcmp(argv[1],"--frames");
     library();
@@ -246,5 +267,6 @@ int main(int argc,char **argv) {
     failures();
     limits();
     packages();
+    ricochet();
     puts("Hub navigation, 100 switches, Moonshift, retries and Lua failure checks passed");
 }

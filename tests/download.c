@@ -1,0 +1,166 @@
+#include "download.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static Arcade arcade;
+static uint8_t pixels[PIXELS_BYTES],wire[WIRE_MAX+1],payload[WIRE_MAX+1],disk[PACKAGE_LIMIT+1];
+static int handle,active,done,opens,commits,cleanup,local,mode,has_file;
+static unsigned size,cursor,stored,now;
+static HTTPConnectionCallback *complete;
+static AccessRequestCallback *grant;
+static void *cookie;
+enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, NOT_FOUND, BAD_INDEX };
+
+static enum accessReply request(const char *host,int port,bool tls,const char *why,
+                                AccessRequestCallback *cb,void *context) {
+    assert(!strcmp(host,local ? "192.168.1.10" : "raw.githubusercontent.com"));
+    assert(port==(local ? 8080 : 443) && tls==!local && why);
+    grant=cb;
+    cookie=context;
+    return mode==ASK ? kAccessAsk : mode==DENY ? kAccessDeny : kAccessAllow;
+}
+static HTTPConnection *connection(const char *host,int port,bool tls) {
+    (void)host; (void)port; (void)tls;
+    assert(!active);
+    active=1; opens++;
+    return (HTTPConnection *)&active;
+}
+static void release(HTTPConnection *c) { assert(c && active); active=0; }
+static void close_http(HTTPConnection *c) { assert(c && active); }
+static void setting(HTTPConnection *c,int n) { assert(c && n>0); }
+static void keep(HTTPConnection *c,bool yes) { assert(c && !yes); }
+static void set_complete(HTTPConnection *c,HTTPConnectionCallback *cb) { assert(c); complete=cb; }
+static void set_closed(HTTPConnection *c,HTTPConnectionCallback *cb) { (void)c; (void)cb; }
+static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_t n) {
+    assert(c && !n && !headers);
+    const char *prefix=local ? "/feed/" : "/billbong/CrankHub/v" CRANK_VERSION "/feed/";
+    assert(!strncmp(path,prefix,strlen(prefix)));
+    const char *name=path+strlen(prefix);
+    int index=!strcmp(name,"index.txt");
+    assert(index || !strcmp(name,"ricochet-1.crank.txt"));
+    char filename[90];
+    snprintf(filename,sizeof filename,"feed/%s",name);
+    FILE *f=fopen(filename,"rb");
+    assert(f);
+    size=(unsigned)fread(payload,1,sizeof payload,f);
+    assert(feof(f) && fclose(f)==0);
+    if ((mode==DAMAGE && !index) || (mode==BAD_INDEX && index)) payload[210]^=1;
+    if (mode==TRUNCATE && !index) size--;
+    cursor=0;
+    if (mode!=STALL) complete(c);
+    return NET_OK;
+}
+static int status(HTTPConnection *c) { assert(c); return mode==NOT_FOUND ? 404 : 200; }
+static PDNetErr error(HTTPConnection *c) { assert(c); return NET_OK; }
+static size_t available(HTTPConnection *c) { assert(c); return mode==STALL ? 0 : size-cursor; }
+static int read_http(HTTPConnection *c,void *p,unsigned n) {
+    assert(c && n<=size-cursor);
+    if (n>241) n=241;
+    memcpy(p,payload+cursor,n); cursor+=n;
+    return (int)n;
+}
+static int stat_file(const char *path,FileStat *stat) {
+    (void)stat;
+    assert(!strcmp(path,"Cartridges/ricochet-1.crank"));
+    return has_file ? 0 : -1;
+}
+static SDFile *open_file(const char *path, FileOptions option) {
+    assert(!handle && !strcmp(path,"Cartridges/.crankhub.part"));
+    if (option==kFileWrite) stored=0;
+    else assert(option==kFileReadData);
+    cursor=0;
+    handle=1;
+    return &handle;
+}
+static int write_file(SDFile *f,const void *p,unsigned n) {
+    assert(f==&handle && handle && n<=PACKAGE_LIMIT);
+    if (mode==WRITE_FAIL) n--;
+    memcpy(disk,p,n);
+    stored=n;
+    return (int)n;
+}
+static int read_file(SDFile *f,void *p,unsigned n) {
+    assert(f==&handle && handle);
+    if (mode==READ_FAIL) return -1;
+    if (n>stored-cursor) n=stored-cursor;
+    if (n>137) n=137;
+    memcpy(p,disk+cursor,n);
+    cursor+=n;
+    return (int)n;
+}
+static int close_file(SDFile *f) { assert(f && handle); handle=0; return 0; }
+static int remove_file(const char *name,int recursive) {
+    assert(!recursive && !strcmp(name,"Cartridges/.crankhub.part"));
+    cleanup++; return 0;
+}
+static int move_file(const char *src,const char *dest) {
+    assert(!handle && !has_file && !strcmp(src,"Cartridges/.crankhub.part"));
+    assert(!strcmp(dest,"Cartridges/ricochet-1.crank"));
+    if (mode==NO_RENAME) return -1;
+    commits++;
+    return 0;
+}
+
+static int cycle(Input in) {
+    now+=20;
+    in.ms=now;
+    int result=downloads_frame(in,pixels);
+    if (result==1) done++;
+    return result;
+}
+static void snapshot(const char *name) {
+    FILE *f=fopen(name,"wb");
+    assert(f);
+    fputs("P4\n400 240\n",f);
+    for (int y=0;y<240;y++) for (int x=0;x<50;x++) fputc(~pixels[y*STRIDE+x]&255,f);
+    fclose(f);
+}
+int main(void) {
+    struct playdate_http http={.requestAccess=request,.newConnection=connection,.release=release,
+        .setConnectTimeout=setting,.setReadTimeout=setting,.setReadBufferSize=setting,
+        .setKeepAlive=keep,.setRequestCompleteCallback=set_complete,.setConnectionClosedCallback=set_closed,
+        .get=get,.getResponseStatus=status,.getError=error,.getBytesAvailable=available,.read=read_http,.close=close_http};
+    struct playdate_network network={.http=&http};
+    struct playdate_file file={.stat=stat_file,.open=open_file,.close=close_file,.write=write_file,
+        .read=read_file,.unlink=remove_file,.rename=move_file};
+    PlaydateAPI api={.network=&network,.file=&file};
+    Input a={.a=1},b={.b=1},down={.vertical=1},idle={0};
+    for (int test=0;test<=BAD_INDEX+2;test++) {
+        mode=test<=BAD_INDEX ? test : NORMAL;
+        local=test==BAD_INDEX+1;
+        has_file=test==BAD_INDEX+2;
+        int previous=commits;
+        downloads_open(&api,&arcade,wire);
+        cycle(idle);
+        if (!test) snapshot("build/source.pbm");
+        if (local) { cycle(down); cycle(a); snapshot("build/address.pbm"); }
+        cycle(a);
+        if (mode==ASK) {
+            assert(cycle(b)==-1);
+            grant(true,cookie);
+            assert(!active);
+            continue;
+        }
+        for (int j=0;j<10;j++) cycle(idle);
+        if (mode==STALL) { now+=46000; cycle(idle); }
+        assert(!active);
+        if (mode==DENY || mode==STALL || mode==NOT_FOUND || mode==BAD_INDEX) {
+            assert(cycle(b)==-1 && previous==commits);
+            continue;
+        }
+        cycle(down); cycle(down);
+        assert(!strcmp(downloads_name(),"ricochet-1.crank"));
+        if (!test) snapshot("build/list.pbm");
+        cycle(a);
+        for (int j=0;j<25;j++) if (cycle(idle)) break;
+        assert(!handle && !active && commits==previous+(mode==NORMAL && !has_file));
+        downloads_close();
+    }
+    assert(done==2 && commits==2 && cleanup==3);
+    downloads_open(&api,&arcade,wire);
+    mode=STALL;
+    cycle(a); cycle(idle); assert(active);
+    assert(cycle(b)==-1 && !active);
+    printf("Catalog integration passed, %d connections, two installs and all failures recovered\n",opens);
+}

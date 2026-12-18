@@ -23,7 +23,7 @@ Install one hub on a Playdate. Browse an independent catalog over Wi-Fi, downloa
 
 ## Catalog direction
 
-Start with one self-hosted origin during development. Move to a single central CrankHub catalog in the longer term. The current [USB prototype](CARTRIDGES.md) can generate an offline catalog. Internet delivery is a later milestone. Keep Pip as he is until the owner revisits the mascot.
+Use [Docker on a private LAN and GitHub release snapshots](NETWORK.md) during development. Move toward a single central CrankHub catalog in the longer term. Preserve offline play and keep games independent of the delivery channel. Keep Pip as he is until the owner revisits the mascot.
 
 ## Long-term apps
 
@@ -31,6 +31,6 @@ The owner wants room for non-game apps using the same lifecycle. Keep the curren
 
 ## Keep the project on course
 
-CrankHub now has a local offline arcade. CrankBench remains the earlier benchmark app. GitHub Releases distribute the current installable builds. The eventual hub will fetch compatible games directly over HTTPS. Keep releases and the in-hub catalog separate. Each benchmark should resolve a question about real games, and each engine feature should help a game or the library.
+CrankHub now has a local offline arcade. CrankBench remains the earlier benchmark app. GitHub Releases distribute the current installable builds. The hub can fetch a signed snapshot over HTTPS. A continuously updated central feed remains future work. Keep releases and the in-hub catalog separate. Each benchmark should resolve a question about real games, and each engine feature should help a game or the library.
 
 Read [STATUS](STATUS.md) for what exists today, [ROADMAP](ROADMAP.md) for milestones and [ARCHITECTURE](ARCHITECTURE.md) for technical boundaries. Update this document when the owner changes the goals.
