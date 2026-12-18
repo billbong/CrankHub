@@ -10,9 +10,9 @@ After [Linux setup](../device/README.md#linux-x86-64-build) with the Playdate SD
 python3 tests/skywire/check.py
 ```
 
-The [fixture](../tests/skywire/check.py) runs `make smoke` and `make check-game GAME=skywire`, then embeds the checked revision 1 cartridge in a temporary PDX under `build/`. It verifies the payload in the direct ARM ELF and Linux module, checks the packaged ARM header and runs both Linux modules with mock SDK callbacks. Expect `601 matching framebuffers`. The initial frame and 600 updates use the same seed, clock, crank and A-button sequence. The test removes its temporary directory and leaves the normal hub and cartridge build outputs in place. It creates no release ZIP and publishes nothing.
+The [fixture](../tests/skywire/check.py) runs `make smoke` and `make check-game GAME=skywire`, then embeds the checked revision 1 cartridge in a temporary PDX under `build/`. It verifies the payload in the direct ARM ELF and Linux module, checks the packaged ARM header and runs both Linux modules with mock SDK callbacks. Expect `601 matching framebuffers, 7 matching playNote calls` for the current trace. The initial frame and 600 updates use the same seed, clock, crank and A-button sequence. The test removes its temporary directory and leaves the normal hub and cartridge build outputs in place. It creates no release ZIP and publishes nothing.
 
-This compares rendered output only. Direct launch omits audio and B navigation, and shared overlays still mention the hub. Internal state equivalence and physical device performance remain open.
+The direct host creates a triangle synth at launch and frees it on exit. The mock checks waveform selection, immediate playback, frequency, volume and duration for each frame, including frames without notes. It excludes the library navigation sound. Audible output, internal state equivalence and physical device performance remain unverified. Direct launch still lacks B navigation and shared overlays still mention the hub.
 
 ## Proposed developer experience
 

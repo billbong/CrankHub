@@ -21,15 +21,20 @@ static int is_docked(void) { return docked; }
 static float degrees = 90;
 static float angle(void) { return degrees; }
 static int mute(int flag) { int old = disabled; disabled = flag; return old; }
+typedef struct { float hz,volume,length; } Note;
+static Note last_note;
+static int triangle;
 static PDSynth *make_synth(void) {
+    triangle=0;
     assert(!live);
     live = 1;
     return (PDSynth *)&live;
 }
 static void free_synth(PDSynth *s) { assert(live && s == (PDSynth *)&live); live = 0; }
-static void waveform(PDSynth *s, SoundWaveform wave) { assert(s && wave == kWaveformTriangle); }
+static void waveform(PDSynth *s, SoundWaveform wave) { assert(s && live && wave == kWaveformTriangle); triangle=1; }
 static void note(PDSynth *s, float hz, float vol, float len, uint32_t when) {
-    assert(s && live && hz > 0 && vol > 0 && len > 0 && !when);
+    assert(s && live && triangle && hz > 0 && vol > 0 && len > 0 && !when);
+    last_note=(Note){hz,vol,len};
     notes++;
 }
 static void tap(PDButtons button) {
@@ -186,11 +191,9 @@ static int skywire_replay(PlaydateAPI api,const char *module) {
     enum { STEPS=600 };
     uint8_t (*frames)[PIXELS_BYTES]=calloc(STEPS+1,sizeof *frames);
     assert(frames);
+    Note expected[STEPS+1]={0};
     for (int direct=0;direct<2;direct++) {
-        if (direct) {
-            api.file=NULL;
-            api.sound=NULL;
-        }
+        if (direct) api.file=NULL;
         void *lib=dlopen(direct?module:"device/CrankHub.pdx/pdex.so",RTLD_NOW|RTLD_LOCAL);
         if (!lib) {
             fprintf(stderr,"%s\n",dlerror());
@@ -206,6 +209,8 @@ static int skywire_replay(PlaydateAPI api,const char *module) {
         event(&api,kEventInit,0);
         assert(callback);
         if (!direct) tap(kButtonLeft);
+        notes=0; // Exclude the library navigation sound.
+        int recorded=0;
         now=980; // milliseconds() adds 20 before the launch callback seeds Skywire.
         tap(direct?0:kButtonA);
         if (!direct) assert(opened==3 && !handles && live);
@@ -215,6 +220,18 @@ static int skywire_replay(PlaydateAPI api,const char *module) {
                 degrees=(i*3)%360;
                 tap(i%130==9?kButtonA:0);
             }
+            // session_frame emits at most one cue per callback.
+            assert(notes==recorded || notes==recorded+1);
+            Note actual=notes==recorded ? (Note){0} : last_note;
+            recorded=notes;
+            if (!direct) expected[i]=actual;
+            else if (actual.hz!=expected[i].hz || actual.volume!=expected[i].volume ||
+                     actual.length!=expected[i].length) {
+                fprintf(stderr,"Audio mismatch at frame %d (expected %.0f Hz, got %.0f Hz)\n",
+                        i,expected[i].hz,actual.hz);
+                free(frames);
+                return 1;
+            }
             if (!direct) memcpy(frames[i],pixels,sizeof pixels);
             else if (memcmp(frames[i],pixels,sizeof pixels)) {
                 fprintf(stderr,"Mismatch frame %d\n",i);
@@ -223,14 +240,14 @@ static int skywire_replay(PlaydateAPI api,const char *module) {
             }
             if (i && memcmp(frames[i-1],pixels,sizeof pixels)) changes++;
         }
-        assert(changes==STEPS);
+        assert(changes==STEPS && notes>0 && live);
         event(&api,kEventTerminate,0);
         assert(!live && !handles && !disabled);
         dlclose(lib);
         printf("%s: %d changed frames\n",direct?"Direct":"Hub",changes);
     }
     free(frames);
-    printf("%d matching framebuffers\n",STEPS+1);
+    printf("%d matching framebuffers, %d matching playNote calls\n",STEPS+1,notes);
     return 0;
 }
 
