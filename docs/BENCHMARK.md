@@ -118,3 +118,9 @@ Pursuit uses one tick per callback. The Lua logic median was 1,539 µs plus a se
 The empty probe had a median of 1 µs in every case and maxima from 1,002 to 1,011 µs. The pursuit empty p99 was 3–8 µs. This shows that occasional millisecond spikes occur even without game work. It does not identify their cause or explain every slow tick. Retain the raw percentiles without subtracting a fixed correction.
 
 Lua's pursuit state initialized in 11,182 µs and its allocator requested at most 9,186 bytes. The counter excludes linked code, stack, engine resources and allocator overhead. These values alone cannot settle the memory budget.
+
+## Blacktide on hardware · first completed run
+
+The owner returned a photo after the [CrankBench 0.4.0 build 5](https://github.com/billbong/CrankHub/releases/tag/v0.4.0) playtest. The screen shows DAWN BREAKS, wave 4, 8,910 points, 113 kills, AVG FPS 50, LOW FPS 50 and MAX MS 0020. The device revision and OS were not reported. The photo stays private.
+
+This run met the 50 FPS target through the boss. The counters measure active callback intervals. LOW FPS uses the lowest rounded rate in consecutive complete windows of at least one active second. The largest observed interval was 20 ms. See [measurement details](../games/blacktide/README.md#performance-check). C handles simulation and drawing while bundled Lua selects spawn groups. Repeat the test after moving more rules to Lua. This run does not measure cartridge loading, memory headroom or other games.
