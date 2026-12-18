@@ -1,16 +1,16 @@
 # Handoff · 2026-12-18
 
-**Active phase:** 1. P1.1 host baseline and device build complete. Runtime choice open.
+**Active phase:** 1. P1.2 complete on host and packaged as CrankBench 0.2.0. No runtime decision. The owner will test on a physical Playdate. Ask before committing to a runtime or language.
 
-**Next task:** P1.2 in [ROADMAP](ROADMAP.md). Preserve the current control. Add a separate batch workload where Lua and VM each invoke one shared native movement function per tick. Add an export-only case for the 400 Lua table reads. Check state and frame parity, then report transfer cost separately. This can start without hardware.
+**Next independent task:** P1.3 in [ROADMAP](ROADMAP.md). Preserve the six-case motion test. Design a second replay with branching enemy decisions, cooldowns and spawning. Start with the C reference and test vectors. Ensure comparable loop ownership, arithmetic and observable outcomes across C, VM and Lua. Add a timer control and p99 instrumentation. Avoid building a general compiler yet.
+
+**When hardware data arrives:** Identify the version. For 0.2.0 expect six rows and all OK. If a CSV is available run `python3 scripts/check-device.py <path>`. If a photo is available transcribe the pairs in microseconds, flag unclear digits and record the firmware if known. Compare Lua batch and VM batch to C. Lua copy excludes the movement step. Store validated device evidence separately from host results. Investigate any FAIL or crash before interpreting timings.
 
 ## Evidence
 
-- `make test` passed. All three modes matched across 1,320 ticks and 18 timed runs. [Protocol and CSV](BENCHMARK.md).
-- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passed on Linux. LeakSanitizer cannot inspect processes in this restricted workspace. Re-run with defaults on a compatible runner. The Lua allocation balance check passed.
-- `make smoke` passed twice inside the packaged Linux module using mock callbacks. SDK 3.1.2 and ARM GCC 14.2.1 produced a device binary. The [build recipe](../device/README.md) restores dependencies when the cloud machine changes.
-- No graphical simulator or physical Playdate run yet. The cloud workspace lacked an X display and the temporary path needed by Xvfb. Hardware timing, full RAM and startup behavior remain unverified.
+- `make test` passed. Six modes, identical state and pixels across 1,320 ticks, 36 timed runs. [Results and raw CSV](BENCHMARK.md).
+- `ASAN_OPTIONS=detect_leaks=0 make sanitize` passed. LeakSanitizer cannot inspect processes in this restricted workspace. Lua requested bytes returned to zero.
+- `make package` passed using Playdate SDK 3.1.2 and ARM GCC 14.2.1. Mock Linux module tests cover early exit during Lua, normal results, CSV validation and short writes. [Setup and test guide](../device/README.md).
+- No graphical simulator or physical Playdate run yet. Device timing, total memory, display layout and real file I/O remain unverified.
 
-## Scope
-
-The current binary runs a trusted built-in benchmark. No live downloads, hub UI, untrusted bytecode, compiler or public server yet. See [architecture](ARCHITECTURE.md). Keep going with P1.2 while awaiting device data.
+Only trusted built-in programs run today. See [architecture](ARCHITECTURE.md) for future cartridge requirements.

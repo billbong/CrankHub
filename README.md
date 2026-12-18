@@ -4,6 +4,8 @@ A native C hub for Playdate games. The goal is to install one PDX over USB, then
 
 **Phase 1 is an experiment.** Compare native C, embedded Lua 5.4 and a small bytecode interpreter on the same deterministic workload before committing to a scripting language.
 
+**Current test build · CrankBench 0.2.0** runs six cases automatically. Follow the [hardware test](device/README.md#hardware-test) and return one photo of the final table or the CSV. The test contains no network client.
+
 ## Start here
 
 - [Current state and next task](docs/STATUS.md)

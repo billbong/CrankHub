@@ -25,3 +25,9 @@ smoke: device
 	@mkdir -p build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc tests/module.c -ldl -o build/module
 	./build/module
+	python3 scripts/check-device.py build/mock-device.csv
+	@if python3 scripts/check-device.py build/mock-short.csv; then exit 1; else echo "Short write rejected as expected"; fi
+
+.PHONY: package
+package: smoke
+	python3 scripts/package.py

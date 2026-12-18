@@ -2,7 +2,7 @@
 
 ## Accepted · C owns the game loop
 
-Register a native callback during `kEventInit`. This bypasses the system Lua context. The experiment links a separate Lua core as native code and creates its state only for the Lua pass. Isolate Lua headers from SDK headers because both declare Lua types. The C engine owns the hardware, clock, memory, input and rendering.
+Register a native callback during `kEventInit`. This bypasses the system Lua context. The experiment links a separate Lua core as native code and creates its state only during the Lua cases. Isolate Lua headers from SDK headers because both declare Lua types. The C engine owns the hardware, clock, memory, input and rendering.
 
 ## Accepted · one hub, many original games
 
@@ -12,7 +12,7 @@ Planned game lifecycle: initialize, process fixed ticks using a sampled input sn
 
 ## Open · choose a runtime after hardware data
 
-Native C is the reference. Lua offers an existing language, tooling and flexible logic. The experimental VM executes seven arithmetic instructions per actor in a native loop. It has no branches, validation, compiler or external bytecode reader. Its speed alone cannot justify building a language. Evaluate the cost of tests, debugging and maintenance alongside frame time and memory.
+Native C is the reference. Lua offers an existing language, tooling and flexible logic. The experimental VM executes seven arithmetic instructions per actor in a native loop or one dedicated batch opcode for all actors. It has no branches, validation, compiler or external bytecode reader. Its speed alone cannot justify building a language. Evaluate the cost of tests, debugging and maintenance alongside frame time and memory.
 
 ## Planned · transport and trust
 

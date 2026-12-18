@@ -2,5 +2,5 @@ name=CrankBench
 author=CrankHub
 description=Phase 1 runtime comparison
 bundleID=dev.crankhub.bench
-version=0.1.0
-buildNumber=1
+version=0.2.0
+buildNumber=2

@@ -19,6 +19,14 @@ static int verify(void) {
         if (!begin(&runs[m], m)) return 1;
     for (unsigned tick = 0; tick < WARMUP + SAMPLES; tick++) {
         for (Mode m = NATIVE; m < MODES; m++) {
+            if (!prepare(&runs[m], tick)) return 1;
+            if (m == LUA_EXPORT) {
+                // Missing either coordinate write must fail even for still actors.
+                for (int i = 0; i < ACTORS; i++) {
+                    runs[m].world.actors[i].x = -1;
+                    runs[m].world.actors[i].y = -1;
+                }
+            }
             if (!step(&runs[m], tick)) return 1;
             World *w = &runs[m].world;
             for (int i = 0; i < ACTORS; i++) {
@@ -35,8 +43,11 @@ static int verify(void) {
     }
     printf("identical_frames=%u hits=%u digest=%08" PRIx32 "\n",
            WARMUP + SAMPLES, runs[0].world.hits, digest(&runs[0].world, frames[0]));
-    lua_end(&runs[LUA54].lua);
-    return runs[LUA54].lua.live != 0;
+    for (Mode m = NATIVE; m < MODES; m++) {
+        lua_end(&runs[m].lua);
+        if (runs[m].lua.live) return 1;
+    }
+    return 0;
 }
 
 static int compare(const void *a, const void *b) {
@@ -52,6 +63,7 @@ static int measure(Mode mode, unsigned rep) {
     if (!begin(&r, mode)) return 1;
     uint64_t init = ns() - start;
     for (unsigned tick = 0; tick < WARMUP + SAMPLES; tick++) {
+        if (!prepare(&r, tick)) return 1;
         uint64_t a = ns();
         if (!step(&r, tick)) return 1;
         uint64_t b = ns();

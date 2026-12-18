@@ -35,3 +35,21 @@ void vm_move(World *world, int crank) {
         b->y = r[Y];
     }
 }
+
+// A one-instruction program invokes the same native batch as C and Lua.
+enum { MOVE_ALL = 1 };
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((noipa))
+#elif defined(__clang__)
+__attribute__((noinline))
+#endif
+static int dispatch(const uint8_t *program, World *world, int crank) {
+    if (*program != MOVE_ALL) return 0;
+    native_move(world, crank);
+    return 1;
+}
+
+int vm_batch(World *world, int crank) {
+    static const uint8_t program[] = {MOVE_ALL};
+    return dispatch(program, world, crank);
+}

@@ -6,6 +6,10 @@
 2. Read [ROADMAP](docs/ROADMAP.md) and the relevant [architecture decisions](docs/ARCHITECTURE.md). Use [the benchmark skill](.agents/skills/crankhub-benchmark/SKILL.md) for measurement work.
 3. Pick the first unblocked task in STATUS unless the user gives a different priority. A device is only required for hardware conclusions. Keep improving the host tests when hardware is unavailable.
 
+## Decision ownership
+
+The owner delegates routine implementation, sequencing, testing and internal tooling. Ask before consequential commitments such as selecting the final runtime or language, freezing the cartridge format or enabling an external distribution service. Bring measurements, alternatives and a recommendation. Continue independent work while awaiting a decision. Coordinate hardware requests around a versioned ZIP with a short test and one clear way to return evidence.
+
 ## Working conventions
 
 - Use English for code and repository documentation. Answer the project owner in German when they write in German.

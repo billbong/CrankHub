@@ -1,9 +1,10 @@
 #include <lua.h>
 #include "lua_move.h"
 #include <stdlib.h>
+#include <string.h>
 
 // One protected call per frame. Slots 1 and 2 hold the function and flat table.
-static const char program[] =
+static const char movement[] =
     "local t, crank, n, w, h = ...\n"
     "for i = 1, n*4, 4 do\n"
     "  t[i] = (t[i] + t[i+2] + crank + w) % w\n"
@@ -12,11 +13,17 @@ static const char program[] =
 
 static const char *reader(lua_State *L, void *ud, size_t *len) {
     (void)L;
-    int *done = ud;
-    if (*done) { *len = 0; return NULL; }
-    *done = 1;
-    *len = sizeof program - 1;
-    return program;
+    const char **source = ud;
+    const char *chunk = *source;
+    *len = chunk ? strlen(chunk) : 0;
+    *source = NULL;
+    return chunk;
+}
+
+static int move_all(lua_State *L) {
+    World *world = lua_touserdata(L, lua_upvalueindex(1));
+    native_move(world, (int)lua_tointeger(L, 1));
+    return 0;
 }
 
 static void *track(void *ud, void *ptr, size_t old, size_t size) {
@@ -35,11 +42,17 @@ static void *track(void *ud, void *ptr, size_t old, size_t size) {
     return next;
 }
 
-int lua_begin(LuaMove *rt, const World *w) {
+int lua_begin(LuaMove *rt, World *w, int batch) {
     *rt = (LuaMove){0};
     lua_State *L = rt->state = lua_newstate(track, rt);
-    int done = 0;
-    if (!L || lua_load(L, reader, &done, "move", "t") != LUA_OK) return 0;
+    const char *source = batch ? "local move, crank = ...; move(crank)" : movement;
+    if (!L || lua_load(L, reader, &source, "move", "t") != LUA_OK) return 0;
+    if (batch) {
+        // The enclosing Run must remain at a stable address until lua_end.
+        lua_pushlightuserdata(L, w);
+        lua_pushcclosure(L, move_all, 1);
+        return 1;
+    }
     lua_createtable(L, ACTORS * 4, 0);
     for (int i = 0; i < ACTORS; i++) {
         const Body *b = &w->actors[i];
@@ -51,7 +64,15 @@ int lua_begin(LuaMove *rt, const World *w) {
     return 1;
 }
 
-int lua_move(LuaMove *rt, World *w, int crank) {
+int lua_batch(LuaMove *rt, int crank) {
+    lua_State *L = rt->state;
+    lua_pushvalue(L, 1);
+    lua_pushvalue(L, 2);
+    lua_pushinteger(L, crank);
+    return lua_pcall(L, 2, 0, 0) == LUA_OK;
+}
+
+int lua_advance(LuaMove *rt, int crank) {
     lua_State *L = rt->state;
     lua_pushvalue(L, 1);
     lua_pushvalue(L, 2);
@@ -59,7 +80,11 @@ int lua_move(LuaMove *rt, World *w, int crank) {
     lua_pushinteger(L, ACTORS);
     lua_pushinteger(L, WIDTH);
     lua_pushinteger(L, HEIGHT);
-    if (lua_pcall(L, 5, 0, 0) != LUA_OK) return 0;
+    return lua_pcall(L, 5, 0, 0) == LUA_OK;
+}
+
+void lua_export_positions(LuaMove *rt, World *w) {
+    lua_State *L = rt->state;
     for (int i = 0; i < ACTORS; i++) {
         lua_rawgeti(L, 2, i * 4 + 1);
         lua_rawgeti(L, 2, i * 4 + 2);
@@ -67,7 +92,6 @@ int lua_move(LuaMove *rt, World *w, int crank) {
         w->actors[i].y = (int)lua_tointeger(L, -1);
         lua_pop(L, 2);
     }
-    return 1;
 }
 
 void lua_end(LuaMove *rt) {

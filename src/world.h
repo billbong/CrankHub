@@ -17,6 +17,7 @@ void reset_world(World *world);
 int crank_delta(unsigned tick);
 void native_move(World *world, int crank);
 void vm_move(World *world, int crank);
+int vm_batch(World *world, int crank);
 void finish_frame(World *world, uint8_t *pixels);
 uint32_t digest(const World *world, const uint8_t *pixels);
 #endif

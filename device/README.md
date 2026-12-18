@@ -23,6 +23,15 @@ The SDK's build rules produce `device/CrankBench.pdx` with an ARM binary and a L
 
 1. `make smoke` uses dlopen and mock SDK callbacks to exercise the packaged Linux module twice. It catches unresolved symbols, bad digests, missing results and lifecycle errors. Its clock is fake.
 2. Run `"$PLAYDATE_SDK_PATH/bin/PlaydateSimulator" device/CrankBench.pdx` in a graphical session for a visual check. Simulator speed is host-dependent.
-3. For an offline test, extract the device ZIP and copy the contained CrankBench.pdx directory to Games in [USB Data Disk mode](https://help.play.date/games/sideloading/). Eject safely and launch CrankBench. The benchmark runs automatically. Keep the device awake and avoid pausing. A moving dot field is expected. Wait for the summary, then photograph the three rows or capture console output. Restart for another pass.
+3. Run `make package` on Linux to test and create `build/CrankBench-0.2.0.zip` for the handheld. It includes the ARM binary, metadata and Lua license.
 
-The build runs native, VM and Lua in that order with refresh rate zero. Each row shows logic p50/p95, frame p50/p95 in microseconds, and OK or FAIL for the final digest. Console output adds init time and Lua heap peak. Stop interpreting timings if any mode fails. Record the model and OS with the results. Varying the run order and actual input capture are follow-up work.
+## Hardware test
+
+1. Extract the ZIP. Connect via USB, enter [Data Disk mode](https://help.play.date/games/sideloading/) and copy the contained CrankBench.pdx directory into Games. Replace only the previous CrankBench build if present. Eject safely.
+2. Launch CrankBench 0.2. The test runs automatically. Keep the device awake, avoid pausing and let the progress bar finish. There is no crank or button input required.
+3. Photograph the whole final table, including all six OK or FAIL labels. If it crashes, record the displayed mode or error. Report OS version if known. One run is enough for the first check.
+4. Optionally retrieve `Data/dev.crankhub.bench/bench-020.csv` in Data Disk mode. Each completed run attempts to overwrite this file. After a CSV write failure use the photo instead. No network connection is made.
+
+Each pair is p50/p95 in microseconds. The six cases run in fixed order at refresh rate zero. Each update performs four complete simulation and rendering ticks, then displays the last one with the progress overlay. Timing excludes that overlay and screen presentation. Lua copy also excludes movement. OK means the final state and pixel hash matches the reference. If any row fails, diagnose correctness before comparing performance.
+
+Validate a capture with `python3 scripts/check-device.py /path/to/bench-020.csv`. The CSV includes initialization time and requested Lua heap peak. Mock data under build is only for checking the output format. Hardware results must identify the device and firmware when available.

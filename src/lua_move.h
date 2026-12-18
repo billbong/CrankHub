@@ -6,7 +6,9 @@ typedef struct {
     void *state;
     size_t live, peak;
 } LuaMove;
-int lua_begin(LuaMove *rt, const World *w);
-int lua_move(LuaMove *rt, World *w, int crank);
+int lua_begin(LuaMove *rt, World *w, int batch);
+int lua_advance(LuaMove *rt, int crank);
+void lua_export_positions(LuaMove *rt, World *w);
+int lua_batch(LuaMove *rt, int crank);
 void lua_end(LuaMove *rt);
 #endif
