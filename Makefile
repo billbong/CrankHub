@@ -64,6 +64,16 @@ build/moon.inc: games/moonshift/main.lua scripts/embed-lua.py
 build/test-hub: $(HUB_SRC) $(HEADERS) build/moon.inc Makefile
 	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(HUB_SRC) $(LUA_LIBS) -lm -o $@
 
+# The replay already runs check-game for Skywire and builds the hub.
+.PHONY: qa-showcases
+qa-showcases:
+	@command -v arm-none-eabi-gcc >/dev/null || { echo "ARM GCC missing. See device/README.md" >&2; exit 1; }
+	@$(MAKE) -s check-game GAME=moonrush
+	@$(MAKE) -s check-game GAME=ricochet
+	@echo "Checking Skywire, hub smoke tests and direct PDX replay..."
+	@MAKEFLAGS=-s python3 tests/skywire/check.py
+	@echo "PASS: three cartridge startups and Skywire replay"
+
 .PHONY: check-game
 check-game: export GAME ?= skywire
 check-game: build/test-hub
