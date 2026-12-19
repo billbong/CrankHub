@@ -163,3 +163,16 @@ ZIP includes container overhead and can vary with compressed buildtime metadata.
 GNU `arm-none-eabi-size` Berkeley columns group linked ELF sections. Text includes read-only content. Data is initialized writable storage. BSS is zero-initialized storage. These columns overlap the packaged program conceptually and must never be added to PDX bytes. They do not measure loaded RAM, heap, stack or FPS.
 
 Inspect `arm-none-eabi-nm --size-sort --print-size --radix=d device/build/pdex.elf`. The largest hub BSS entries were the benchmark samples (24000 bytes) and shared cartridge/download buffer (22026 bytes). Together they account for 77% of BSS. Before changing either, measure on one Playdate and OS with the same build at idle, during cartridge launch, in active play and after repeated returns. Record allocator high-water marks separately from Lua-only counters and static storage. Total device RAM remains unmeasured.
+
+## Host Lua cartridge teardown
+
+Run `make cartridges build/test-hub && ./build/test-hub` from the root. On Linux x86-64 with GCC 14.2.0 and Lua 5.4.8, the [host test](../tests/hub.c) on the 633115c runtime alternated Skywire and Ricochet for 100 sessions using the same session and input buffer. Each session uses seed 7, an initial draw and 110 synthetic 20 ms steps at 90 degrees. Skywire boosts on step 90. Ricochet serves on step 1 and moves right on steps 37–65. Each game must score before exit.
+
+Maximum requested Lua bytes across 50 sessions per cartridge:
+
+| Cartridge | After initialization | After step 110 | Lifetime peak | After every close |
+| --- | ---: | ---: | ---: | ---: |
+| Skywire | 17622 | 17622 | 18295 | 0 |
+| Ricochet | 13894 | 13894 | 14374 | 0 |
+
+`lua_track` counts the requested sizes of live Lua blocks, adjusting for successful resizes and frees. The peak includes initialization. `session_close` checks the balance after `lua_close` and before clearing the session. Every close must pass. The observed byte counts are descriptive, with no new fixed limits. These counters exclude native buffers, allocator overhead, fragmentation, stack and static ARM BSS. They cannot establish process RSS, actual heap peaks or device RAM. Next compare a longer play and retry sequence with this short startup trace to check for growth within a live VM.

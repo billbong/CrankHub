@@ -4,6 +4,7 @@
 #include "ink.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint8_t pixels[PIXELS_BYTES];
@@ -289,6 +290,48 @@ static void ricochet(void) {
     assert(session_close(&s));
 }
 
+// Reuse the same session and package storage, as the device does between games.
+static void cartridge_switches(void) {
+    const char *files[]={"skywire-1.crank","ricochet-1.crank"};
+    uint8_t bytes[PACKAGE_LIMIT+1];
+    Session s={0};
+    Package package;
+    size_t start[2]={0}, playing[2]={0}, peak[2]={0};
+    for (int run=0;run<100;run++) {
+        int i=run%2;
+        char path[64];
+        snprintf(path,sizeof path,"build/%s",files[i]);
+        FILE *file=fopen(path,"rb");
+        assert(file);
+        size_t n=fread(bytes,1,sizeof bytes,file);
+        assert(feof(file) && !ferror(file) && !fclose(file));
+        assert(package_parse(&package,bytes,n,files[i]));
+        assert(session_package(&s,&package,7));
+        LuaMove *rt=&s.game.lua;
+        assert(rt->state && rt->live>0);
+        if (rt->live>start[i]) start[i]=rt->live;
+        for (unsigned tick=0;tick<=110;tick++) {
+            Input in={.ms=20*tick,.angle=90,.a=tick==(i ? 1u : 90u),
+                      .dx=i && tick>=37 && tick<=65};
+            Cue cue;
+            assert(session_frame(&s,in,pixels,&cue));
+        }
+        assert(s.active && s.phase==SAIL && s.score>0);
+        assert(rt->live>0 && rt->peak>=rt->live && rt->peak<=CART_HEAP);
+        if (rt->live>playing[i]) playing[i]=rt->live;
+        if (rt->peak>peak[i]) peak[i]=rt->peak;
+        // session_close checks live bytes after lua_close, before clearing s.
+        if (!session_close(&s)) {
+            fprintf(stderr,"Lua allocation imbalance after session %d (%s)\n",run+1,files[i]);
+            exit(1);
+        }
+        assert(!s.active && !s.package && !rt->state);
+    }
+    for (int i=0;i<2;i++)
+        printf("%s 50 sessions, max Lua bytes: start %zu, tick 110 %zu, peak %zu, after close 0\n",
+               files[i],start[i],playing[i],peak[i]);
+}
+
 // Run an author's trusted package through the same startup path as the hub.
 static int check_game(const char *path) {
     uint8_t bytes[PACKAGE_LIMIT+1];
@@ -328,5 +371,6 @@ int main(int argc,char **argv) {
     limits();
     packages();
     ricochet();
+    cartridge_switches();
     puts("Hub navigation, 100 switches, Moonshift, retries and Lua failure checks passed");
 }
