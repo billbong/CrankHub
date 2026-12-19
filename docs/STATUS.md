@@ -26,6 +26,8 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
+`make ricochet-budget` passed from a clean tree, with six 100-frame replays and a separate ASan/UBSan run (leak detection disabled). See [host method and hardware follow-up](BENCHMARK.md#ricochet-host-frame-budget). `make check-game GAME=ricochet`, `./build/test-hub`, `./build/test-tide` and `python3 tests/check.py ./build/bench` passed. No device measurement or runtime change.
+
 Clean integration check for Skywire and Ricochet only: default `make`, `make game-zips`, both individual `make game GAME=…` commands, `make -o download-test smoke`, host bench, hub, Tide and cartridge tests passed. Ran the showcase checks separately to omit download fixtures. The packaged Linux modules and Skywire state replay passed. In a disposable tree, change Skywire Lua and invalidate Ricochet JSON, then rerun `make game-zips`. The expected second build failure preserved all 12 previous file hashes. A simulated second install rename failure also restored all 12. Test identities remain provisional. Neither standalone PDX has confirmed hardware results.
 
 `make game-zips` passed both ARM builds, archive layout and byte checks and the missing-SDK regression for both games. `unzip -t` passed for each ZIP. Ran `make -o download-test smoke` to skip network fixtures, then `make check-game GAME=skywire` and `make check-game GAME=ricochet`. Both cartridges matched the retained bytes. Both Linux module commands below passed. Device sideload and playback are pending.

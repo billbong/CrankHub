@@ -118,3 +118,11 @@ game: build/waves.inc build/moon.inc
 game-zips: build/waves.inc build/moon.inc
 	python3 scripts/game.py both
 	python3 tests/game_zips.py
+
+.PHONY: ricochet-budget
+ricochet-budget: build/ricochet-budget
+	@python3 scripts/cartridge.py games/ricochet >/dev/null
+	@./build/ricochet-budget
+
+build/ricochet-budget: $(filter-out tests/hub.c,$(HUB_SRC)) tests/ricochet_budget.c $(HEADERS) build/moon.inc Makefile
+	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(filter %.c,$^) $(LUA_LIBS) -lm -o $@

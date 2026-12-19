@@ -132,3 +132,13 @@ The owner confirmed the 0.6.0 USB workflow. The supplied Skywire photo shows ALL
 ## GitHub installation on hardware
 
 The owner confirmed that installation over Wi-Fi from GitHub worked on his Playdate. He recalls roughly 49 FPS as the minimum. This predates 0.8.0 build 9. The exact build, game, setup and reading are unknown. Keep this recollection separate from the Skywire USB photo and exclude it from performance thresholds.
+
+## Ricochet host frame budget
+
+With the host Lua build configured, run `make ricochet-budget > ricochet-host.csv` from the repository root. This opt-in Linux test builds revision 1 locally and needs no SDK. The first session warms up and records 100 reference images. Six fresh sessions use seed 7, a stationary crank, synthetic 20 ms input steps, A at tick 1 and right held on ticks 37–65. The first brick awards 100 points at tick 36. The paddle catches the ball at tick 73. The test checks the active phase, cue sequence, score and every measured framebuffer byte. A mismatch stops the report. The reference tests repeatability within the run.
+
+Each row reports nearest-rank p50, p95, p99 and maximum in microseconds. CLOCK_MONOTONIC brackets session_frame, including native scheduling, embedded Lua update and drawing through C primitives, timer overhead and any host preemption. Loading, initial draw, frame comparisons, sound playback, display transfer and pacing are excluded. The last two columns count durations strictly above 1/50 and 1/30 second using integer nanoseconds. A boundary check covers 20,000,000 and 33,333,333 ns and one ns above each. These are host work durations. Synthetic timestamps cannot establish callback cadence or Playdate FPS.
+
+Initial x86-64 cloud run on db36ed7 with the new host target, GCC 14.2.0, C11 -O2 and Lua 5.4.8: medians of six per-run p50/p95/p99 values were 20.09/21.58/39.92 µs. The largest single frame was 131.17 µs. Neither threshold was exceeded in 600 samples. Shared-host results vary. Keep sanitizer timings separate.
+
+On hardware, follow the [Ricochet checklist](../device/README.md#hardware-test) for three offline runs on the same device, OS and build. Record AVG, LOW and MAX MS per run. Investigate gaps over 20 ms and especially over 33.33 ms even if the window average looks healthy. The device display measures callback intervals across the run and cannot attribute a delay to this 100-frame segment.
