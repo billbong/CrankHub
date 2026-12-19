@@ -24,9 +24,14 @@ def build_game(game, *, metadata=None, local=False):
     elif game not in GAMES:
         raise ValueError("Unsupported standalone game")
     project = ROOT / "games" / game
-    if local and (project.is_symlink() or any((project / f).is_symlink()
-                                             for f in ("game.json", "main.lua", "cover.txt"))):
-        raise ValueError("Local game inputs must be regular project files")
+    if local:
+        if any(path.is_symlink() for path in (project.parent, project, ROOT / "build",
+                                              ROOT / "build/local", ROOT / "build/local" / game)):
+            raise ValueError("Local build directories must not be symbolic links")
+        for filename in ("game.json", "main.lua", "cover.txt"):
+            path = project / filename
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Expected a regular project file: {filename}")
     name, payload = cartridge.build(project, allow_shared=not local)
     _, _, _, _, revision, ident, title, hint = cartridge.HEADER.unpack_from(payload)
     if ident.rstrip(b"\0").decode() != game:
