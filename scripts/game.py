@@ -1,7 +1,8 @@
-"""Local two-output build for the supported Playdate showcases."""
+"""Local dual builds for fixed fixtures and trusted Lua projects."""
 import argparse
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -16,17 +17,24 @@ GAMES = (*SHOWCASES, "starter")
 
 
 @contextmanager
-def build_game(game, *, metadata=None):
-    if game not in GAMES:
+def build_game(game, *, metadata=None, local=False):
+    if local:
+        if not re.fullmatch("[a-z][a-z0-9]{0,14}", game):
+            raise ValueError("Expected a local game ID")
+    elif game not in GAMES:
         raise ValueError("Unsupported standalone game")
     project = ROOT / "games" / game
-    name, payload = cartridge.build(project)
-    _, _, _, _, revision, ident, title, _ = cartridge.HEADER.unpack_from(payload)
+    if local and (project.is_symlink() or any((project / f).is_symlink()
+                                             for f in ("game.json", "main.lua", "cover.txt"))):
+        raise ValueError("Local game inputs must be regular project files")
+    name, payload = cartridge.build(project, allow_shared=not local)
+    _, _, _, _, revision, ident, title, hint = cartridge.HEADER.unpack_from(payload)
     if ident.rstrip(b"\0").decode() != game:
         raise ValueError("Project ID does not match directory")
     title = title.rstrip(b"\0").decode().title()
+    namespace = "local" if local else "crankhub"
     metadata = metadata or [
-        f"name={title} Test", "author=Bill B.", f"bundleID=invalid.example.crankhub.{game}.test",
+        f"name={title} Test", "author=Bill B.", f"bundleID=invalid.example.{namespace}.{game}.test",
         f"version=0.0.{revision}", f"buildNumber={revision}",
     ]
     with tempfile.TemporaryDirectory(prefix=f"{game}-", dir=ROOT / "build") as tmp:
@@ -37,7 +45,15 @@ def build_game(game, *, metadata=None):
         (source / "pdxinfo").write_text("\n".join(metadata) + "\n")
         for file in ("main.c", "Makefile"):
             shutil.copy(ROOT / "standalone" / file, work)
-        shutil.copy(project / "controls.h", work)
+        if local:
+            # The packer admits only uppercase letters, digits and spaces in hints.
+            help_text = hint.rstrip(b"\0").decode()
+            (work / "controls.h").write_text(
+                '#define FOOTER_X 348\n#define FOOTER_WIDTH 52\n'
+                '#define CRANK_HELP "CONTROLS"\n'
+                f'#define ACTION_HELP "{help_text}"\n')
+        else:
+            shutil.copy(project / "controls.h", work)
         (work / "package_name.h").write_text(f'#define PACKAGE_NAME "{name}"\n')
         (work / "build").mkdir()
         (work / "build/payload.inc").write_text(",".join(map(str, payload)) + "\n")
@@ -53,6 +69,8 @@ def build_game(game, *, metadata=None):
         pair = work / "outputs"
         pair.mkdir()
         (pair / name).write_bytes(payload)
+        if local:
+            subprocess.run([ROOT / "build/test-hub", "--check", pair / name], check=True)
         result = pair / f"{title}.pdx"
         pdx.rename(result)
         yield work, pair / name, result
@@ -82,13 +100,13 @@ def sideload(pdx, *, version=None):
     return path
 
 
-def install(games):
+def install(games, *, local=False):
     with ExitStack() as builds:
         staged = []
         for game in games:
-            work, package, pdx = builds.enter_context(build_game(game))
+            work, package, pdx = builds.enter_context(build_game(game, local=local))
             archive = sideload(pdx)
-            output = ROOT / "build/games" / game
+            output = ROOT / ("build/local" if local else "build/games") / game
             output.parent.mkdir(exist_ok=True)
             previous = work / "previous"
             if output.exists():
@@ -123,6 +141,10 @@ def install(games):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=(*GAMES, "both"))
-    choice = parser.parse_args().game
-    install(ZIP_PAIR if choice == "both" else (choice,))
+    parser.add_argument("--local", action="store_true", help="trusted self-contained Lua project")
+    parser.add_argument("game")
+    args = parser.parse_args()
+    if args.local:
+        install((args.game,), local=True)
+    else:
+        install(ZIP_PAIR if args.game == "both" else (args.game,))

@@ -32,10 +32,12 @@ device:
 	$(MAKE) -C device all
 clean:
 	rm -rf build
-.PHONY: smoke
-smoke: device cartridges download-test
+.PHONY: smoke module-runner
+module-runner:
 	@mkdir -p build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc '-DCRANK_VERSION="$(shell sed -n "s/^version=//p" device/Source/pdxinfo)"' tests/module.c src/ink.c -lm -ldl -o build/module
+
+smoke: device cartridges download-test module-runner
 	./build/module
 	python3 scripts/check-device.py build/mock-device.csv
 	@if python3 scripts/check-device.py build/mock-short.csv; then exit 1; else echo "Short write rejected as expected"; fi
@@ -144,3 +146,12 @@ arm-sizes: device build/waves.inc build/moon.inc
 check-starter: build/test-hub
 	python3 scripts/cartridge.py games/starter --check
 	./build/test-hub --starter build/starter-1.crank
+
+.PHONY: local-game
+local-game: export GAME ?=
+local-game: build/test-hub
+	python3 scripts/game.py --local "$$GAME"
+
+.PHONY: check-local-game
+check-local-game: module-runner
+	python3 tests/direct/local.py

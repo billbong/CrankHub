@@ -486,7 +486,32 @@ static void ricochet_return(ReadField read,int catch_ball) {
     expect_prompt(319,2,"000100",2);
 }
 
-static int starter_direct(PlaydateAPI api,const char *module) {
+static int starter_steps(void) {
+    for (int step=0;step<4;step++) {
+        tap(starter_pressed(step) ? kButtonA : 0);
+        if (!starter_pixels(pixels,step)) return 0;
+    }
+    puts("Starter direct: left, A moves right, release holds, A moves left");
+    return 1;
+}
+
+static int bearing_steps(void) {
+    degrees=0;
+    tap(kButtonA);
+    expect_prompt(330,12,"0000",2);
+    assert(notes==0);
+    tap(0);
+    degrees=90;
+    tap(kButtonA);
+    expect_prompt(330,12,"0001",2);
+    assert(notes==1 && last_note.hz==587);
+    tap(kButtonB);
+    expect_prompt(-1,126,"A TO LOCK",1);
+    puts("Bearing replay: miss, lock, score, cue and manifest help passed");
+    return 1;
+}
+
+static int local_direct(PlaydateAPI api,const char *module,int (*steps)(void)) {
     api.file=NULL;
     void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
     if (!lib) { fprintf(stderr,"%s\n",dlerror()); return 1; }
@@ -495,16 +520,11 @@ static int starter_direct(PlaydateAPI api,const char *module) {
     event(&api,kEventInit,0);
     assert(callback);
     now=980;
-    tap(0); // Initial draw, followed by the same four ticks as the hub test.
-    int ok=1;
-    for (int step=0;step<4;step++) {
-        tap(starter_pressed(step) ? kButtonA : 0);
-        if (!starter_pixels(pixels,step)) { ok=0; break; }
-    }
+    tap(0);
+    int ok=steps();
     event(&api,kEventTerminate,0);
     assert(!live && !handles);
     dlclose(lib);
-    if (ok) puts("Starter direct: left, A moves right, release holds, A moves left");
     return !ok;
 }
 
@@ -650,7 +670,8 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
-    if (argc==3 && !strcmp(argv[1],"--starter")) return starter_direct(api,argv[2]);
+    if (argc==3 && !strcmp(argv[1],"--starter")) return local_direct(api,argv[2],starter_steps);
+    if (argc==3 && !strcmp(argv[1],"--bearing")) return local_direct(api,argv[2],bearing_steps);
     if (argc==3 && !strcmp(argv[1],"--moonrush")) {
         if (moonrush_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
         return moonrush_start(api,argv[2],1);

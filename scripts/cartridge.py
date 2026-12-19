@@ -12,7 +12,7 @@ HEADER = struct.Struct("<4sBBHI16s10s18s8x")
 PROJECTS = ("moonrush", "skywire", "ricochet")
 
 
-def build(project):
+def build(project, *, allow_shared=True):
     project = Path(project)
     meta = json.loads((project / "game.json").read_text())
     game, rev = meta["id"], meta["revision"]
@@ -28,6 +28,8 @@ def build(project):
     # Optional shared source is selected by the build author, never by the device.
     src = (project / "main.lua").read_bytes()
     if "shared" in meta:
+        if not allow_shared:
+            raise ValueError("Local dual builds require self-contained main.lua")
         src += b"\n" + (project / meta["shared"]).read_bytes()
     if not 1 <= len(src) <= 16384 or b"\0" in src or src.startswith(b"\x1b"):
         raise ValueError("Expected 1..16384 bytes of Lua source")

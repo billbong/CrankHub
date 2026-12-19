@@ -1,6 +1,6 @@
 # One game project, two outputs
 
-**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The local command currently supports Skywire, Ricochet, Moonrush and the opt-in Starter fixture.
+**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The fixed `make game` command supports Skywire, Ricochet, Moonrush and the opt-in Starter fixture.
 
 ## Local builds
 
@@ -20,6 +20,21 @@ Use [Playdate Sideload](https://play.date/account/sideload/) with each intact ZI
 
 Local metadata uses the title plus Test, author Bill B., `invalid.example.crankhub.<game>.test`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. No tag or release is created.
 
+## Local Lua projects
+
+After Linux SDK setup, try the [Beacon example](../games/beacon/main.lua). It uses the crank to point a receiver at a signal. Press A when aligned to score and move the target.
+
+```sh
+make local-game GAME=beacon
+make check-local-game
+```
+
+The first command writes `build/local/beacon/beacon-1.crank`, `build/local/beacon/Beacon.pdx` and `build/local/beacon/Beacon-Test.zip`. Its test ID is `invalid.example.local.beacon.test`. It runs the host startup check before installing the output set. Keep only generated files there. When changing the title, move the previous output directory aside first.
+
+For your own trusted project, create `games/<id>/` with [game.json, cover.txt and main.lua](CARTRIDGES.md#first-lua-cartridge). Match the directory name to the manifest ID. Run `make local-game GAME=<id>` with your ID substituted. No central registration is needed. Use regular files and self-contained Lua. The local mode rejects shared source references and ignores project C headers. The hint supplies pause help. The existing direct host sends crank angle, A and left/right, with dy always zero. B controls pause and help. Reserve the bottom-right 52 × 9 pixels at (348,229) for the pause hint. Full API parity, native C projects and distribution are outside this experiment.
+
+The second command copies Beacon under a fresh ID, invokes the same build and checks the exact cartridge inside the decompressed ARM payload (SDK 3.1.2). A Linux mock then tests a miss at 0°, a lock at 90°, the rendered score, sound call and pause hint. This fixture-specific replay does not validate every game's controls. The temporary copy and its generated outputs are removed. Neither command changes the standard batches or release candidates.
+
 ## Starter direct test
 
 The [starter tutorial](CARTRIDGES.md#first-lua-cartridge) runs without an SDK. With the Linux SDK and ARM tools above, run these commands from the root to retain both outputs and test the exact Linux module:
@@ -34,7 +49,7 @@ cmp build/starter-1.crank build/games/starter/starter-1.crank
 
 For a temporary build, `python3 tests/direct/check.py starter` runs the full hub smoke prerequisite, then checks cartridge equality and both input paths. The [shared check](../tests/starter.h) samples the square at both ends of the track. A moves it right, release leaves it there and another press returns it left. The direct module runs without a file API. Its B pause footer is outside the checked area.
 
-Only the exact `games/starter` fixture is enabled. Its [controls header](../games/starter/controls.h) supplies the direct host's help text and footer bounds. The Lua payload is unchanged. The local Starter-Test.zip uses `invalid.example.crankhub.starter.test`. Starter is excluded from the standard cartridge batch, showcase QA, ARM size baseline, game-zips and candidate list. This does not enable arbitrary Lua or C projects.
+The fixed Starter replay targets `games/starter` only. Its [controls header](../games/starter/controls.h) supplies the direct host's help text and footer bounds. The Lua payload is unchanged. The local Starter-Test.zip uses `invalid.example.crankhub.starter.test`. Starter is excluded from the standard cartridge batch, showcase QA, ARM size baseline, game-zips and candidate list. This does not enable arbitrary Lua or C projects.
 
 ## Local standalone candidates
 
