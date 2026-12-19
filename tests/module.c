@@ -3,6 +3,7 @@
 #include "pd_api.h"
 #include "run.h"
 #include "ink.h"
+#include "starter.h"
 #include "pursuit.h"
 #include <assert.h>
 #include <dlfcn.h>
@@ -485,6 +486,28 @@ static void ricochet_return(ReadField read,int catch_ball) {
     expect_prompt(319,2,"000100",2);
 }
 
+static int starter_direct(PlaydateAPI api,const char *module) {
+    api.file=NULL;
+    void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
+    if (!lib) { fprintf(stderr,"%s\n",dlerror()); return 1; }
+    int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
+    assert(event);
+    event(&api,kEventInit,0);
+    assert(callback);
+    now=980;
+    tap(0); // Initial draw, followed by the same four ticks as the hub test.
+    int ok=1;
+    for (int step=0;step<4;step++) {
+        tap(starter_pressed(step) ? kButtonA : 0);
+        if (!starter_pixels(pixels,step)) { ok=0; break; }
+    }
+    event(&api,kEventTerminate,0);
+    assert(!live && !handles);
+    dlclose(lib);
+    if (ok) puts("Starter direct: left, A moves right, release holds, A moves left");
+    return !ok;
+}
+
 static int ricochet_start(PlaydateAPI api,const char *module,int direct,int replay) {
     mounted=direct ? 0 : RICOCHET_ONLY;
     if (direct) api.file=NULL;
@@ -627,6 +650,7 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    if (argc==3 && !strcmp(argv[1],"--starter")) return starter_direct(api,argv[2]);
     if (argc==3 && !strcmp(argv[1],"--moonrush")) {
         if (moonrush_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
         return moonrush_start(api,argv[2],1);

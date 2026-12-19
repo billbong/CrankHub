@@ -61,7 +61,7 @@ build/moon.inc: games/moonshift/main.lua scripts/embed-lua.py
 	@mkdir -p build
 	@python3 scripts/embed-lua.py $< $@ --bytes
 
-build/test-hub: $(HUB_SRC) $(HEADERS) build/moon.inc Makefile
+build/test-hub: tests/starter.h $(HUB_SRC) $(HEADERS) build/moon.inc Makefile
 	$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(HUB_SRC) $(LUA_LIBS) -lm -o $@
 
 # The direct checks run check-game for both fixtures and build the hub once.

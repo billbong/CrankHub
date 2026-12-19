@@ -2,6 +2,7 @@
 #include "cart.h"
 #include "session.h"
 #include "ink.h"
+#include "starter.h"
 #include <assert.h>
 #include <lua.h>
 #include <stdio.h>
@@ -377,25 +378,12 @@ static void cartridge_switches(void) {
                files[i],start[i],playing[i],peak[i]);
 }
 
-// Check both ends of the track, including the cleared previous position.
 static int starter_input(Session *game) {
     Cue cue;
     for (int step=0;step<4;step++) {
-        int pressed=step==1 || step==3;
-        int right=step==1 || step==2;
-        if (step && !session_frame(game,(Input){.ms=20u*(step+1),.a=pressed},pixels,&cue))
+        if (step && !session_frame(game,(Input){.ms=20u*(step+1),.a=starter_pressed(step)},pixels,&cue))
             return 0;
-        for (int side=0;side<2;side++) {
-            int left=88+200*side;
-            for (int y=108;y<132;y++) for (int x=left;x<left+24;x++) {
-                if (y==120) continue; // The track itself stays lit.
-                int lit=!!(pixels[y*STRIDE+x/8] & (128>>(x%8)));
-                if (lit!=(side==right)) {
-                    fprintf(stderr,"Starter step %d: unexpected pixel at %d,%d\n",step,x,y);
-                    return 0;
-                }
-            }
-        }
+        if (!starter_pixels(pixels,step)) return 0;
         if (step==0) save("build/starter-before.pbm");
         if (step==1) save("build/starter-after.pbm");
     }

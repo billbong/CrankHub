@@ -6,7 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from game import GAMES, build_game, sideload
+from game import SHOWCASES, build_game, sideload
 from release import FILES, INFO, parse, verify
 
 
@@ -35,7 +35,7 @@ def main():
                 package.write(pdx / name, f"{pdx.name}/{name}")
         verify(archive, meta)
         rows = [measure(meta["name"], "device/build/pdex.elf", archive)]
-    for game in GAMES:
+    for game in SHOWCASES:
         with build_game(game) as (work, cartridge, pdx):
             rows.append(measure(game, work / "build/pdex.elf", sideload(pdx), cartridge))
 

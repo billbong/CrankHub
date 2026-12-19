@@ -29,7 +29,7 @@ make check-game GAME=firstgame
 ./build/test-hub --starter build/firstgame-1.crank
 ```
 
-The second command checks the original square movement and writes the same two previews. Once you change the mechanics, keep using `make check-game` for startup and adapt the input assertions to your game. Edit the on-screen title in `main.lua` separately from the cabinet title. See the [Lua API](#lifecycle-and-lua-api) below. This template builds a hub cartridge only and stays outside the three showcase builds.
+The second command checks the original square movement and writes the same two previews. Once you change the mechanics, keep using `make check-game` for startup and adapt the input assertions to your game. Edit the on-screen title in `main.lua` separately from the cabinet title. See the [Lua API](#lifecycle-and-lua-api) below. The original [starter fixture](GAME_BUILDS.md#starter-direct-test) also has an optional direct build. A copied project such as firstgame supports the hub workflow only.
 
 ## Build a package
 

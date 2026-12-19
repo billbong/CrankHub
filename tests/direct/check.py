@@ -19,7 +19,10 @@ if __name__ == "__main__":
     games = parser.parse_args().games
     run("make", "smoke")
     for game in games:
-        run("make", "check-game", f"GAME={game}")
+        if game == "starter":
+            run("make", "check-starter")
+        else:
+            run("make", "check-game", f"GAME={game}")
         with build_game(game) as (work, package, pdx):
             if package.read_bytes() != (root / "build" / package.name).read_bytes():
                 raise ValueError("Checked and standalone cartridge bytes differ")

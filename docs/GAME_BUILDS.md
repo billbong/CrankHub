@@ -1,6 +1,6 @@
 # One game project, two outputs
 
-**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The local command currently supports Skywire, Ricochet and the opt-in Moonrush prototype.
+**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The local command currently supports Skywire, Ricochet, Moonrush and the opt-in Starter fixture.
 
 ## Local builds
 
@@ -19,6 +19,22 @@ Each command also writes a device test ZIP beside the cartridge. Run `make game-
 Use [Playdate Sideload](https://play.date/account/sideload/) with each intact ZIP. Verify both Test entries coexist with CrankHub. Start each offline, test crank and A, then check B pauses and resumes.
 
 Local metadata uses the title plus Test, author Bill B., `invalid.example.crankhub.<game>.test`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. No tag or release is created.
+
+## Starter direct test
+
+The [starter tutorial](CARTRIDGES.md#first-lua-cartridge) runs without an SDK. With the Linux SDK and ARM tools above, run these commands from the root to retain both outputs and test the exact Linux module:
+
+```sh
+make check-starter
+make game GAME=starter
+make -o download-test smoke
+cmp build/starter-1.crank build/games/starter/starter-1.crank
+./build/module --starter build/games/starter/Starter.pdx/pdex.so
+```
+
+For a temporary build, `python3 tests/direct/check.py starter` runs the full hub smoke prerequisite, then checks cartridge equality and both input paths. The [shared check](../tests/starter.h) samples the square at both ends of the track. A moves it right, release leaves it there and another press returns it left. The direct module runs without a file API. Its B pause footer is outside the checked area.
+
+Only the exact `games/starter` fixture is enabled. Its [controls header](../games/starter/controls.h) supplies the direct host's help text and footer bounds. The Lua payload is unchanged. The local Starter-Test.zip uses `invalid.example.crankhub.starter.test`. Starter is excluded from the standard cartridge batch, showcase QA, ARM size baseline, game-zips and candidate list. This does not enable arbitrary Lua or C projects.
 
 ## Local standalone candidates
 
