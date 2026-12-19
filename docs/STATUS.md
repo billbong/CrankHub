@@ -28,7 +28,11 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
+The local candidate tooling through `c072480` and the Ricochet replay at `5f96ff2` share one QA baseline. Use a clean checkout for `make game-zips` to preserve the original Test ZIPs. Compare the originals with the new candidates using `tests/compare_candidates.py`. Commit time affects each candidate ZIP hash. Keep the historical comparison below pinned to its original commit.
+
 **Standalone payloads** · At `9a33c52406f000e1d8f036c92bf83230f8195c18`, both [first candidates](GAME_BUILDS.md#compare-the-first-candidates) matched the privately delivered ARM images, embedded games and Lua licenses. Both `make game-candidate GAME=…` builds, `make game-zips` including failed rebuilds, `make -o download-test smoke`, both `make check-game GAME=…` runs and both candidate Linux module replays passed. Download fixtures were excluded. Device installation and offline play under the new bundle IDs still need verification before each download goes public.
+
+[First Ricochet return](GAME_BUILDS.md#experimental-ricochet-startup) passed in both Linux hosts. After the brick on tick 36 the paddle reversed vertical velocity on tick 73 with three lives. A deliberate miss left two lives on tick 84. Both retained 100 points. Ran `make check-ricochet-budget`, `make ricochet-budget`, `./build/test-hub` and `make qa-showcases` with its nested smoke invocation limited to `make -o download-test smoke` to exclude download fixtures. Skywire replay and all three cartridge startups passed. Next verify offline play and sound on Playdate. No hardware result yet.
 
 [Moonrush hub and direct replay](GAME_BUILDS.md#experimental-moonrush-startup) passed on Linux with and without boost. Both hosts reached 270 points as the fifth flight dropped from 58 to 51 ticks. The retained cartridge matched the checked package byte for byte. The ARM package and `unzip -t` passed. The original two-game batch passed separately, including failed rebuild checks. The two-game batch left all six Moonrush files unchanged. Moonrush remains opt-in with no device result or release decision.
 

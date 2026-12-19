@@ -24,5 +24,5 @@ if __name__ == "__main__":
             if package.read_bytes() != (root / "build" / package.name).read_bytes():
                 raise ValueError("Checked and standalone cartridge bytes differ")
             run("./build/module", "--" + game, pdx / "pdex.so")
-            if game == "skywire":
-                run("python3", "tests/skywire/state.py", work)
+            if game in ("skywire", "ricochet"):
+                run("python3", "tests/direct/state.py", work, game)
