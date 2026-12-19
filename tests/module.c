@@ -244,7 +244,15 @@ static void direct_controls(void) {
 
 // Compare the checked cartridge in the hub with the opt-in direct-launch fixture.
 static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
-    enum { STEPS=600, RESULTS=STEPS+600, RETRY=RESULTS+1, LAST=RETRY+102 };
+    enum { STEPS=600, RESULTS=STEPS+600, RETRY=RESULTS+1, FIRST=RETRY+102,
+           VICTORY=RETRY+1916, LAST=VICTORY+1 };
+    // Fixed crossing ticks and crank targets for seed 25020. Gate one uses
+    // the existing shield input. Aim at each subsequent center without feedback.
+    static const struct { int tick, angle; } route[]={
+        {102,90}, {239,44}, {376,122}, {513,135}, {650,67}, {787,112},
+        {898,93}, {1001,139}, {1104,81}, {1207,42}, {1310,62}, {1413,87},
+        {1501,105}, {1584,86}, {1667,69}, {1750,85}, {1833,105}, {1916,129}
+    };
     uint8_t (*frames)[PIXELS_BYTES]=calloc(STEPS+1,sizeof *frames);
     assert(frames);
     Note expected[STEPS+1]={0};
@@ -281,14 +289,28 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
         tap(direct?0:kButtonA);
         if (!direct) assert(opened==3 && !handles && live);
         int changes=0;
-        int launch_opens=opened;
+        int launch_opens=opened, target=0;
         for (int i=0;i<=(hub ? LAST : STEPS);i++) {
             if (i>STEPS) {
                 // Miss every remaining gate, then steer and shield on the new run.
-                degrees=i<=RETRY ? 0 : 90;
+                if (i<=RETRY) degrees=0;
+                else if (i<=FIRST) degrees=90;
+                else if (i<=VICTORY) {
+                    if (i-RETRY>route[target].tick) target++;
+                    assert(target<18);
+                    if (degrees<route[target].angle) degrees++;
+                    else if (degrees>route[target].angle) degrees--;
+                }
+                int prior=notes;
                 tap(i==RETRY || i==RETRY+90 ? kButtonA : 0);
-                if (i==RESULTS) {
-                    expect_prompt(-1,78,"SIGNAL LOST",3);
+                if (i==VICTORY-1) expect_prompt(348,229,direct?"B PAUSE":"B HUB",1);
+                if (i==VICTORY) assert(notes==prior+1 && last_note.hz==1047);
+                if (i>=VICTORY) {
+                    expect_prompt(-1,78,"ALL CLEAR",3);
+                    expect_prompt(201,111,"002710",2);
+                }
+                if (i==RESULTS || i>=VICTORY) {
+                    if (i==RESULTS) expect_prompt(-1,78,"SIGNAL LOST",3);
                     expect_prompt(-1,159,direct?"A   RETRY     B   HELP":"A   RETRY     B   HUB",1);
                 }
                 if (i==RETRY) {
@@ -346,7 +368,10 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
         }
         assert(changes==STEPS && notes>0 && live);
         matched_notes=recorded;
-        if (direct) direct_controls();
+        if (direct) {
+            if (hub) tap(kButtonA); // Leave victory before exercising pause.
+            direct_controls();
+        }
         else {
             tap(kButtonB);
             assert(!live && !disabled);
@@ -373,9 +398,17 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
         assert(fresh[HULL]==3 && fresh[TICK]==0 && fresh[SCORE]==0 && fresh[GATES]==0);
         assert(fresh[GAP]==73 && states[0][GAP]==108);
         assert(states[RETRY+1][Y_POS]==120 && states[RETRY+90][BOOST]==36);
-        assert(states[LAST][TICK]==102 && states[LAST][GATES]==1);
-        assert(states[LAST][HULL]==3 && states[LAST][SCORE]==20);
-        printf("%d matching snapshots of %d Lua fields, loss at tick %lld, retry scored 20\n",
+        assert(states[FIRST][TICK]==102 && states[FIRST][GATES]==1);
+        assert(states[FIRST][HULL]==3 && states[FIRST][SCORE]==20);
+        for (int gate=0;gate<18;gate++) {
+            int frame=RETRY+route[gate].tick;
+            assert(states[frame-1][GATES]==gate && states[frame][GATES]==gate+1);
+            assert(states[frame][HULL]==3);
+        }
+        // Streak awards 20..120 then caps at 120. All but gate one earn 50 extra.
+        assert(states[VICTORY][TICK]==1916 && states[VICTORY][SCORE]==2710);
+        assert(!memcmp(states[VICTORY],states[LAST],sizeof states[0]));
+        printf("%d matching snapshots of %d Lua fields, loss at tick %lld, retry won 18/18 with 2710 points\n",
                LAST+1,FIELDS,lost[TICK]);
     }
     printf("%d matching frames with verified prompts, %d matching playNote calls\n",STEPS+1,matched_notes);

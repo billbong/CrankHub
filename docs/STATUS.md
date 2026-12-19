@@ -12,7 +12,7 @@ CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand
 
 **Storage inventory (build 8)** · [Cartridges](../src/cart.c) have no save/load API. [Device file access](../device/main.c) reads installed games and writes a benchmark CSV. [Downloads](../device/download.c) stage and rename packages. The [parser](../src/package.c) checks ID and revision against the filename, but installed packages carry no authenticated publisher identity. The owner confirmed that uninstalling a cartridge keeps its save. Deletion requires a separate explicit action. [Save identity across revisions and publishers](ARCHITECTURE.md#open-question-for-cartridge-saves) remains open.
 
-**Next independent task** · Test custom publisher acceptance and recovery on device. Plan safe in-app removal and per-game saves. For the [dual build](GAME_BUILDS.md), check the Skywire victory path before generalizing. The format is provisional. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
+**Next independent task** · Test custom publisher acceptance and recovery on device. Plan safe in-app removal and per-game saves. For the [dual build](GAME_BUILDS.md), identify which parts of the Skywire fixture a second game can reuse. The format is provisional. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
 
 ## Integration on the 0.8.0 baseline
 
@@ -26,7 +26,7 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
-On the Skywire state branch, `make qa-showcases` passed both packaged and instrumented Linux replays (601 images, seven notes, 1,304 matching snapshots of 14 Lua fields). The [replay](GAME_BUILDS.md#experimental-skywire-replay) verified shield activation, countdown, loss at tick 787, frozen results and a 20-point first gate after retry. `make test` and `ASAN_OPTIONS=detect_leaks=0 make sanitize` passed separately. The probe runs only in temporary Linux modules. ARM was built but not run on hardware.
+On the Skywire state branch, `make qa-showcases` passed both packaged and instrumented Linux replays (601 images, seven notes, 3,119 matching snapshots of 14 Lua fields). The [replay](GAME_BUILDS.md#experimental-skywire-replay) verified shield activation, countdown, loss at tick 787, frozen results and a full 18-gate win after retry (2,710 points, three hull points, ALL CLEAR at tick 1916). `make test` and `ASAN_OPTIONS=detect_leaks=0 make sanitize` passed separately. The probe runs only in temporary Linux modules. ARM was built but not run on hardware.
 
 Run `make qa-showcases` locally after [Linux setup](../device/README.md#linux-x86-64-build) with host Lua 5.4, the Playdate SDK and ARM GCC with newlib. It checks Moonrush and Ricochet, then runs the Skywire startup and direct PDX replay below, including hub smoke tests. The first failing step stops the run.
 
