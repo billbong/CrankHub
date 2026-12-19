@@ -24,7 +24,9 @@ Local metadata uses the title plus Test, author Bill B., `invalid.example.crankh
 
 `make game GAME=moonrush` uses the Moonrush variant and the shared Moonshift Lua source. Its optional Moonrush-Test.zip stays outside the two-game batch. Run `make check-game GAME=moonrush`, `make -o download-test smoke` and `./build/module --moonrush build/games/moonrush/Moonrush.pdx/pdex.so` for a local check. The direct host uses the original footer row at y=220 for B PAUSE.
 
-The Linux mock starts twice without file access. Seed 1000 places the first star at 61°. At 101° the ship misses at tick 58 unless A activates boost at tick 20. Check zero versus ten points, the chain, note calls and the second star. Full direct gameplay and device performance remain unverified.
+The Linux mock runs both cases from the hub library and from the direct PDX with file access disabled. Seed 1000 places the first star at 61°. At 101° the ship misses at tick 58 unless A activates boost at tick 20. Check zero versus ten points, the chain, note calls and the second star.
+
+After the boosted catch, steer up to four degrees per update toward 305°, 8°, 226° and 69°. Both hosts must register catches on ticks 58, 127, 196, 265 and 327. Each catch animation takes eleven ticks. The fifth star therefore travels for 51 ticks instead of 58. The test checks the score before and after each catch, the note and the HUD transition to the next star. Star five brings the total to 270. These are synthetic 20 ms steps. Full direct gameplay and device performance remain unverified.
 
 ## Experimental Ricochet startup
 

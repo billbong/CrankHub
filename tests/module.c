@@ -73,7 +73,7 @@ static void expect_digit(int x, int value) {
 }
 
 static FILE *usb;
-enum { RICOCHET_ONLY=2 };
+enum { RICOCHET_ONLY=2, MOONRUSH_ONLY };
 static int mounted, broken, opened, handles;
 static int folder(const char *name) {
     assert(!strcmp(name,"Cartridges"));
@@ -82,6 +82,7 @@ static int folder(const char *name) {
 static int list_games(const char *path,void (*found)(const char *,void *),void *ud,int hidden) {
     assert(!strcmp(path,"Cartridges") && !hidden);
     if (mounted==RICOCHET_ONLY) found("ricochet-1.crank",ud);
+    else if (mounted==MOONRUSH_ONLY) found("moonrush-1.crank",ud);
     else if (mounted) {
         found("skywire-1.crank",ud);
         found("notes.txt",ud);
@@ -102,7 +103,10 @@ static SDFile *open_file(const char *file, FileOptions option) {
     if (option==kFileReadData) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
-        if (mounted==RICOCHET_ONLY) {
+        if (mounted==MOONRUSH_ONLY) {
+            assert(!strcmp(file,"Cartridges/moonrush-1.crank"));
+            usb=fopen("build/moonrush-1.crank","rb");
+        } else if (mounted==RICOCHET_ONLY) {
             assert(!strcmp(file,"Cartridges/ricochet-1.crank"));
             usb=fopen("build/ricochet-1.crank","rb");
         } else {
@@ -485,8 +489,37 @@ static int ricochet_start(PlaydateAPI api,const char *module,int direct) {
     return 0;
 }
 
-static int moonrush_start(PlaydateAPI api,const char *module) {
-    api.file=NULL;
+// Start at the first frame of star two after the boosted catch. The HUD
+// and note stream independently locate each catch and the next spawn.
+static void moonrush_ramp(void) {
+    static const int targets[]={305,8,226,69};
+    static const char *scores[]={"000010","000060","000120","000190","000270"};
+    static const char *stars[]={"02","03","04","05","06"};
+    for (int i=0;i<4;i++) {
+        int flight=i==3 ? 51 : 58;
+        int prior=notes;
+        for (int tick=1;tick<flight;tick++) {
+            // Move at most four degrees per tick along the shorter arc.
+            int delta=(targets[i]-(int)degrees+540)%360-180;
+            int step=delta>4 ? 4 : delta< -4 ? -4 : delta;
+            degrees=((int)degrees+step+360)%360;
+            tap(0);
+            assert(notes==prior);
+        }
+        expect_prompt(318,26,scores[i],2);
+        tap(0);
+        assert(notes==prior+1 && last_note.hz==587);
+        expect_prompt(318,26,scores[i+1],2);
+        for (int tick=0;tick<10;tick++) tap(0);
+        expect_prompt(318,98,stars[i],2);
+        tap(0);
+        expect_prompt(318,98,stars[i+1],2);
+    }
+}
+
+static int moonrush_start(PlaydateAPI api,const char *module,int direct) {
+    mounted=direct ? 0 : MOONRUSH_ONLY;
+    if (direct) api.file=NULL;
     void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
     if (!lib) {
         fprintf(stderr,"%s\n",dlerror());
@@ -496,17 +529,20 @@ static int moonrush_start(PlaydateAPI api,const char *module) {
     assert(event);
     for (int boost=0;boost<=1;boost++) {
         callback=NULL;
-        notes=0;
-        now=980;
         // Seed 1000 puts the first star at 61 degrees. A 40-degree offset
         // misses the normal 24-degree arc but fits inside the boosted 64.
         degrees=101;
         event(&api,kEventInit,0);
-        assert(callback && live);
-        tap(0);
+        assert(callback);
+        if (!direct) tap(kButtonLeft);
+        notes=0;
+        now=980;
+        tap(direct ? 0 : kButtonA);
+        assert(live);
         expect_prompt(10,36,"RUSH",3);
         expect_prompt(318,98,"01",2);
-        expect_prompt(348,220,"B PAUSE",1);
+        if (direct) expect_prompt(348,220,"B PAUSE",1);
+        else expect_prompt(318,220,"B  HUB",1);
         for (int tick=1;tick<=57;tick++) tap(boost && tick==20 ? kButtonA : 0);
         assert(notes==boost && (!boost || last_note.hz==110));
         expect_prompt(318,26,"000000",2);
@@ -516,11 +552,13 @@ static int moonrush_start(PlaydateAPI api,const char *module) {
         assert(notes==boost+1 && last_note.hz==(boost ? 587 : 82));
         for (int i=0;i<11;i++) tap(0);
         expect_prompt(318,98,"02",2);
+        if (boost) moonrush_ramp();
         event(&api,kEventTerminate,0);
         assert(!live && !handles);
     }
     dlclose(lib);
-    puts("Moonrush direct: miss, boosted catch (+10) and second star passed");
+    printf("Moonrush %s: miss, boost, 58 to 51 ticks at star 5, 270 points passed\n",
+           direct ? "direct" : "hub");
     return 0;
 }
 
@@ -539,7 +577,10 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
-    if (argc==3 && !strcmp(argv[1],"--moonrush")) return moonrush_start(api,argv[2]);
+    if (argc==3 && !strcmp(argv[1],"--moonrush")) {
+        if (moonrush_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
+        return moonrush_start(api,argv[2],1);
+    }
     if (argc==3 && !strcmp(argv[1],"--ricochet")) {
         if (ricochet_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
         return ricochet_start(api,argv[2],1);

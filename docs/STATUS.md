@@ -26,7 +26,7 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
-[Moonrush direct startup](GAME_BUILDS.md#experimental-moonrush-startup) passed on Linux with and without boost. The retained cartridge matched the checked package byte for byte. The ARM package and `unzip -t` passed. The original two-game batch passed separately, including failed rebuild checks. Moonrush has no device result.
+[Moonrush hub and direct replay](GAME_BUILDS.md#experimental-moonrush-startup) passed on Linux with and without boost. Both hosts reached 270 points as the fifth flight dropped from 58 to 51 ticks. The retained cartridge matched the checked package byte for byte. The ARM package and `unzip -t` passed. The original two-game batch passed separately, including failed rebuild checks. The two-game batch left all six Moonrush files unchanged. Moonrush remains opt-in with no device result or release decision.
 
 Clean integration check for Skywire and Ricochet only: default `make`, `make game-zips`, both individual `make game GAME=…` commands, `make -o download-test smoke`, host bench, hub, Tide and cartridge tests passed. Ran the showcase checks separately to omit download fixtures. The packaged Linux modules and Skywire state replay passed. In a disposable tree, change Skywire Lua and invalidate Ricochet JSON, then rerun `make game-zips`. The expected second build failure preserved all 12 previous file hashes. A simulated second install rename failure also restored all 12. Test identities remain provisional. Neither standalone PDX has confirmed hardware results.
 
