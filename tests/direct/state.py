@@ -1,4 +1,4 @@
-"""Skywire-only state replay."""
+"""Read-only Lua state replay."""
 from pathlib import Path
 import subprocess
 import sys
@@ -18,4 +18,4 @@ work = Path(sys.argv[1])
 for directory, output in ((root / "device", "hub.so"), (work, "direct.so")):
     run("make", "-C", directory, "-f", "Makefile", "-f", fixture / "state.mk",
         "state-module", f"PROBE={fixture / 'state.c'}", f"OUTPUT={work / output}")
-run("./build/module", "--skywire-state", work / "hub.so", work / "direct.so")
+run("./build/module", f"--{sys.argv[2]}-state", work / "hub.so", work / "direct.so")

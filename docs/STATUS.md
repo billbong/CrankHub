@@ -1,4 +1,4 @@
-# Handoff · 2026-12-18
+# Handoff · 2026-12-19
 
 Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three high-level steering questions per CrankHub prompt, including test submissions. Avoid repeating settled questions.
 
@@ -25,6 +25,8 @@ From `7304261`, run `export PLAYDATE_SDK_LICENSE_ACCEPTED=yes` after license acc
 The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian-13-amd64) resolved the missing compiler. On test branch commit `9173ed0` (unchanged device sources from `v0.7.0`, build 8), `make -j2 package` passed twice with SDK 3.1.2 and GCC 14.2.1, including a fresh source tree. Both builds produced identical 124,359-byte ARM `pdex.bin` files. The Linux module passed twice per build with mock callbacks and rejected the short report. `python3 scripts/release.py check` and `unzip -t build/CrankHub-0.7.0.zip` passed. No release was published. Docker, sideloading and physical Wi-Fi remain untested in this run.
 
 ## Verification
+
+[First Ricochet return](GAME_BUILDS.md#experimental-ricochet-startup) passed in both Linux hosts. After the brick on tick 36 the paddle reversed vertical velocity on tick 73 with three lives. A deliberate miss left two lives on tick 84. Both retained 100 points. Ran `make check-ricochet-budget`, `make ricochet-budget`, `./build/test-hub` and `make qa-showcases` with its nested smoke invocation limited to `make -o download-test smoke` to exclude download fixtures. Skywire replay and all three cartridge startups passed. Next verify offline play and sound on Playdate. No hardware result yet.
 
 [Moonrush hub and direct replay](GAME_BUILDS.md#experimental-moonrush-startup) passed on Linux with and without boost. Both hosts reached 270 points as the fifth flight dropped from 58 to 51 ticks. The retained cartridge matched the checked package byte for byte. The ARM package and `unzip -t` passed. The original two-game batch passed separately, including failed rebuild checks. The two-game batch left all six Moonrush files unchanged. Moonrush remains opt-in with no device result or release decision.
 

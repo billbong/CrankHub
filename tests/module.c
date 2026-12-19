@@ -285,7 +285,7 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
         }
         int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
         assert(event);
-        int (*read_value)(const char *,long long *)=hub ? dlsym(lib,"skywire_value") : NULL;
+        int (*read_value)(const char *,long long *)=hub ? dlsym(lib,"game_value") : NULL;
         assert(!hub || read_value);
         callback=NULL;
         mounted=!direct;
@@ -442,7 +442,50 @@ static void paddle_step(int angle_deg,PDButtons buttons_down,int center) {
     }
 }
 
-static int ricochet_start(PlaydateAPI api,const char *module,int direct) {
+typedef int (*ReadField)(const char *,long long *);
+
+static void check_field(ReadField read,int tick,const char *name,int expected) {
+    long long value;
+    if (!read(name,&value)) {
+        fprintf(stderr,"Ricochet tick %d: missing or non-integral %s\n",tick,name);
+        exit(1);
+    }
+    if (value!=expected) {
+        fprintf(stderr,"Ricochet tick %d: %s=%lld, expected %d\n",tick,name,value,expected);
+        exit(1);
+    }
+}
+
+// Repeat the budget trace from the serve (tick 1), or leave the paddle centered.
+static void ricochet_return(ReadField read,int catch_ball) {
+    check_field(read,36,"y",94);
+    check_field(read,36,"vy",3);
+    check_field(read,36,"left",23);
+    check_field(read,36,"lives",3);
+    for (int tick=37;tick<=(catch_ball ? 74 : 85);tick++) {
+        held=catch_ball && tick<=65 ? kButtonRight : 0;
+        tap(held && tick==37 ? kButtonRight : 0);
+        check_field(read,tick,"score",100);
+        check_field(read,tick,"lives",tick>=84 ? 2 : 3);
+        if (tick==72 || tick==73) {
+            check_field(read,tick,"x",200+2*tick);
+            check_field(read,tick,"paddle",catch_ball ? 345 : 200);
+        }
+        if (tick==85) {
+            check_field(read,tick,"y",202);
+            expect_prompt(148,130,"A LAUNCH",2);
+        } else if (catch_ball && tick>=73) {
+            check_field(read,tick,"vy",-3);
+            check_field(read,tick,"y",tick==73 ? 204 : 201);
+        } else {
+            check_field(read,tick,"vy",3);
+            check_field(read,tick,"y",94+3*(tick-36));
+        }
+    }
+    expect_prompt(319,2,"000100",2);
+}
+
+static int ricochet_start(PlaydateAPI api,const char *module,int direct,int replay) {
     mounted=direct ? 0 : RICOCHET_ONLY;
     if (direct) api.file=NULL;
     callback=NULL;
@@ -481,6 +524,13 @@ static int ricochet_start(PlaydateAPI api,const char *module,int direct) {
     for (int i=0;i<35;i++) tap(0);
     expect_prompt(319,2,"000100",2);
     assert(notes==2 && last_note.hz==587);
+    if (replay) {
+        ReadField read=dlsym(lib,"game_value");
+        assert(read);
+        ricochet_return(read,replay>0);
+        printf("Ricochet %s: %s, 100 points\n",direct ? "direct" : "hub",
+               replay>0 ? "bounce at tick 73, 3 lives" : "miss at tick 84, 2 lives");
+    }
     event(&api,kEventTerminate,0);
     assert(!live && !handles);
     dlclose(lib);
@@ -582,8 +632,15 @@ int main(int argc,char **argv) {
         return moonrush_start(api,argv[2],1);
     }
     if (argc==3 && !strcmp(argv[1],"--ricochet")) {
-        if (ricochet_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
-        return ricochet_start(api,argv[2],1);
+        if (ricochet_start(api,"device/CrankHub.pdx/pdex.so",0,0)) return 1;
+        return ricochet_start(api,argv[2],1,0);
+    }
+    if (argc==4 && !strcmp(argv[1],"--ricochet-state")) {
+        for (int direct=0;direct<=1;direct++) {
+            if (ricochet_start(api,argv[2+direct],direct,1)) return 1;
+            if (ricochet_start(api,argv[2+direct],direct,-1)) return 1;
+        }
+        return 0;
     }
     if (argc==3 && !strcmp(argv[1],"--skywire")) return skywire_replay(api,NULL,argv[2]);
     if (argc==4 && !strcmp(argv[1],"--skywire-state")) return skywire_replay(api,argv[2],argv[3]);
