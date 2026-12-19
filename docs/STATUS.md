@@ -28,6 +28,8 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
+[Opt-in Lua memory trace](BENCHMARK.md#optional-hub-lua-memory-trace) · `make lua-memory-pdx` built isolated ARM and Linux modules. After `make -o download-test smoke`, the `--lua-memory` host replay verified idle, entry, first score, exit and balanced close. `./build/test-hub` passed. Normal pdex.bin matched the previous clean ARM build byte for byte. No diagnostic markers in the normal ARM ELF or Linux module. Device USB logs and hardware values remain unverified. Defer the diagnostic run until the pending game tests are complete.
+
 [Ricochet retries](BENCHMARK.md#ricochet-retries-and-collection) · Normal and forced-GC host traces each completed six rounds, with two re-serves per VM and five fresh-VM retries. Post-GC balances stayed at 11544 requested bytes. The regular and ASan/UBSan hub binaries produced identical output with leak detection enabled. The 100-session check, all three `make check-game GAME=…` runs, clean `make -s arm-sizes` and `make -s -o download-test smoke` passed. Feed and download suites excluded. Next measure on hardware across game changes before considering any memory optimization.
 
 [Host Lua cartridge teardown](BENCHMARK.md#host-lua-cartridge-teardown) · `make cartridges build/test-hub && ./build/test-hub` passed 100 alternating Skywire and Ricochet sessions with zero requested Lua bytes at each close. The hub compile line from `make -n sanitize` and `ASAN_OPTIONS=detect_leaks=1 ./build/hub-sanitize` passed with ASan and UBSan, linking the regular Lua 5.4.8 library. `make qa-showcases` passed with the nested smoke step run as `make -o download-test smoke`. Feed and download suites excluded. Device RAM remains unknown.

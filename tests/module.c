@@ -189,12 +189,28 @@ static int format(char **out, const char *fmt, ...) {
     va_end(ap);
     return n;
 }
+static int memory_log, memory_step;
 static void logline(const char *fmt, ...) {
     char buf[192];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
+    if (memory_log && !strncmp(buf,"cart-lua ",9)) {
+        const char *phases[]={"entry","active","exit"};
+        if (!memory_step) assert(!strcmp(buf,"cart-lua idle no-session"));
+        else if (memory_step==4) assert(!strcmp(buf,"cart-lua closed live_bytes=0"));
+        else {
+            char phase[16];
+            unsigned current,peak;
+            assert(memory_step<=3);
+            assert(sscanf(buf,"cart-lua %15s ricochet live_bytes=%u peak_bytes=%u",
+                          phase,&current,&peak)==3);
+            assert(!strcmp(phase,phases[memory_step-1]) && current && peak>=current);
+        }
+        puts(buf);
+        memory_step++;
+    }
     if (strstr(buf, "hash=d23973d1") || strstr(buf, "hash=7f24e21b")) logs++;
 }
 
@@ -524,6 +540,11 @@ static int ricochet_start(PlaydateAPI api,const char *module,int direct,int repl
     for (int i=0;i<35;i++) tap(0);
     expect_prompt(319,2,"000100",2);
     assert(notes==2 && last_note.hz==587);
+    if (memory_log) {
+        assert(memory_step==3);
+        tap(kButtonB);
+        assert(memory_step==5 && !live);
+    }
     if (replay) {
         ReadField read=dlsym(lib,"game_value");
         assert(read);
@@ -630,6 +651,10 @@ int main(int argc,char **argv) {
     if (argc==3 && !strcmp(argv[1],"--moonrush")) {
         if (moonrush_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
         return moonrush_start(api,argv[2],1);
+    }
+    if (argc==3 && !strcmp(argv[1],"--lua-memory")) {
+        memory_log=1;
+        return ricochet_start(api,argv[2],0,0);
     }
     if (argc==3 && !strcmp(argv[1],"--ricochet")) {
         if (ricochet_start(api,"device/CrankHub.pdx/pdex.so",0,0)) return 1;

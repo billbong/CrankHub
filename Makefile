@@ -139,3 +139,7 @@ game-candidate: build/waves.inc build/moon.inc
 .PHONY: arm-sizes
 arm-sizes: device build/waves.inc build/moon.inc
 	@MAKEFLAGS=-s python3 scripts/arm_sizes.py
+
+.PHONY: lua-memory-pdx
+lua-memory-pdx:
+	@MAKEFLAGS=-s python3 scripts/lua_memory.py
