@@ -244,14 +244,17 @@ static void direct_controls(void) {
 
 // Compare the checked cartridge in the hub with the opt-in direct-launch fixture.
 static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
-    enum { STEPS=600 };
+    enum { STEPS=600, RESULTS=STEPS+600, RETRY=RESULTS+1, LAST=RETRY+102 };
     uint8_t (*frames)[PIXELS_BYTES]=calloc(STEPS+1,sizeof *frames);
     assert(frames);
     Note expected[STEPS+1]={0};
     static const char *fields[]={"tick","y","hull","score","gates","streak","x","gap",
                                  "half","speed","trail","boost","recharge","flash"};
     enum { FIELDS=sizeof fields/sizeof fields[0] };
-    long long states[STEPS+1][FIELDS];
+    enum { TICK, Y_POS, HULL, SCORE, GATES, STREAK, X_POS, GAP, HALF, SPEED, TRAIL,
+           BOOST, RECHARGE, FLASH, FIELD_COUNT };
+    _Static_assert((int)FIELD_COUNT==(int)FIELDS,"Skywire field count");
+    long long states[LAST+1][FIELDS];
     int matched_notes=0;
     for (int direct=0;direct<2;direct++) {
         if (direct) api.file=NULL;
@@ -278,8 +281,21 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
         tap(direct?0:kButtonA);
         if (!direct) assert(opened==3 && !handles && live);
         int changes=0;
-        for (int i=0;i<=STEPS;i++) {
-            if (i) {
+        int launch_opens=opened;
+        for (int i=0;i<=(hub ? LAST : STEPS);i++) {
+            if (i>STEPS) {
+                // Miss every remaining gate, then steer and shield on the new run.
+                degrees=i<=RETRY ? 0 : 90;
+                tap(i==RETRY || i==RETRY+90 ? kButtonA : 0);
+                if (i==RESULTS) {
+                    expect_prompt(-1,78,"SIGNAL LOST",3);
+                    expect_prompt(-1,159,direct?"A   RETRY     B   HELP":"A   RETRY     B   HUB",1);
+                }
+                if (i==RETRY) {
+                    assert(now==25020 && opened==launch_opens && !handles);
+                    expect_prompt(348,229,direct?"B PAUSE":"B HUB",1);
+                }
+            } else if (i) {
                 degrees=(i*3)%360;
                 tap(i%130==9?kButtonA:0);
             }
@@ -298,6 +314,9 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
                     return 1;
                 }
             }
+            // Host-specific result screens use different labels. Keep the original
+            // image and note trace separate from the extended Lua comparison.
+            if (i>STEPS) continue;
             // session_frame emits at most one cue per callback.
             assert(notes==recorded || notes==recorded+1);
             Note actual=notes==recorded ? (Note){0} : last_note;
@@ -326,7 +345,7 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
             if (i && memcmp(frames[i-1],direct ? pixels : frames[i],sizeof pixels)) changes++;
         }
         assert(changes==STEPS && notes>0 && live);
-        matched_notes=notes;
+        matched_notes=recorded;
         if (direct) direct_controls();
         else {
             tap(kButtonB);
@@ -340,11 +359,24 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
     free(frames);
     if (hub) {
         // A at frame 9 activates the shield. Verify both timers and first gate.
-        enum { GATES=4, BOOST=11, RECHARGE=12 };
         assert(states[8][BOOST]==0 && states[9][BOOST]==36 && states[10][BOOST]==35);
         assert(states[8][RECHARGE]==0 && states[9][RECHARGE]==210 && states[10][RECHARGE]==209);
         assert(states[101][GATES]==0 && states[102][GATES]==1);
-        printf("%d matching snapshots of %d Lua fields, shield and gate verified\n",STEPS+1,FIELDS);
+        const long long *lost=states[RESULTS], *fresh=states[RETRY];
+        assert(states[STEPS][HULL]>0 && lost[HULL]==0 && lost[SCORE]>0 && lost[GATES]>0);
+        // The final score and entire game state stay frozen until A.
+        assert(lost[TICK]==787 && states[786][HULL]==1);
+        for (int i=(int)lost[TICK];i<RESULTS;i++)
+            assert(!memcmp(states[i],lost,sizeof states[0]));
+        // The same cartridge restarts with the retry clock as its new seed.
+        for (int j=0;j<FIELDS;j++) if (j!=GAP) assert(fresh[j]==states[0][j]);
+        assert(fresh[HULL]==3 && fresh[TICK]==0 && fresh[SCORE]==0 && fresh[GATES]==0);
+        assert(fresh[GAP]==73 && states[0][GAP]==108);
+        assert(states[RETRY+1][Y_POS]==120 && states[RETRY+90][BOOST]==36);
+        assert(states[LAST][TICK]==102 && states[LAST][GATES]==1);
+        assert(states[LAST][HULL]==3 && states[LAST][SCORE]==20);
+        printf("%d matching snapshots of %d Lua fields, loss at tick %lld, retry scored 20\n",
+               LAST+1,FIELDS,lost[TICK]);
     }
     printf("%d matching frames with verified prompts, %d matching playNote calls\n",STEPS+1,matched_notes);
     return 0;
