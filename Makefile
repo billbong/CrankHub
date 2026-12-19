@@ -135,3 +135,7 @@ check-ricochet-budget: build/ricochet-budget
 game-candidate: export GAME ?=
 game-candidate: build/waves.inc build/moon.inc
 	python3 scripts/game_candidate.py "$$GAME"
+
+.PHONY: arm-sizes
+arm-sizes: device build/waves.inc build/moon.inc
+	@MAKEFLAGS=-s python3 scripts/arm_sizes.py

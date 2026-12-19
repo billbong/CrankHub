@@ -28,6 +28,8 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
+[ARM sizes](BENCHMARK.md#arm-size-baseline) · Clean `make -s arm-sizes` passed for the hub and three Test builds. Device PDX totals matched an independent file count by bytes, and cartridge sizes matched `make check-game GAME=…` for all three games. `make -s -o download-test smoke` and `./build/test-hub` passed. Download fixtures excluded. ARM newlib emitted syscall stub warnings including _read and _write. Hardware behavior, actual installed allocation and peak RAM remain open.
+
 The local candidate tooling through `c072480` and the Ricochet replay at `5f96ff2` share one QA baseline. Use a clean checkout for `make game-zips` to preserve the original Test ZIPs. Compare the originals with the new candidates using `tests/compare_candidates.py`. Commit time affects each candidate ZIP hash. Keep the historical comparison below pinned to its original commit.
 
 **Standalone payloads** · At `9a33c52406f000e1d8f036c92bf83230f8195c18`, both [first candidates](GAME_BUILDS.md#compare-the-first-candidates) matched the privately delivered ARM images, embedded games and Lua licenses. Both `make game-candidate GAME=…` builds, `make game-zips` including failed rebuilds, `make -o download-test smoke`, both `make check-game GAME=…` runs and both candidate Linux module replays passed. Download fixtures were excluded. Device installation and offline play under the new bundle IDs still need verification before each download goes public.

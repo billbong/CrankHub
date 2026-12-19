@@ -144,3 +144,22 @@ Run `make check-ricochet-budget` for the deterministic counter check alone. It u
 Initial x86-64 cloud run on db36ed7 with the new host target, GCC 14.2.0, C11 -O2 and Lua 5.4.8: medians of six per-run p50/p95/p99 values were 20.09/21.58/39.92 µs. The largest single frame was 131.17 µs. Neither threshold was exceeded in 600 samples. Shared-host results vary. Keep sanitizer timings separate.
 
 On hardware, follow the [Ricochet checklist](../device/README.md#hardware-test) for three offline runs on the same device, OS and build. Record AVG, LOW and MAX MS per run. Investigate gaps over 20 ms and especially over 33.33 ms even if the window average looks healthy. The device display measures callback intervals across the run and cannot attribute a delay to this 100-frame segment.
+
+## ARM size baseline
+
+Run `make -s arm-sizes` in a clean checkout after [Linux setup](../device/README.md#linux-x86-64-build). The final five stdout lines are CSV. The normal hub build goes under device/. Temporary archives and standalone builds leave retained game and release ZIPs untouched. No publication or hardware connection is involved.
+
+Baseline in bytes from `aae5eff` plus the reporting target and script, Linux, Playdate SDK 3.1.2, Lua 5.4.8, ARM GCC 14.2.1 and GNU binutils 2.44. Standalones use local Test identities.
+
+| Target | ZIP | Device PDX | pdex.bin | Other PDX files | Cartridge | ELF text | data | BSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| CrankHub | 127173 | 126978 | 124361 | 2617 | — | 174380 | 724 | 59848 |
+| Skywire | 100015 | 100066 | 98855 | 1211 | 3359 | 143044 | 708 | 6724 |
+| Ricochet | 99755 | 99809 | 98596 | 1213 | 2575 | 142276 | 708 | 6724 |
+| Moonrush | 98939 | 98979 | 97766 | 1213 | 3658 | 143348 | 708 | 6724 |
+
+ZIP includes container overhead and can vary with compressed buildtime metadata. Device PDX sums uncompressed sideload entries, excluding simulator libraries, filesystem allocation overhead and user data. Other files include the manifest, license and any launcher art. Cartridge is the separate hub download size. The standalone already embeds that payload.
+
+GNU `arm-none-eabi-size` Berkeley columns group linked ELF sections. Text includes read-only content. Data is initialized writable storage. BSS is zero-initialized storage. These columns overlap the packaged program conceptually and must never be added to PDX bytes. They do not measure loaded RAM, heap, stack or FPS.
+
+Inspect `arm-none-eabi-nm --size-sort --print-size --radix=d device/build/pdex.elf`. The largest hub BSS entries were the benchmark samples (24000 bytes) and shared cartridge/download buffer (22026 bytes). Together they account for 77% of BSS. Before changing either, measure on one Playdate and OS with the same build at idle, during cartridge launch, in active play and after repeated returns. Record allocator high-water marks separately from Lua-only counters and static storage. Total device RAM remains unmeasured.
