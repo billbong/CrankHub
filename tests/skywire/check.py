@@ -36,3 +36,9 @@ with tempfile.TemporaryDirectory(prefix="skywire-", dir=root / "build") as tmp:
     if not (pdx / "pdex.bin").read_bytes().startswith(b"Playdate PDX"):
         raise ValueError("Invalid ARM package")
     run("./build/module", "--skywire", module)
+
+    # Reuse both SDK source lists and generated includes without replacing either PDX.
+    for directory, output in ((root / "device", "hub.so"), (work, "direct.so")):
+        run("make", "-C", directory, "-f", "Makefile", "-f", fixture / "state.mk",
+            "state-module", f"PROBE={fixture / 'state.c'}", f"OUTPUT={work / output}")
+    run("./build/module", "--skywire-state", work / "hub.so", work / "direct.so")

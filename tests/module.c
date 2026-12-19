@@ -243,15 +243,19 @@ static void direct_controls(void) {
 }
 
 // Compare the checked cartridge in the hub with the opt-in direct-launch fixture.
-static int skywire_replay(PlaydateAPI api,const char *module) {
+static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
     enum { STEPS=600 };
     uint8_t (*frames)[PIXELS_BYTES]=calloc(STEPS+1,sizeof *frames);
     assert(frames);
     Note expected[STEPS+1]={0};
+    static const char *fields[]={"tick","y","hull","score","gates","streak","x","gap",
+                                 "half","speed","trail","boost","recharge","flash"};
+    enum { FIELDS=sizeof fields/sizeof fields[0] };
+    long long states[STEPS+1][FIELDS];
     int matched_notes=0;
     for (int direct=0;direct<2;direct++) {
         if (direct) api.file=NULL;
-        void *lib=dlopen(direct?module:"device/CrankHub.pdx/pdex.so",RTLD_NOW|RTLD_LOCAL);
+        void *lib=dlopen(direct?module:(hub?hub:"device/CrankHub.pdx/pdex.so"),RTLD_NOW|RTLD_LOCAL);
         if (!lib) {
             fprintf(stderr,"%s\n",dlerror());
             free(frames);
@@ -259,6 +263,8 @@ static int skywire_replay(PlaydateAPI api,const char *module) {
         }
         int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
         assert(event);
+        int (*read_value)(const char *,long long *)=hub ? dlsym(lib,"skywire_value") : NULL;
+        assert(!hub || read_value);
         callback=NULL;
         mounted=!direct;
         degrees=90;
@@ -276,6 +282,21 @@ static int skywire_replay(PlaydateAPI api,const char *module) {
             if (i) {
                 degrees=(i*3)%360;
                 tap(i%130==9?kButtonA:0);
+            }
+            if (read_value) for (int j=0;j<FIELDS;j++) {
+                long long value;
+                if (!read_value(fields[j],&value)) {
+                    fprintf(stderr,"Missing or non-integral %s at frame %d\n",fields[j],i);
+                    free(frames);
+                    return 1;
+                }
+                if (!direct) states[i][j]=value;
+                else if (states[i][j]!=value) {
+                    fprintf(stderr,"%s at frame %d: hub %lld, direct %lld\n",
+                            fields[j],i,states[i][j],value);
+                    free(frames);
+                    return 1;
+                }
             }
             // session_frame emits at most one cue per callback.
             assert(notes==recorded || notes==recorded+1);
@@ -317,6 +338,14 @@ static int skywire_replay(PlaydateAPI api,const char *module) {
         printf("%s: %d changed frames\n",direct?"Direct":"Hub",changes);
     }
     free(frames);
+    if (hub) {
+        // A at frame 9 activates the shield. Verify both timers and first gate.
+        enum { GATES=4, BOOST=11, RECHARGE=12 };
+        assert(states[8][BOOST]==0 && states[9][BOOST]==36 && states[10][BOOST]==35);
+        assert(states[8][RECHARGE]==0 && states[9][RECHARGE]==210 && states[10][RECHARGE]==209);
+        assert(states[101][GATES]==0 && states[102][GATES]==1);
+        printf("%d matching snapshots of %d Lua fields, shield and gate verified\n",STEPS+1,FIELDS);
+    }
     printf("%d matching frames with verified prompts, %d matching playNote calls\n",STEPS+1,matched_notes);
     return 0;
 }
@@ -336,7 +365,8 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
-    if (argc==3 && !strcmp(argv[1],"--skywire")) return skywire_replay(api,argv[2]);
+    if (argc==3 && !strcmp(argv[1],"--skywire")) return skywire_replay(api,NULL,argv[2]);
+    if (argc==4 && !strcmp(argv[1],"--skywire-state")) return skywire_replay(api,argv[2],argv[3]);
     if (argc!=1) return 2;
     void *lib = dlopen("./device/CrankHub.pdx/pdex.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib) { fprintf(stderr, "%s\n", dlerror()); return 1; }
