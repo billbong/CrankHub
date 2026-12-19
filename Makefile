@@ -115,7 +115,6 @@ game: build/waves.inc build/moon.inc
 	python3 scripts/game.py "$$GAME"
 
 .PHONY: game-zips
-game-zips:
-	$(MAKE) game GAME=skywire
-	$(MAKE) game GAME=ricochet
+game-zips: build/waves.inc build/moon.inc
+	python3 scripts/game.py both
 	python3 tests/game_zips.py

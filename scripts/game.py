@@ -1,6 +1,6 @@
 """Local two-output build for the supported Playdate showcases."""
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 import shutil
 import subprocess
@@ -75,38 +75,47 @@ def sideload(pdx):
     return path
 
 
-def install(game):
-    with build_game(game) as (work, package, pdx):
-        archive = sideload(pdx)
-        output = ROOT / "build/games" / game
-        output.parent.mkdir(exist_ok=True)
-        previous = work / "previous"
-        if output.exists():
-            # Never discard unrelated files in an existing output directory.
-            old_pdx = output / pdx.name
-            carts = list(output.glob(f"{game}-*.crank"))
-            allowed = {old_pdx, *carts}
-            old_zip = output / archive.name
-            if old_zip.is_file() and not old_zip.is_symlink():
-                allowed.add(old_zip)
-            if (output.is_symlink() or old_pdx.is_symlink() or not old_pdx.is_dir()
-                    or len(carts) != 1 or not carts[0].is_file()
-                    or set(output.iterdir()) != allowed
-                    or any(not f.is_file() or not (pdx / f.name).is_file()
-                           for f in old_pdx.iterdir())):
-                raise ValueError(f"Unexpected output directory: {output}")
-            output.rename(previous)
-        try:
-            package.parent.rename(output)
-        except OSError:
-            if previous.exists():
-                previous.rename(output)
-            raise
-        for file in (package, pdx, archive):
-            print((output / file.name).relative_to(ROOT))
+def install(games):
+    with ExitStack() as builds:
+        staged = []
+        for game in games:
+            work, package, pdx = builds.enter_context(build_game(game))
+            archive = sideload(pdx)
+            output = ROOT / "build/games" / game
+            output.parent.mkdir(exist_ok=True)
+            previous = work / "previous"
+            if output.exists():
+                # Never discard unrelated files in an existing output directory.
+                old_pdx = output / pdx.name
+                carts = list(output.glob(f"{game}-*.crank"))
+                allowed = {old_pdx, *carts}
+                old_zip = output / archive.name
+                if old_zip.is_file() and not old_zip.is_symlink():
+                    allowed.add(old_zip)
+                if (output.is_symlink() or old_pdx.is_symlink() or not old_pdx.is_dir()
+                        or len(carts) != 1 or not carts[0].is_file()
+                        or set(output.iterdir()) != allowed
+                        or any(not f.is_file() or not (pdx / f.name).is_file()
+                               for f in old_pdx.iterdir())):
+                    raise ValueError(f"Unexpected output directory: {output}")
+            staged.append((package.parent, output, previous))
+
+        # Publish only complete batches. Undo earlier moves if a later rename fails.
+        with ExitStack() as rollback:
+            for ready, output, previous in staged:
+                if output.exists():
+                    output.rename(previous)
+                    rollback.callback(previous.rename, output)
+                ready.rename(output)
+                rollback.callback(output.rename, ready)
+            rollback.pop_all()
+        for _, output, _ in staged:
+            for file in sorted(output.iterdir()):
+                print(file.relative_to(ROOT))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=GAMES)
-    install(parser.parse_args().game)
+    parser.add_argument("game", choices=(*GAMES, "both"))
+    choice = parser.parse_args().game
+    install(GAMES if choice == "both" else (choice,))
