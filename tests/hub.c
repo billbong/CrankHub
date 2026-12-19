@@ -3,6 +3,7 @@
 #include "session.h"
 #include "ink.h"
 #include <assert.h>
+#include <lua.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -268,6 +269,48 @@ static void callback_windows(const Package *p) {
     puts("Callback window accounting passed with scripted timestamps");
 }
 
+// Losing a ball keeps the VM. Retry after the third loss closes and reopens it.
+static void ricochet_retries(const Package *p,int collect) {
+    Session s={0};
+    Cue cue;
+    unsigned ms=0;
+    assert(session_package(&s,p,7));
+    assert(session_frame(&s,(Input){0},pixels,&cue));
+    for (int round=1;round<=6;round++) {
+        LuaMove *rt=&s.game.lua;
+        lua_State *vm=rt->state;
+        size_t start=rt->live, before[3]={0}, serve[3]={0};
+        int launches=0, losses=0;
+        for (int tick=1;tick<=1200 && s.phase==SAIL;tick++) {
+            ms+=20;
+            assert(session_frame(&s,(Input){.ms=ms,.a=tick%2},pixels,&cue));
+            assert(rt->state==vm && rt->live>0 && rt->peak<=CART_HEAP);
+            if (cue==REPAIR) {
+                assert(launches==losses && launches<3);
+                before[launches]=rt->live;
+                if (collect) assert(lua_gc(vm,LUA_GCCOLLECT)==0);
+                serve[launches++]=rt->live;
+            } else if (cue==HURT) {
+                assert(launches==losses+1);
+                losses++;
+            }
+        }
+        assert(s.phase==LOST && s.score==600 && losses==3);
+        // Allow first-serve warmup. Compare equivalent post-GC checkpoints.
+        if (collect) assert(serve[2]<=serve[1]);
+        printf("Ricochet %s round %d Lua bytes: start %zu, before %zu/%zu/%zu, "
+               "serves %zu/%zu/%zu, loss %zu, peak %zu\n",
+               collect ? "full GC at serve" : "normal",round,start,
+               before[0],before[1],before[2],serve[0],serve[1],serve[2],rt->live,rt->peak);
+        if (round<6) {
+            ms+=20;
+            assert(session_frame(&s,(Input){.ms=ms,.a=1},pixels,&cue));
+            assert(s.package==p && s.phase==SAIL && !s.score);
+        }
+    }
+    assert(session_close(&s));
+}
+
 static void ricochet(void) {
     static uint8_t bytes[PACKAGE_LIMIT+1];
     Package p;
@@ -279,6 +322,8 @@ static void ricochet(void) {
     assert(feof(f) && !fclose(f));
     assert(package_parse(&p,bytes,n,"ricochet-1.crank"));
     callback_windows(&p);
+    ricochet_retries(&p,0);
+    ricochet_retries(&p,1);
     assert(session_package(&s,&p,7));
     for (unsigned k=0;k<1200 && s.phase==SAIL;k++) {
         assert(session_frame(&s,(Input){.ms=20*k,.a=k%2},pixels,&cue));

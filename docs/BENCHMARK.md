@@ -175,4 +175,17 @@ Maximum requested Lua bytes across 50 sessions per cartridge:
 | Skywire | 17622 | 17622 | 18295 | 0 |
 | Ricochet | 13894 | 13894 | 14374 | 0 |
 
-`lua_track` counts the requested sizes of live Lua blocks, adjusting for successful resizes and frees. The peak includes initialization. `session_close` checks the balance after `lua_close` and before clearing the session. Every close must pass. The observed byte counts are descriptive, with no new fixed limits. These counters exclude native buffers, allocator overhead, fragmentation, stack and static ARM BSS. They cannot establish process RSS, actual heap peaks or device RAM. Next compare a longer play and retry sequence with this short startup trace to check for growth within a live VM.
+`lua_track` counts the requested sizes of live Lua blocks, adjusting for successful resizes and frees. The peak includes initialization. `session_close` checks the balance after `lua_close` and before clearing the session. Every close must pass. The observed byte counts are descriptive, with no new fixed limits. These counters exclude native buffers, allocator overhead, fragmentation, stack and static ARM BSS. They cannot establish process RSS, actual heap peaks or device RAM. See the Ricochet retry trace below for longer play.
+
+### Ricochet retries and collection
+
+The same host command runs two six-round traces on revision 1, starting at seed 7. Leave the paddle centered and tap A on odd ticks at synthetic 20 ms intervals. Each round must reach three serves, three losses and 600 points. Two re-serves stay within the same Lua VM. After game over, A makes `session_frame` close the VM (checking the allocator balance) and create another. Each trace includes five such retries. A full game restart in one VM is outside the existing game lifecycle.
+
+Linux x86-64, GCC 14.2.0, Lua 5.4.8, runtime unchanged from aae5eff. Each row repeated in all six rounds. Values are requested Lua bytes.
+
+| Trace | After initial draw | Before serves 1/2/3 collection checkpoint | After checkpoint | Game over | Peak |
+| --- | ---: | --- | --- | ---: | ---: |
+| Normal GC policy | 13894 | 13894 / 13894 / 13894 | unchanged | 13894 | 14374 |
+| Test-only full GC at each serve | 13894 | 13894 / 11608 / 11608 | 11544 / 11544 / 11544 | 11608 | 14374 |
+
+The first forced collection released 2350 bytes after startup. Later collections each released 64 bytes. The test allows first-serve warmup and requires the third post-collection balance to be no greater than the second. No sustained growth appeared at these checkpoints. The normal trace leaves Lua's collector alone and does not count its cycles. This short trace cannot establish long-term device memory usage or justify a runtime GC policy change.
