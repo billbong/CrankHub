@@ -6,7 +6,9 @@
 
 After [Linux setup](../device/README.md#linux-x86-64-build), run `python3 tests/direct/check.py ricochet` for Ricochet alone or `make qa-showcases` for both direct builds and all three cartridge startups. The [shared builder](../tests/direct/check.py) runs hub smoke tests once and checks each selected revision-one cartridge with the host engine. It embeds those same bytes into a temporary ARM and Linux PDX, checks the payload in both ELF files and verifies the ARM package header. Each game supplies its own footer layout and help text. The builder deletes the temporary PDX after testing and leaves the cartridge in build/.
 
-With file access disabled, the Linux mock checks the Ricochet title, launch prompt and zero score. A serves the ball. After 36 simulation steps, the display must show 100 points. The test checks the serve and brick synth calls (784 and 587 Hz) and teardown. Full replay parity remains specific to Skywire. Both fixtures use test-only identities and make no device timing claims.
+The Linux mock launches Ricochet from the packaged hub library, then repeats the trace in the direct module with file access disabled. Both hosts must show the title, launch prompt, zero score and their own B hint. The test checks the full 66-pixel paddle edge against the same expected positions on 108 callbacks per host before serving. Turning from 350° to 10° and back moves the center from 200 to 227 and back. Further clockwise turns clamp it at 360. Holding left moves five pixels per tick down to 40. Holding right returns it to 200, where it stays on release.
+
+A serves the ball. After 36 more simulation steps, the display must show 100 points. The test checks the serve and brick synth calls (784 and 587 Hz) and teardown. Full replay parity remains specific to Skywire. Both fixtures use test-only identities and make no device timing claims.
 
 ## Experimental Skywire replay
 

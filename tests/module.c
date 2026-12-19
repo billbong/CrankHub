@@ -73,6 +73,7 @@ static void expect_digit(int x, int value) {
 }
 
 static FILE *usb;
+enum { RICOCHET_ONLY=2 };
 static int mounted, broken, opened, handles;
 static int folder(const char *name) {
     assert(!strcmp(name,"Cartridges"));
@@ -80,7 +81,8 @@ static int folder(const char *name) {
 }
 static int list_games(const char *path,void (*found)(const char *,void *),void *ud,int hidden) {
     assert(!strcmp(path,"Cartridges") && !hidden);
-    if (mounted) {
+    if (mounted==RICOCHET_ONLY) found("ricochet-1.crank",ud);
+    else if (mounted) {
         found("skywire-1.crank",ud);
         found("notes.txt",ud);
         found("../fake-1.crank",ud);
@@ -100,11 +102,16 @@ static SDFile *open_file(const char *file, FileOptions option) {
     if (option==kFileReadData) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
-        int sky=!strcmp(file,"Cartridges/skywire-1.crank");
-        assert(sky || !strcmp(file,"Cartridges/moonrush-1.crank"));
-        if (opened==2) assert(sky);
-        if (opened==3) assert(!sky);
-        usb=fopen(sky ? "build/skywire-1.crank" : "build/moonrush-1.crank","rb");
+        if (mounted==RICOCHET_ONLY) {
+            assert(!strcmp(file,"Cartridges/ricochet-1.crank"));
+            usb=fopen("build/ricochet-1.crank","rb");
+        } else {
+            int sky=!strcmp(file,"Cartridges/skywire-1.crank");
+            assert(sky || !strcmp(file,"Cartridges/moonrush-1.crank"));
+            if (opened==2) assert(sky);
+            if (opened==3) assert(!sky);
+            usb=fopen(sky ? "build/skywire-1.crank" : "build/moonrush-1.crank","rb");
+        }
         assert(usb);
         opened++;
         handles++;
@@ -415,8 +422,27 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
     return 0;
 }
 
-static int ricochet_start(PlaydateAPI api,const char *module) {
-    api.file=NULL; // No hub library or external cartridge is available.
+// Check the full top edge of the paddle, excluding the two side walls.
+static void paddle_step(int angle_deg,PDButtons buttons_down,int center) {
+    degrees=angle_deg;
+    PDButtons pushed=buttons_down & ~held;
+    held=buttons_down;
+    tap(pushed);
+    for (int x=4;x<396;x++) {
+        int lit=!!(pixels[211*STRIDE+x/8] & (128>>(x%8)));
+        if (lit!=(x>=center-33 && x<center+33)) {
+            fprintf(stderr,"Paddle mismatch at x=%d, expected center %d (angle %d, held %d)\n",
+                    x,center,angle_deg,(int)held);
+            exit(1);
+        }
+    }
+}
+
+static int ricochet_start(PlaydateAPI api,const char *module,int direct) {
+    mounted=direct ? 0 : RICOCHET_ONLY;
+    if (direct) api.file=NULL;
+    callback=NULL;
+    degrees=350;
     void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
     if (!lib) {
         fprintf(stderr,"%s\n",dlerror());
@@ -425,12 +451,27 @@ static int ricochet_start(PlaydateAPI api,const char *module) {
     int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
     assert(event);
     event(&api,kEventInit,0);
-    assert(callback && live);
-    tap(0);
+    assert(callback);
+    if (!direct) tap(kButtonLeft);
+    notes=0;
+    now=980;
+    tap(direct ? 0 : kButtonA);
+    assert(live);
     expect_prompt(10,6,"RICOCHET",1);
     expect_prompt(148,130,"A LAUNCH",2);
     expect_prompt(319,2,"000000",2);
-    expect_prompt(348,229,"B PAUSE",1);
+    if (direct) expect_prompt(348,229,"B PAUSE",1);
+    else expect_prompt(139,230,"B   BACK TO CRANKHUB",1);
+
+    // Each 20 degree step moves 27 pixels, including both zero crossings.
+    paddle_step(350,0,200);
+    paddle_step(10,0,227);
+    paddle_step(350,0,200);
+    for (int i=1;i<=7;i++) paddle_step((350+20*i)%360,0,i<6 ? 200+27*i : 360);
+    // Hold beyond the left limit, then return to the original serve position.
+    for (int i=1;i<=65;i++) paddle_step(130,kButtonLeft,i<64 ? 360-5*i : 40);
+    for (int i=1;i<=32;i++) paddle_step(130,kButtonRight,40+5*i);
+    paddle_step(130,0,200);
     tap(kButtonA);
     assert(notes==1 && last_note.hz==784);
     for (int i=0;i<35;i++) tap(0);
@@ -439,7 +480,8 @@ static int ricochet_start(PlaydateAPI api,const char *module) {
     event(&api,kEventTerminate,0);
     assert(!live && !handles);
     dlclose(lib);
-    puts("Ricochet direct start, launch and first brick (100 points) passed");
+    printf("Ricochet %s: paddle wrap, both limits, launch and first brick (100 points) passed\n",
+           direct ? "direct" : "hub");
     return 0;
 }
 
@@ -458,7 +500,10 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
-    if (argc==3 && !strcmp(argv[1],"--ricochet")) return ricochet_start(api,argv[2]);
+    if (argc==3 && !strcmp(argv[1],"--ricochet")) {
+        if (ricochet_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
+        return ricochet_start(api,argv[2],1);
+    }
     if (argc==3 && !strcmp(argv[1],"--skywire")) return skywire_replay(api,NULL,argv[2]);
     if (argc==4 && !strcmp(argv[1],"--skywire-state")) return skywire_replay(api,argv[2],argv[3]);
     if (argc!=1) return 2;
