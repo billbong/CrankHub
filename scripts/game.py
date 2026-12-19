@@ -1,0 +1,87 @@
+"""Local two-output build for the supported Playdate showcases."""
+import argparse
+from contextlib import contextmanager
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+import cartridge
+
+ROOT = Path(__file__).resolve().parents[1]
+GAMES = ("skywire", "ricochet")
+
+
+@contextmanager
+def build_game(game):
+    if game not in GAMES:
+        raise ValueError("Unsupported standalone game")
+    project = ROOT / "games" / game
+    name, payload = cartridge.build(project)
+    _, _, _, _, revision, ident, title, _ = cartridge.HEADER.unpack_from(payload)
+    if ident.rstrip(b"\0").decode() != game:
+        raise ValueError("Project ID does not match directory")
+    title = title.rstrip(b"\0").decode().title()
+    metadata = [
+        f"name={title} Local", "author=Bill B.", f"bundleID=invalid.example.{game}.local",
+        f"version=0.0.{revision}", f"buildNumber={revision}",
+    ]
+    with tempfile.TemporaryDirectory(prefix=f"{game}-", dir=ROOT / "build") as tmp:
+        work = Path(tmp)
+        source = work / "Source"
+        source.mkdir()
+        shutil.copy(ROOT / "device/Source/LUA-LICENSE.txt", source)
+        (source / "pdxinfo").write_text("\n".join(metadata) + "\n")
+        for file in ("main.c", "Makefile"):
+            shutil.copy(ROOT / "standalone" / file, work)
+        shutil.copy(project / "controls.h", work)
+        (work / "package_name.h").write_text(f'#define PACKAGE_NAME "{name}"\n')
+        (work / "build").mkdir()
+        (work / "build/payload.inc").write_text(",".join(map(str, payload)) + "\n")
+        subprocess.run(["make", "-C", work, "-j2", "all"], check=True)
+        pdx = work / "Standalone.pdx"
+        for file in (work / "build/pdex.elf", pdx / "pdex.so"):
+            if payload not in file.read_bytes():
+                raise ValueError(f"{game} payload missing from {file.name}")
+        if not (pdx / "pdex.bin").read_bytes().startswith(b"Playdate PDX"):
+            raise ValueError("Invalid ARM package")
+        if not set(metadata).issubset((pdx / "pdxinfo").read_text().splitlines()):
+            raise ValueError("Packaged metadata mismatch")
+        pair = work / "outputs"
+        pair.mkdir()
+        (pair / name).write_bytes(payload)
+        result = pair / f"{title}.pdx"
+        pdx.rename(result)
+        yield work, pair / name, result
+
+
+def install(game):
+    with build_game(game) as (work, package, pdx):
+        output = ROOT / "build/games" / game
+        output.parent.mkdir(exist_ok=True)
+        previous = work / "previous"
+        if output.exists():
+            # Never discard unrelated files in an existing output directory.
+            old_pdx = output / pdx.name
+            carts = list(output.glob(f"{game}-*.crank"))
+            if (output.is_symlink() or old_pdx.is_symlink() or not old_pdx.is_dir()
+                    or len(carts) != 1 or not carts[0].is_file()
+                    or set(output.iterdir()) != {old_pdx, carts[0]}
+                    or any(not f.is_file() or not (pdx / f.name).is_file()
+                           for f in old_pdx.iterdir())):
+                raise ValueError(f"Unexpected output directory: {output}")
+            output.rename(previous)
+        try:
+            package.parent.rename(output)
+        except OSError:
+            if previous.exists():
+                previous.rename(output)
+            raise
+        for file in (package, pdx):
+            print((output / file.name).relative_to(ROOT))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game", choices=GAMES)
+    install(parser.parse_args().game)

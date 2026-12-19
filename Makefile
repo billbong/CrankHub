@@ -108,3 +108,8 @@ download-test:
 ifeq ($(GITHUB_ACTIONS),true)
 package: docker-test
 endif
+
+.PHONY: game
+game: export GAME ?=
+game: build/waves.inc build/moon.inc
+	python3 scripts/game.py "$$GAME"

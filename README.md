@@ -15,7 +15,7 @@ Download [Ricochet](games/ricochet/main.lua), [Moonrush](games/moonrush/main.lua
 
 - [Arcade and controls](docs/HUB.md)
 - [Cartridges and optional USB installation](docs/CARTRIDGES.md)
-- [Planned cartridge and standalone builds](docs/GAME_BUILDS.md)
+- [Local cartridge and standalone builds for Skywire and Ricochet](docs/GAME_BUILDS.md)
 - [Publishing a device build](docs/RELEASING.md)
 - [Current state and next task](docs/STATUS.md)
 - [Roadmap and acceptance criteria](docs/ROADMAP.md)

@@ -1,10 +1,23 @@
 # One game project, two outputs
 
-**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. This is a design target. The current Makefile builds the CrankHub app and separate [USB cartridges](CARTRIDGES.md). Standalone distribution remains open. Skywire and Ricochet share an experimental direct host.
+**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The local command currently supports Skywire and Ricochet only.
+
+## Local builds
+
+After [Linux setup](../device/README.md#linux-x86-64-build) with the SDK, Lua sources, ARM GCC and newlib, run either command from the repository root.
+
+| Command | Hub cartridge | Standalone PDX directory |
+| --- | --- | --- |
+| `make game GAME=skywire` | `build/games/skywire/skywire-1.crank` | `build/games/skywire/Skywire.pdx` |
+| `make game GAME=ricochet` | `build/games/ricochet/ricochet-1.crank` | `build/games/ricochet/Ricochet.pdx` |
+
+The [builder](../scripts/game.py) prepares a single payload from the game project and embeds it in the [standalone host](../standalone/main.c). It checks the bytes in the ARM ELF and Linux module, the packaged ARM header and the PDX metadata before replacing the selected game's generated directory. Keep personal files outside these directories. A failed compile leaves the previous pair in place. Run `make qa-showcases` separately for gameplay checks.
+
+Local metadata uses the title plus Local, author Bill B., `invalid.example.<game>.local`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. This command creates no ZIP, tag or release.
 
 ## Experimental Ricochet startup
 
-After [Linux setup](../device/README.md#linux-x86-64-build), run `python3 tests/direct/check.py ricochet` for Ricochet alone or `make qa-showcases` for both direct builds and all three cartridge startups. The [shared builder](../tests/direct/check.py) runs hub smoke tests once and checks each selected revision-one cartridge with the host engine. It embeds those same bytes into a temporary ARM and Linux PDX, checks the payload in both ELF files and verifies the ARM package header. Each game supplies its own footer layout and help text. The builder deletes the temporary PDX after testing and leaves the cartridge in build/.
+After [Linux setup](../device/README.md#linux-x86-64-build), run `python3 tests/direct/check.py ricochet` for Ricochet alone or `make qa-showcases` for both direct builds and all three cartridge startups. The [QA runner](../tests/direct/check.py) runs hub smoke tests once and checks each selected revision-one cartridge with the host engine. It embeds those same bytes into a temporary ARM and Linux PDX, checks the payload in both ELF files and verifies the ARM package header. Each game supplies its own footer layout and help text. The builder deletes the temporary PDX after testing and leaves the cartridge in build/.
 
 The Linux mock launches Ricochet from the packaged hub library, then repeats the trace in the direct module with file access disabled. Both hosts must show the title, launch prompt, zero score and their own B hint. The test checks the full 66-pixel paddle edge against the same expected positions on 108 callbacks per host before serving. Turning from 350° to 10° and back moves the center from 200 to 227 and back. Further clockwise turns clamp it at 360. Holding left moves five pixels per tick down to 40. Holding right returns it to 200, where it stays on release.
 
@@ -28,13 +41,13 @@ The instrumented replay continues at 0 degrees without buttons from frames 601 t
 
 During direct play, B pauses and resumes. Docking the crank suspends play independently. On the result screen B toggles control help and A retries. The fixture replaces the Skywire-specific footer and shared hub prompts in its own display code. The replay checks the original B HUB label at launch and renders B PAUSE into the expected 48 × 7 pixel footer region before comparing every byte. The subsequent controls check covers pause, docking, loss, help, retry and a fresh shield cue. In the hub B still returns to the library.
 
-## Proposed developer experience
+## Future support for other games
 
 ```sh
 make game GAME=blacktide
 ```
 
-The example illustrates the intended workflow after Blacktide has been ported. Command spelling and the package format remain open. Start with a small portable test game.
+The example illustrates the intended workflow after Blacktide has been ported. Blacktide is currently rejected by the local command.
 
 | Output | Contains | How it starts |
 | --- | --- | --- |
