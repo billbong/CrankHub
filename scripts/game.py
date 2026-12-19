@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import cartridge
 
@@ -23,7 +24,7 @@ def build_game(game):
         raise ValueError("Project ID does not match directory")
     title = title.rstrip(b"\0").decode().title()
     metadata = [
-        f"name={title} Local", "author=Bill B.", f"bundleID=invalid.example.{game}.local",
+        f"name={title} Test", "author=Bill B.", f"bundleID=invalid.example.crankhub.{game}.test",
         f"version=0.0.{revision}", f"buildNumber={revision}",
     ]
     with tempfile.TemporaryDirectory(prefix=f"{game}-", dir=ROOT / "build") as tmp:
@@ -55,8 +56,28 @@ def build_game(game):
         yield work, pair / name, result
 
 
+def sideload(pdx):
+    """Package only handheld files under one test-specific PDX root."""
+    stem = f"{pdx.stem}-Test"
+    path = pdx.parent / f"{stem}.zip"
+    files = {f"{stem}.pdx/{name}": pdx / name
+             for name in ("pdxinfo", "pdex.bin", "LUA-LICENSE.txt")}
+    with ZipFile(path, "x", ZIP_DEFLATED) as archive:
+        for name, source in files.items():
+            archive.write(source, name)
+    with ZipFile(path) as archive:
+        if archive.namelist() != list(files) or archive.testzip():
+            raise ValueError("Invalid sideload ZIP")
+        for name, source in files.items():
+            data = archive.read(name)
+            if not data or data != source.read_bytes():
+                raise ValueError(f"Incorrect packaged file: {name}")
+    return path
+
+
 def install(game):
     with build_game(game) as (work, package, pdx):
+        archive = sideload(pdx)
         output = ROOT / "build/games" / game
         output.parent.mkdir(exist_ok=True)
         previous = work / "previous"
@@ -64,9 +85,13 @@ def install(game):
             # Never discard unrelated files in an existing output directory.
             old_pdx = output / pdx.name
             carts = list(output.glob(f"{game}-*.crank"))
+            allowed = {old_pdx, *carts}
+            old_zip = output / archive.name
+            if old_zip.is_file() and not old_zip.is_symlink():
+                allowed.add(old_zip)
             if (output.is_symlink() or old_pdx.is_symlink() or not old_pdx.is_dir()
                     or len(carts) != 1 or not carts[0].is_file()
-                    or set(output.iterdir()) != {old_pdx, carts[0]}
+                    or set(output.iterdir()) != allowed
                     or any(not f.is_file() or not (pdx / f.name).is_file()
                            for f in old_pdx.iterdir())):
                 raise ValueError(f"Unexpected output directory: {output}")
@@ -77,7 +102,7 @@ def install(game):
             if previous.exists():
                 previous.rename(output)
             raise
-        for file in (package, pdx):
+        for file in (package, pdx, archive):
             print((output / file.name).relative_to(ROOT))
 
 

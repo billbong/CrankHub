@@ -113,3 +113,9 @@ endif
 game: export GAME ?=
 game: build/waves.inc build/moon.inc
 	python3 scripts/game.py "$$GAME"
+
+.PHONY: game-zips
+game-zips:
+	$(MAKE) game GAME=skywire
+	$(MAKE) game GAME=ricochet
+	python3 tests/game_zips.py

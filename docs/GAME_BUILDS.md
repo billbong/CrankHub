@@ -13,7 +13,11 @@ After [Linux setup](../device/README.md#linux-x86-64-build) with the SDK, Lua so
 
 The [builder](../scripts/game.py) prepares a single payload from the game project and embeds it in the [standalone host](../standalone/main.c). It checks the bytes in the ARM ELF and Linux module, the packaged ARM header and the PDX metadata before replacing the selected game's generated directory. Keep personal files outside these directories. A failed compile leaves the previous pair in place. Run `make qa-showcases` separately for gameplay checks.
 
-Local metadata uses the title plus Local, author Bill B., `invalid.example.<game>.local`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. This command creates no ZIP, tag or release.
+Each command also writes a device test ZIP beside the cartridge. Run `make game-zips` to build both, check the ZIPs and deliberately rebuild each with an empty SDK directory. The test verifies that all retained files keep their SHA-256 hashes. The archives are `build/games/skywire/Skywire-Test.zip` and `build/games/ricochet/Ricochet-Test.zip`. Each contains one test-named PDX directory with pdex.bin, pdxinfo and the Lua license. Keep the cartridge and Linux module outside the archive.
+
+Use [Playdate Sideload](https://play.date/account/sideload/) with each intact ZIP. Verify both Test entries coexist with CrankHub. Start each offline, test crank and A, then check B pauses and resumes.
+
+Local metadata uses the title plus Test, author Bill B., `invalid.example.crankhub.<game>.test`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. No tag or release is created.
 
 ## Experimental Ricochet startup
 
