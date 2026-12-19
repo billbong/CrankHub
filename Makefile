@@ -130,3 +130,8 @@ build/ricochet-budget: $(filter-out tests/hub.c,$(HUB_SRC)) tests/ricochet_budge
 .PHONY: check-ricochet-budget
 check-ricochet-budget: build/ricochet-budget
 	@./build/ricochet-budget --check-budgets
+
+.PHONY: game-candidate
+game-candidate: export GAME ?=
+game-candidate: build/waves.inc build/moon.inc
+	python3 scripts/game_candidate.py "$$GAME"

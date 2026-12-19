@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import cartridge
 
@@ -15,7 +15,7 @@ GAMES = (*ZIP_PAIR, "moonrush")
 
 
 @contextmanager
-def build_game(game):
+def build_game(game, *, metadata=None):
     if game not in GAMES:
         raise ValueError("Unsupported standalone game")
     project = ROOT / "games" / game
@@ -24,7 +24,7 @@ def build_game(game):
     if ident.rstrip(b"\0").decode() != game:
         raise ValueError("Project ID does not match directory")
     title = title.rstrip(b"\0").decode().title()
-    metadata = [
+    metadata = metadata or [
         f"name={title} Test", "author=Bill B.", f"bundleID=invalid.example.crankhub.{game}.test",
         f"version=0.0.{revision}", f"buildNumber={revision}",
     ]
@@ -57,15 +57,20 @@ def build_game(game):
         yield work, pair / name, result
 
 
-def sideload(pdx):
-    """Package only handheld files under one test-specific PDX root."""
-    stem = f"{pdx.stem}-Test"
-    path = pdx.parent / f"{stem}.zip"
+def sideload(pdx, *, version=None):
+    """Package only handheld files under one PDX root."""
+    stem = pdx.stem if version else f"{pdx.stem}-Test"
+    suffix = f"-{version}" if version else ""
+    path = pdx.parent / f"{stem}{suffix}.zip"
     files = {f"{stem}.pdx/{name}": pdx / name
              for name in ("pdxinfo", "pdex.bin", "LUA-LICENSE.txt")}
     with ZipFile(path, "x", ZIP_DEFLATED) as archive:
         for name, source in files.items():
-            archive.write(source, name)
+            if version:
+                # ZipInfo defaults to a fixed timestamp for reproducible candidates.
+                archive.writestr(ZipInfo(name), source.read_bytes(), ZIP_DEFLATED)
+            else:
+                archive.write(source, name)
     with ZipFile(path) as archive:
         if archive.namelist() != list(files) or archive.testzip():
             raise ValueError("Invalid sideload ZIP")

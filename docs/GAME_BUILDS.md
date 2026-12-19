@@ -20,6 +20,25 @@ Use [Playdate Sideload](https://play.date/account/sideload/) with each intact ZI
 
 Local metadata uses the title plus Test, author Bill B., `invalid.example.crankhub.<game>.test`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. No tag or release is created.
 
+## Local standalone candidates
+
+Bill approved separate public downloads on 2026-12-19, conditional on successful Playdate tests for each game. Both are pending. Moonrush is excluded.
+
+Run from a clean checkout with the same SDK 3.1.2 and ARM GCC 14.2.1 setup as above. Proposed identities follow the repository naming convention. Both use Bill B. as author.
+
+| Command | Bundle ID | Local ZIP |
+| --- | --- | --- |
+| `make game-candidate GAME=skywire` | `com.bruu.skywire` | `build/candidates/skywire/0.1.0-1/Skywire-0.1.0-1.zip` |
+| `make game-candidate GAME=ricochet` | `com.bruu.ricochet` | `build/candidates/ricochet/0.1.0-1/Ricochet-0.1.0-1.zip` |
+
+The [candidate builder](../scripts/game_candidate.py) prints the commit and ZIP SHA-256. It pins SDK buildtime to the commit time and fixes ZIP timestamps. The adjacent PDX and cartridge are local checks only. Existing candidate directories block overwrites. Reproduce in another clean checkout at the same commit with the same tools. Each game starts at 0.1.0 build 1 independently. Advance its SemVer and increment its build number by one for each subsequent distribution. Test installations keep their own IDs. Installing a candidate does not update them or migrate saves.
+
+### Before publishing each game
+
+1. Confirm the identity and record a successful Playdate test of the exact candidate ZIP alongside CrankHub. Check offline launch, crank, A, B pause/resume, sound and relaunch. Keep the tested SHA-256 and full source commit.
+2. Pin that pushed commit. Check for existing tags and releases. Record the current CrankHub Latest. Use a fresh game tag such as `skywire-v0.1.0` or `ricochet-v0.1.0` outside the Hub's `v*` sequence. Never use the Hub release helper for a game.
+3. Publish only the tested game ZIP with GitHub Latest explicitly disabled (`--latest=false`). Verify the remote tag target, download and compare SHA-256. Confirm GitHub Latest still points to the recorded Hub release.
+
 ## Experimental Moonrush startup
 
 `make game GAME=moonrush` uses the Moonrush variant and the shared Moonshift Lua source. Its optional Moonrush-Test.zip stays outside the two-game batch. Run `make check-game GAME=moonrush`, `make -o download-test smoke` and `./build/module --moonrush build/games/moonrush/Moonrush.pdx/pdex.so` for a local check. The direct host uses the original footer row at y=220 for B PAUSE.

@@ -1,8 +1,10 @@
-# Handoff · 2026-12-18
+# Handoff · 2026-12-19
 
 Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three high-level steering questions per CrankHub prompt, including test submissions. Avoid repeating settled questions.
 
 ## Active work
+
+**Standalone downloads** · Bill approved separate Skywire and Ricochet downloads after successful Playdate testing. Both hardware checks remain open. Use the [local candidate checklist](GAME_BUILDS.md#local-standalone-candidates) to record the exact tested commit and ZIP hash for each. Moonrush is outside this decision.
 
 CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand. The old 0.7.0 tag is unchanged. The new public test key is pinned. Anonymous raw downloads matched all four files. The same host parser and download tests passed against the live bytes and a locally reordered, re-signed index without rebuilding.
 
