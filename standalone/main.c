@@ -3,6 +3,9 @@
 #include "ink.h"
 #include "controls.h"
 #include "package_name.h"
+#ifndef FOOTER_Y
+#define FOOTER_Y 229
+#endif
 static int paused,help;
 static PlaydateAPI *pd;
 static Session session;
@@ -29,8 +32,8 @@ static const uint8_t payload[]={
 // Replace the hub prompts using the fixture layout.
 static void prompts(int docked) {
     int ended=session.phase!=SAIL;
-    box(FOOTER_X,229,FOOTER_WIDTH,9,0);
-    if (!ended && !docked && !paused) text(348,229,"B PAUSE",1,1);
+    box(FOOTER_X,FOOTER_Y,FOOTER_WIDTH,9,0);
+    if (!ended && !docked && !paused) text(348,FOOTER_Y,"B PAUSE",1,1);
     if (ended && !help) {
         box(46,159,308,7,0);
         centered(159,"A   RETRY     B   HELP",1,1);

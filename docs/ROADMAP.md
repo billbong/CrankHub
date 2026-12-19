@@ -17,7 +17,7 @@ The first end-to-end milestone is a single installed hub that downloads two orig
 
 CrankHub 0.7.0 build 8 adds [signed GitHub and Docker downloads](NETWORK.md). The owner completed Skywire via USB on hardware. The owner also confirmed a GitHub Wi-Fi installation before build 9. Version 0.8.0 reads the independent catalog branch. Check offline relaunch, LAN and interrupted installs. Then add safe removal and isolated saves. A changing central catalog still needs a publisher and recovery policy.
 
-The [experimental Skywire replay](GAME_BUILDS.md) compares rendered output, synth calls and selected Lua state for one shared payload. The trace covers loss, retry and victory with all 18 gates. Ricochet now uses the same temporary direct build through its first brick. The [local two-output command](GAME_BUILDS.md#local-builds) supports Skywire and Ricochet. Distribution and additional projects remain open. Keep resource handles, sample playback and on-device timings in the queue.
+The [experimental Skywire replay](GAME_BUILDS.md) compares rendered output, synth calls and selected Lua state for one shared payload. The trace covers loss, retry and victory with all 18 gates. Ricochet now uses the same temporary direct build through its first brick. The [local two-output command](GAME_BUILDS.md#local-builds) supports Skywire, Ricochet and opt-in Moonrush. Distribution and additional projects remain open. Keep resource handles, sample playback and on-device timings in the queue.
 
 The owner supports non-game apps in the long term. The [voice companion](VISION.md#long-term-apps) is explicitly deferred.
 

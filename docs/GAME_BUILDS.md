@@ -1,23 +1,30 @@
 # One game project, two outputs
 
-**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The local command currently supports Skywire and Ricochet only.
+**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The local command currently supports Skywire, Ricochet and the opt-in Moonrush prototype.
 
 ## Local builds
 
-After [Linux setup](../device/README.md#linux-x86-64-build) with the SDK, Lua sources, ARM GCC and newlib, run either command from the repository root.
+After [Linux setup](../device/README.md#linux-x86-64-build) with the SDK, Lua sources, ARM GCC and newlib, run a command from the repository root.
 
 | Command | Hub cartridge | Standalone PDX directory |
 | --- | --- | --- |
+| `make game GAME=moonrush` | `build/games/moonrush/moonrush-1.crank` | `build/games/moonrush/Moonrush.pdx` |
 | `make game GAME=skywire` | `build/games/skywire/skywire-1.crank` | `build/games/skywire/Skywire.pdx` |
 | `make game GAME=ricochet` | `build/games/ricochet/ricochet-1.crank` | `build/games/ricochet/Ricochet.pdx` |
 
 The [builder](../scripts/game.py) prepares a single payload from the game project and embeds it in the [standalone host](../standalone/main.c). It checks the bytes in the ARM ELF and Linux module, the packaged ARM header and the PDX metadata before replacing the selected game's generated directory. Keep personal files outside these directories. A failed compile leaves the previous pair in place. Run `make qa-showcases` separately for gameplay checks.
 
-Each command also writes a device test ZIP beside the cartridge. Run `make game-zips` to build both, check the ZIPs and deliberately rebuild each with an empty SDK directory. Both games are staged before either output directory changes. A build failure in either project preserves both previous sets. A failed directory rename triggers rollback. This does not guarantee recovery after a power loss or forced shutdown. The missing-SDK test verifies that all retained files keep their SHA-256 hashes. The archives are `build/games/skywire/Skywire-Test.zip` and `build/games/ricochet/Ricochet-Test.zip`. Each contains one test-named PDX directory with pdex.bin, pdxinfo and the Lua license. Keep the cartridge and Linux module outside the archive.
+Each command also writes a device test ZIP beside the cartridge. Run `make game-zips` to build Skywire and Ricochet only, check the ZIPs and deliberately rebuild each with an empty SDK directory. Both games are staged before either output directory changes. A build failure in either project preserves both previous sets. A failed directory rename triggers rollback. This does not guarantee recovery after a power loss or forced shutdown. The missing-SDK test verifies that all retained files keep their SHA-256 hashes. The archives are `build/games/skywire/Skywire-Test.zip` and `build/games/ricochet/Ricochet-Test.zip`. Each contains one test-named PDX directory with pdex.bin, pdxinfo and the Lua license. Keep the cartridge and Linux module outside the archive.
 
 Use [Playdate Sideload](https://play.date/account/sideload/) with each intact ZIP. Verify both Test entries coexist with CrankHub. Start each offline, test crank and A, then check B pauses and resumes.
 
 Local metadata uses the title plus Test, author Bill B., `invalid.example.crankhub.<game>.test`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. No tag or release is created.
+
+## Experimental Moonrush startup
+
+`make game GAME=moonrush` uses the Moonrush variant and the shared Moonshift Lua source. Its optional Moonrush-Test.zip stays outside the two-game batch. Run `make check-game GAME=moonrush`, `make -o download-test smoke` and `./build/module --moonrush build/games/moonrush/Moonrush.pdx/pdex.so` for a local check. The direct host uses the original footer row at y=220 for B PAUSE.
+
+The Linux mock starts twice without file access. Seed 1000 places the first star at 61°. At 101° the ship misses at tick 58 unless A activates boost at tick 20. Check zero versus ten points, the chain, note calls and the second star. Full direct gameplay and device performance remain unverified.
 
 ## Experimental Ricochet startup
 

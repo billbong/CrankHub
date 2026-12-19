@@ -485,6 +485,45 @@ static int ricochet_start(PlaydateAPI api,const char *module,int direct) {
     return 0;
 }
 
+static int moonrush_start(PlaydateAPI api,const char *module) {
+    api.file=NULL;
+    void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
+    if (!lib) {
+        fprintf(stderr,"%s\n",dlerror());
+        return 1;
+    }
+    int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
+    assert(event);
+    for (int boost=0;boost<=1;boost++) {
+        callback=NULL;
+        notes=0;
+        now=980;
+        // Seed 1000 puts the first star at 61 degrees. A 40-degree offset
+        // misses the normal 24-degree arc but fits inside the boosted 64.
+        degrees=101;
+        event(&api,kEventInit,0);
+        assert(callback && live);
+        tap(0);
+        expect_prompt(10,36,"RUSH",3);
+        expect_prompt(318,98,"01",2);
+        expect_prompt(348,220,"B PAUSE",1);
+        for (int tick=1;tick<=57;tick++) tap(boost && tick==20 ? kButtonA : 0);
+        assert(notes==boost && (!boost || last_note.hz==110));
+        expect_prompt(318,26,"000000",2);
+        tap(0);
+        expect_prompt(318,26,boost ? "000010" : "000000",2);
+        expect_prompt(11,160,boost ? "01" : "00",2);
+        assert(notes==boost+1 && last_note.hz==(boost ? 587 : 82));
+        for (int i=0;i<11;i++) tap(0);
+        expect_prompt(318,98,"02",2);
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles);
+    }
+    dlclose(lib);
+    puts("Moonrush direct: miss, boosted catch (+10) and second star passed");
+    return 0;
+}
+
 int main(int argc,char **argv) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
         .getReduceFlashing=reduce_flashing, .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
@@ -500,6 +539,7 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    if (argc==3 && !strcmp(argv[1],"--moonrush")) return moonrush_start(api,argv[2]);
     if (argc==3 && !strcmp(argv[1],"--ricochet")) {
         if (ricochet_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
         return ricochet_start(api,argv[2],1);

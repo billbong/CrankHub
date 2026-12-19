@@ -1,0 +1,5 @@
+#define FOOTER_X 318
+#define FOOTER_Y 220
+#define FOOTER_WIDTH 72
+#define CRANK_HELP "CRANK   CATCH STARS"
+#define ACTION_HELP "A   BOOST"

@@ -10,7 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import cartridge
 
 ROOT = Path(__file__).resolve().parents[1]
-GAMES = ("skywire", "ricochet")
+ZIP_PAIR = ("skywire", "ricochet")
+GAMES = (*ZIP_PAIR, "moonrush")
 
 
 @contextmanager
@@ -118,4 +119,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", choices=(*GAMES, "both"))
     choice = parser.parse_args().game
-    install(GAMES if choice == "both" else (choice,))
+    install(ZIP_PAIR if choice == "both" else (choice,))
