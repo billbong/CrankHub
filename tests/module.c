@@ -415,6 +415,34 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
     return 0;
 }
 
+static int ricochet_start(PlaydateAPI api,const char *module) {
+    api.file=NULL; // No hub library or external cartridge is available.
+    void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
+    if (!lib) {
+        fprintf(stderr,"%s\n",dlerror());
+        return 1;
+    }
+    int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
+    assert(event);
+    event(&api,kEventInit,0);
+    assert(callback && live);
+    tap(0);
+    expect_prompt(10,6,"RICOCHET",1);
+    expect_prompt(148,130,"A LAUNCH",2);
+    expect_prompt(319,2,"000000",2);
+    expect_prompt(348,229,"B PAUSE",1);
+    tap(kButtonA);
+    assert(notes==1 && last_note.hz==784);
+    for (int i=0;i<35;i++) tap(0);
+    expect_prompt(319,2,"000100",2);
+    assert(notes==2 && last_note.hz==587);
+    event(&api,kEventTerminate,0);
+    assert(!live && !handles);
+    dlclose(lib);
+    puts("Ricochet direct start, launch and first brick (100 points) passed");
+    return 0;
+}
+
 int main(int argc,char **argv) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
         .getReduceFlashing=reduce_flashing, .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
@@ -430,6 +458,7 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    if (argc==3 && !strcmp(argv[1],"--ricochet")) return ricochet_start(api,argv[2]);
     if (argc==3 && !strcmp(argv[1],"--skywire")) return skywire_replay(api,NULL,argv[2]);
     if (argc==4 && !strcmp(argv[1],"--skywire-state")) return skywire_replay(api,argv[2],argv[3]);
     if (argc!=1) return 2;

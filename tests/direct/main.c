@@ -1,6 +1,8 @@
 #include "pd_api.h"
 #include "session.h"
 #include "ink.h"
+#include "controls.h"
+#include "package_name.h"
 static int paused,help;
 static PlaydateAPI *pd;
 static Session session;
@@ -24,10 +26,10 @@ static void shutdown_game(void) {
 static const uint8_t payload[]={
 #include "payload.inc"
 };
-// Replace the hub prompts only in this Skywire-specific host.
+// Replace the hub prompts using the fixture layout.
 static void prompts(int docked) {
     int ended=session.phase!=SAIL;
-    box(344,229,48,7,0);
+    box(FOOTER_X,229,FOOTER_WIDTH,9,0);
     if (!ended && !docked && !paused) text(348,229,"B PAUSE",1,1);
     if (ended && !help) {
         box(46,159,308,7,0);
@@ -35,8 +37,8 @@ static void prompts(int docked) {
     } else if (help || paused || docked) {
         box(46,64,308,112,0);
         centered(78,help ? "CONTROLS" : docked ? "UNDOCK TO PLAY" : "PAUSED",2,1);
-        centered(109,"CRANK   ALTITUDE",1,1);
-        centered(126,"A   SHIELD",1,1);
+        centered(109,CRANK_HELP,1,1);
+        centered(126,ACTION_HELP,1,1);
         if (help) centered(154,"A   RETRY     B   RESULTS",1,1);
         else if (!docked) centered(154,"B   RESUME",1,1);
     }
@@ -48,6 +50,7 @@ static int update(void *unused) {
     pd->system->getButtonState(&held,&pushed,&released);
     Input in={.ms=pd->system->getCurrentTimeMilliseconds(),
         .docked=pd->system->isCrankDocked(), .angle=pd->system->getCrankAngle(),
+        .dx=!!(held & kButtonRight)-!!(held & kButtonLeft),
         .a=!!(pushed & kButtonA)};
     if (pushed & kButtonB) {
         if (session.phase!=SAIL) help=!help;
@@ -60,7 +63,7 @@ static int update(void *unused) {
     Cue cue;
     if (!session_frame(&session,in,pd->graphics->getFrame(),&cue)) {
         shutdown_game();
-        pd->system->error("Skywire frame failed");
+        pd->system->error("Direct frame failed");
         return 0;
     }
     prompts(docked);
@@ -73,9 +76,9 @@ int eventHandler(PlaydateAPI *api,PDSystemEvent event,uint32_t arg) {
     if (event==kEventInit) {
         pd=api;
         paused=help=0;
-        if (!package_parse(&game,payload,sizeof payload,"skywire-1.crank") ||
+        if (!package_parse(&game,payload,sizeof payload,PACKAGE_NAME) ||
             !session_package(&session,&game,1000)) {
-            pd->system->error("Skywire startup failed");
+            pd->system->error("Direct startup failed");
             return 0;
         }
         synth=pd->sound->synth->newSynth();

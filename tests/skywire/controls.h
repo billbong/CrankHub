@@ -1,0 +1,4 @@
+#define FOOTER_X 344
+#define FOOTER_WIDTH 48
+#define CRANK_HELP "CRANK   ALTITUDE"
+#define ACTION_HELP "A   SHIELD"

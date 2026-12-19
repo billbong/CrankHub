@@ -1,6 +1,12 @@
 # One game project, two outputs
 
-**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. This is a design target. The current Makefile builds the CrankHub app and separate [USB cartridges](CARTRIDGES.md). Standalone distribution remains open. Skywire is the first shared-payload experiment.
+**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. This is a design target. The current Makefile builds the CrankHub app and separate [USB cartridges](CARTRIDGES.md). Standalone distribution remains open. Skywire and Ricochet share an experimental direct host.
+
+## Experimental Ricochet startup
+
+After [Linux setup](../device/README.md#linux-x86-64-build), run `python3 tests/direct/check.py ricochet` for Ricochet alone or `make qa-showcases` for both direct builds and all three cartridge startups. The [shared builder](../tests/direct/check.py) runs hub smoke tests once and checks each selected revision-one cartridge with the host engine. It embeds those same bytes into a temporary ARM and Linux PDX, checks the payload in both ELF files and verifies the ARM package header. Each game supplies its own footer layout and help text. The builder deletes the temporary PDX after testing and leaves the cartridge in build/.
+
+With file access disabled, the Linux mock checks the Ricochet title, launch prompt and zero score. A serves the ball. After 36 simulation steps, the display must show 100 points. The test checks the serve and brick synth calls (784 and 587 Hz) and teardown. Full replay parity remains specific to Skywire. Both fixtures use test-only identities and make no device timing claims.
 
 ## Experimental Skywire replay
 
