@@ -28,6 +28,8 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
+[First Lua cartridge](CARTRIDGES.md#first-lua-cartridge) · Clean `make check-starter` built 587 bytes. A fresh copy passed `make check-game GAME=firstgame` and `./build/test-hub --starter build/firstgame-1.crank`. Disabling the input handler in the copy passed neutral startup but failed the pixel check. `make cartridges`, the full host hub test and its ASan/UBSan build with leak detection passed, including the separate starter replay. No SDK, device or download tests for this host-only change.
+
 [Ricochet retries](BENCHMARK.md#ricochet-retries-and-collection) · Normal and forced-GC host traces each completed six rounds, with two re-serves per VM and five fresh-VM retries. Post-GC balances stayed at 11544 requested bytes. The regular and ASan/UBSan hub binaries produced identical output with leak detection enabled. The 100-session check, all three `make check-game GAME=…` runs, clean `make -s arm-sizes` and `make -s -o download-test smoke` passed. Feed and download suites excluded. Next measure on hardware across game changes before considering any memory optimization.
 
 [Host Lua cartridge teardown](BENCHMARK.md#host-lua-cartridge-teardown) · `make cartridges build/test-hub && ./build/test-hub` passed 100 alternating Skywire and Ricochet sessions with zero requested Lua bytes at each close. The hub compile line from `make -n sanitize` and `ASAN_OPTIONS=detect_leaks=1 ./build/hub-sanitize` passed with ASan and UBSan, linking the regular Lua 5.4.8 library. `make qa-showcases` passed with the nested smoke step run as `make -o download-test smoke`. Feed and download suites excluded. Device RAM remains unknown.

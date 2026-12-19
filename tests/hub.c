@@ -377,8 +377,34 @@ static void cartridge_switches(void) {
                files[i],start[i],playing[i],peak[i]);
 }
 
+// Check both ends of the track, including the cleared previous position.
+static int starter_input(Session *game) {
+    Cue cue;
+    for (int step=0;step<4;step++) {
+        int pressed=step==1 || step==3;
+        int right=step==1 || step==2;
+        if (step && !session_frame(game,(Input){.ms=20u*(step+1),.a=pressed},pixels,&cue))
+            return 0;
+        for (int side=0;side<2;side++) {
+            int left=88+200*side;
+            for (int y=108;y<132;y++) for (int x=left;x<left+24;x++) {
+                if (y==120) continue; // The track itself stays lit.
+                int lit=!!(pixels[y*STRIDE+x/8] & (128>>(x%8)));
+                if (lit!=(side==right)) {
+                    fprintf(stderr,"Starter step %d: unexpected pixel at %d,%d\n",step,x,y);
+                    return 0;
+                }
+            }
+        }
+        if (step==0) save("build/starter-before.pbm");
+        if (step==1) save("build/starter-after.pbm");
+    }
+    puts("Starter: left, A moves right, release holds, A moves left");
+    return 1;
+}
+
 // Run an author's trusted package through the same startup path as the hub.
-static int check_game(const char *path) {
+static int check_game(const char *path,int starter) {
     uint8_t bytes[PACKAGE_LIMIT+1];
     const char *name=strrchr(path,'/');
     name=name ? name+1 : path;
@@ -395,6 +421,7 @@ static int check_game(const char *path) {
     else if (!session_package(&game,&package,7)) failure="Lua initialization failed";
     else if (!session_frame(&game,(Input){0},pixels,&cue)) failure="initial draw failed";
     else if (!session_frame(&game,(Input){.ms=20},pixels,&cue)) failure="first update or draw failed";
+    else if (starter && !starter_input(&game)) failure="starter input check failed";
     size_t peak=game.game.lua.peak;
     if (!session_close(&game)) failure="Lua allocation imbalance";
     if (failure) {
@@ -406,7 +433,11 @@ static int check_game(const char *path) {
 }
 
 int main(int argc,char **argv) {
-    if (argc==3 && !strcmp(argv[1],"--check")) return check_game(argv[2]);
+    if (argc==3 && !strcmp(argv[1],"--check")) return check_game(argv[2],0);
+    if (argc==3 && !strcmp(argv[1],"--starter")) {
+        capture=1;
+        return check_game(argv[2],1);
+    }
     capture=argc>1 && !strcmp(argv[1],"--frames");
     library();
     sessions();

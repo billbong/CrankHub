@@ -14,6 +14,7 @@ Download [Ricochet](games/ricochet/main.lua), [Moonrush](games/moonrush/main.lua
 ## Start here
 
 - [Arcade and controls](docs/HUB.md)
+- [Build your first Lua cartridge](docs/CARTRIDGES.md#first-lua-cartridge)
 - [Cartridges and optional USB installation](docs/CARTRIDGES.md)
 - [Local cartridge and standalone builds for Skywire, Ricochet and Moonrush](docs/GAME_BUILDS.md)
 - [Publishing a device build](docs/RELEASING.md)

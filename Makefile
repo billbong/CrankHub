@@ -139,3 +139,8 @@ game-candidate: build/waves.inc build/moon.inc
 .PHONY: arm-sizes
 arm-sizes: device build/waves.inc build/moon.inc
 	@MAKEFLAGS=-s python3 scripts/arm_sizes.py
+
+.PHONY: check-starter
+check-starter: build/test-hub
+	python3 scripts/cartridge.py games/starter --check
+	./build/test-hub --starter build/starter-1.crank

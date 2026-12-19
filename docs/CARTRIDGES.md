@@ -2,6 +2,35 @@
 
 CrankHub reads trusted local games from `Data/com.bruu.crankhub/Cartridges/`. This is a prototype. The owner has not frozen the format or public API. The [hardware test](../device/README.md#hardware-test) explains installation.
 
+## First Lua cartridge
+
+Use a C compiler, Make, Python 3 and Lua 5.4 development files (pkg-config name `lua5.4`, or set `LUA_CFLAGS` and `LUA_LIBS`). No Playdate SDK is required. From the repository root run:
+
+```sh
+make check-starter
+```
+
+This packs the [local template](../games/starter/main.lua) as `build/starter-1.crank`, runs the ordinary startup check and tests its rendered response in the host engine. Open `build/starter-before.pbm` and `build/starter-after.pbm` in a PBM viewer. A moves the square from left to right, release holds it there and the next press moves it back. The test checks both positions on every step. It runs after the startup check has installed the local package.
+
+To start a project, choose an unused folder and ID. For example, with `games/firstgame` absent:
+
+```sh
+cp -R games/starter games/firstgame
+```
+
+Replace `games/firstgame/game.json` with:
+
+```json
+{"id":"firstgame","revision":1,"title":"FIRST","hint":"A TO SWITCH"}
+```
+
+```sh
+make check-game GAME=firstgame
+./build/test-hub --starter build/firstgame-1.crank
+```
+
+The second command checks the original square movement and writes the same two previews. Once you change the mechanics, keep using `make check-game` for startup and adapt the input assertions to your game. Edit the on-screen title in `main.lua` separately from the cabinet title. See the [Lua API](#lifecycle-and-lua-api) below. This template builds a hub cartridge only and stays outside the three showcase builds.
+
 ## Build a package
 
 Use Python 3 from the repository root.
