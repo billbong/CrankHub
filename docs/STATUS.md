@@ -28,6 +28,8 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
+**Standalone payloads** · At `9a33c52406f000e1d8f036c92bf83230f8195c18`, both [first candidates](GAME_BUILDS.md#compare-the-first-candidates) matched the privately delivered ARM images, embedded games and Lua licenses. Both `make game-candidate GAME=…` builds, `make game-zips` including failed rebuilds, `make -o download-test smoke`, both `make check-game GAME=…` runs and both candidate Linux module replays passed. Download fixtures were excluded. Device installation and offline play under the new bundle IDs still need verification before each download goes public.
+
 [Moonrush hub and direct replay](GAME_BUILDS.md#experimental-moonrush-startup) passed on Linux with and without boost. Both hosts reached 270 points as the fifth flight dropped from 58 to 51 ticks. The retained cartridge matched the checked package byte for byte. The ARM package and `unzip -t` passed. The original two-game batch passed separately, including failed rebuild checks. The two-game batch left all six Moonrush files unchanged. Moonrush remains opt-in with no device result or release decision.
 
 `make check-ricochet-budget` passed before any cartridges were built. Integrated with the Moonrush work at `871be2e`, `make ricochet-budget` passed from a clean tree, with six 100-frame replays and a separate ASan/UBSan run (leak detection disabled). See [host method and hardware follow-up](BENCHMARK.md#ricochet-host-frame-budget). `make check-game GAME=ricochet`, `./build/test-hub`, `./build/test-tide` and `python3 tests/check.py ./build/bench` passed. No device measurement or runtime change.

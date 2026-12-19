@@ -33,6 +33,21 @@ Run from a clean checkout with the same SDK 3.1.2 and ARM GCC 14.2.1 setup as ab
 
 The [candidate builder](../scripts/game_candidate.py) prints the commit and ZIP SHA-256. It pins SDK buildtime to the commit time and fixes ZIP timestamps. The adjacent PDX and cartridge are local checks only. Existing candidate directories block overwrites. Reproduce in another clean checkout at the same commit with the same tools. Each game starts at 0.1.0 build 1 independently. Advance its SemVer and increment its build number by one for each subsequent distribution. Test installations keep their own IDs. Installing a candidate does not update them or migrate saves.
 
+### Compare the first candidates
+
+Keep the delivered archives outside the rebuild directory. In a separate clean checkout of `9a33c52406f000e1d8f036c92bf83230f8195c18`, run both candidate commands above. From the branch containing the comparison script, run the following with the original files and that checkout's output directory.
+
+```sh
+python3 tests/compare_candidates.py /path/to/Skywire-Test.zip /path/to/Ricochet-Test.zip /path/to/checkout/build/candidates
+```
+
+The script pins the delivered SHA-256 values and prints the candidate hashes. Expected candidate ZIP SHA-256 at that commit (later commits change buildtime):
+
+- Skywire `03d611d725e701450cbca58569e3708be79c469c14bcaad37b2b56d909393683`
+- Ricochet `23bbb1d625435daa839c8674f610d2c37d0fc0ab54785d6dc6af234c3c876924`
+
+Within each PDX, pdex.bin and LUA-LICENSE.txt matched byte for byte. The decompressed ARM images contained the checked revision 1 cartridges (Skywire 3359 bytes, Ricochet 2575). The PDX folder dropped `-Test`. In pdxinfo, the title dropped ` Test`, the test IDs changed to the proposed IDs above, version advanced from 0.0.1 to 0.1.0 and buildtime changed from 850976566 (Skywire) or 850976571 (Ricochet) to 850998234. Author, buildNumber and pdxversion stayed unchanged. ZIP timestamps also differ. A Test installation cannot verify installation under the new identity.
+
 ### Before publishing each game
 
 1. Confirm the identity and record a successful Playdate test of the exact candidate ZIP alongside CrankHub. Check offline launch, crank, A, B pause/resume, sound and relaunch. Keep the tested SHA-256 and full source commit.
