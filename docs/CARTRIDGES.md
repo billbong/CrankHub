@@ -41,7 +41,7 @@ make cartridges
 make test
 ```
 
-The first command writes `build/skywire-1.crank`. The Make target builds all three samples. No Playdate SDK is needed for packing. Use [Skywire](../games/skywire/main.lua) as a small complete project. Its Lua and cover are both external to the PDX. [Moonrush](../games/moonrush/main.lua) supplies different rules to the common Moonshift source. The build tool concatenates trusted local project sources, so the resulting file is self-contained.
+The first command writes `build/skywire-1.crank`. The Make target builds both games. No Playdate SDK is needed for packing. Use [Skywire](../games/skywire/main.lua) as a small complete project. Its Lua and cover are both external to the PDX. The test-only timing fixture exercises shared source packing. The build tool concatenates trusted local project sources, so the resulting file is self-contained.
 
 Each trusted project supplies `game.json`, `main.lua` and a 32 × 16 monochrome `cover.txt` using dots and hashes. The optional shared path is read on the build host only. The package name is derived from the ID and positive integer revision. Keep distinct revisions as separate files while testing. Remove a superseded revision only after the new one works. Each revision has its own cabinet. Only verified official downloads qualify for persistent records and unlocks.
 
@@ -85,4 +85,4 @@ The Lua chunk receives an integer seed and returns two Lua functions. The API ha
 
 ## Catalogs
 
-Run `make catalog` to stage the three packages and catalog.json in build/catalog for developer tools. The JSON is unsigned. The Playdate uses a separate [signed feed](NETWORK.md) derived from identical packages. Keep [standalone and hub payloads](GAME_BUILDS.md) aligned.
+Run `make catalog` to stage both packages and catalog.json in build/catalog for developer tools. The JSON is unsigned. The Playdate uses a separate [signed feed](NETWORK.md) derived from identical packages. Keep [standalone and hub payloads](GAME_BUILDS.md) aligned.

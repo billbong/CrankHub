@@ -22,7 +22,7 @@ int main(void) {
         assert(!feed_parse(&feed,buf,n));
         buf[i]^=1;
     }
-    assert(feed_parse(&feed,buf,n) && feed.official && feed.count==3);
+    assert(feed_parse(&feed,buf,n) && feed.official && feed.count==2);
     for (int i=0;i<feed.count;i++) {
         Listing *entry=&feed.items[i];
         char file[80];

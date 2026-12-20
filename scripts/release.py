@@ -1,6 +1,5 @@
 """CrankHub version policy, release gate and verified GitHub upload."""
 import argparse
-import catalog
 import hashlib
 import re
 import subprocess
@@ -88,25 +87,13 @@ def checked_metadata():
     return meta
 
 
-def game_files():
-    extras = []
-    for name, expected in catalog.files():
-        path = Path("build/catalog") / name
-        if path.read_bytes() != expected:
-            raise ValueError(f"Stale catalog file {name}")
-        if name.endswith(".crank") and (Path("build") / name).read_bytes() != expected:
-            raise ValueError(f"Cartridge differs from the tested payload {name}")
-        extras.append(path)
-    return extras
-
-
 def publish(meta):
     path = asset(meta)
     verify(path, meta)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     tag = "v" + meta["version"]
     title = f"{meta['name']} {meta['version']} (build {meta['buildNumber']})"
-    assets = [path, *game_files()]
+    assets = [path]
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
@@ -114,8 +101,8 @@ def publish(meta):
              "Press A at the cabinet, undock the crank and press A to serve. Turn the crank to move. "
              "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
              f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/NETWORK.md). "
-             "GitHub reads the signed [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. New games can arrive without a new hub release. Standalone .crank files are optional for USB. "
-             "catalog.json is for development. Only upload the ZIP to Playdate.\n\n"
+             "GitHub reads the signed [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. New games can arrive without a new hub release. Skywire and Ricochet are available there. "
+             "The Hub now shows SAVE UNAVAILABLE if it cannot carry forward or write verified progress. Existing installs stay on the device. Hardware testing is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

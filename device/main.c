@@ -277,7 +277,7 @@ static struct {
     const SaveFiles *files;
     SaveBuild build;
     unsigned best,peak,milestone;
-    int create,pending;
+    int create,pending,warning;
 } progress;
 
 // Bind only after Lua has initialized and rendered a successful first frame.
@@ -286,12 +286,18 @@ static void bind_progress(void) {
     int index=arcade.selected-GAME_COUNT;
     const SaveFiles *fs=pd_save_official(pd->file,&progress.build,
         paths[index]+sizeof "Cartridges/"-1,bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4);
-    if (!fs) return;
+    if (!fs) {
+        if (progress.build.revision) progress.warning=150;
+        return;
+    }
     SaveResult result=save_progress(fs,&progress.build,&progress.best,&progress.milestone);
     if (result==SAVE_ERROR) {
         // The store rejects damaged records, conflicting builds and downgrades.
         if (!save_advance(fs,&progress.build) ||
-            save_progress(fs,&progress.build,&progress.best,&progress.milestone)!=SAVE_OK) return;
+            save_progress(fs,&progress.build,&progress.best,&progress.milestone)!=SAVE_OK) {
+            progress.warning=150;
+            return;
+        }
     }
     session.game.lua.milestone=progress.milestone;
     progress.peak=progress.best;
@@ -307,7 +313,11 @@ static void checkpoint(void) {
         progress.milestone=milestone;
         progress.best=progress.peak;
         progress.create=0;
-    } else pd->system->logToConsole("Could not save best score");
+        progress.warning=0;
+    } else {
+        progress.warning=150;
+        pd->system->logToConsole("Could not save progress");
+    }
 }
 
 static int launch(unsigned seed) {
@@ -464,6 +474,11 @@ static int update(void *ud) {
 #endif
     }
     if (view==HUB) arcade_draw(&arcade,pixels);
+    if (progress.warning && (view==GAME || view==HUB)) {
+        progress.warning--;
+        box(98,181,204,22,0);
+        text(105,185,"SAVE UNAVAILABLE",2,1);
+    }
     pd->graphics->markUpdatedRows(0,HEIGHT-1);
     return 1;
 }

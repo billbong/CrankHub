@@ -12,18 +12,22 @@ import cartridge
 
 ROOT = Path(__file__).resolve().parents[1]
 ZIP_PAIR = ("skywire", "ricochet")
-SHOWCASES = (*ZIP_PAIR, "moonrush")
+SHOWCASES = ZIP_PAIR
 GAMES = (*SHOWCASES, "starter")
 
 
-@contextmanager
 def build_game(game, *, metadata=None, local=False):
     if local:
         if not re.fullmatch("[a-z][a-z0-9]{0,14}", game):
             raise ValueError("Expected a local game ID")
     elif game not in GAMES:
         raise ValueError("Unsupported standalone game")
-    project = ROOT / "games" / game
+    return _build_project(ROOT / "games" / game, metadata=metadata, local=local)
+
+
+@contextmanager
+def _build_project(project, *, metadata=None, local=False):
+    game = project.name
     if local:
         if any(path.is_symlink() for path in (project.parent, project, ROOT / "build",
                                               ROOT / "build/local", ROOT / "build/local" / game)):

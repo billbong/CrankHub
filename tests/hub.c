@@ -190,7 +190,7 @@ static void packages(void) {
     static uint8_t bytes[PACKAGE_LIMIT+1];
     Package p;
     Arcade a={.page=LIBRARY};
-    const char *files[]={"moonrush-1.crank","skywire-1.crank"};
+    const char *files[]={"tempo-1.crank","skywire-1.crank"};
     const char *bad[]={"","../abc-1.crank","a-0.crank","a-001.crank","a-1.crank/","foo.crank","a-1.crank.txt","a-10000.crank"};
     for (unsigned i=0;i<sizeof bad/sizeof bad[0];i++) assert(!package_name(bad[i]));
     for (int i=0;i<2;i++) {
@@ -218,7 +218,7 @@ static void packages(void) {
         assert(session_frame(&game,(Input){0},pixels,&sound));
         unsigned seed=7;
         int direction=0, step=0;
-        for (int j=0;j<(i ? 18 : 12);j++) {
+        for (int j=0;j<(i ? 18 : 8);j++) {
             seed=(seed*1664525u+1013904223u)&0x7fffffffu;
             direction=(direction+55+(seed>>8)%250)%360;
             float angle=i ? ((int)((seed>>10)%97)+39)*180.0f/174 : direction;
@@ -227,7 +227,7 @@ static void packages(void) {
             for (int k=0;k<(i ? 180 : frames);k++) {
                 Input in={.angle=angle,.ms=20u*++step};
                 assert(session_frame(&game,in,pixels,&sound));
-                if (step==41) save(i ? "build/sky.pbm" : "build/rush.pbm");
+                if (step==41) save(i ? "build/sky.pbm" : "build/tempo.pbm");
                 if (i && game.score>prev) break;
             }
             assert(game.score>prev);

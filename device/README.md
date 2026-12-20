@@ -57,13 +57,13 @@ This selects current trixie packages. The tested versions were GCC 14.2.1, binut
 
 1. `make smoke` uses dlopen and mock SDK callbacks to exercise the packaged Linux module twice. It catches unresolved symbols, bad digests, missing results and lifecycle errors. Its clock is fake.
 2. Run `"$PLAYDATE_SDK_PATH/bin/PlaydateSimulator" device/CrankHub.pdx` in a graphical session for a visual check. Simulator speed is host-dependent.
-3. Run `make package` on Linux to test and create `build/CrankHub-0.10.0.zip` for the handheld. It includes the ARM binary, metadata, launcher art and Lua license.
+3. Run `make package` on Linux to test and create `build/CrankHub-0.11.0.zip` for the handheld. It includes the ARM binary, metadata, launcher art and Lua license.
 
 ## Hardware test
 
-Use [CrankHub 0.10.0 build 12](https://github.com/billbong/CrankHub/releases/download/v0.10.0/CrankHub-0.10.0.zip). Upload the ZIP to [Sideload](https://play.date/account/sideload/) or extract it and copy CrankHub.pdx into Games in [Data Disk mode](https://help.play.date/games/sideloading/). Eject safely. Keep existing cartridges in place.
+Use [CrankHub 0.11.0 build 13](https://github.com/billbong/CrankHub/releases/download/v0.11.0/CrankHub-0.11.0.zip). Upload the ZIP to [Sideload](https://play.date/account/sideload/) or extract it and copy CrankHub.pdx into Games in [Data Disk mode](https://help.play.date/games/sideloading/). Eject safely. Keep existing cartridges in place.
 
-1. **Online** · Note the games already present. With Wi-Fi on, press **Up** in the library, select **GitHub** with **A** and grant access if prompted. Record the live catalog entries. The initial branch contained Moonrush, Skywire and Ricochet. Check that earlier installs show INSTALLED.
+1. **Online** · Note the games already present. With Wi-Fi on, press **Up** in the library, select **GitHub** with **A** and grant access if prompted. Record the live catalog entries. Expect Skywire and Ricochet. Check that earlier installs show INSTALLED.
 2. **Install** · Select Ricochet and press **A**. Expect the library to highlight it. If already installed, skip the download and record that separately. Launch it, then press **B** to return.
 3. **Offline** · Quit to Home, turn off Wi-Fi and reopen the hub. Launch Ricochet with the crank undocked. Leave the crank still and press **A** at each A LAUNCH prompt. After three misses, photograph SIGNAL LOST before retrying. Press **B** and launch a previously installed game if available.
 4. **Optional [LAN check](../docs/NETWORK.md)** · With Wi-Fi back on and a custom signed feed, cancel the publisher prompt with **B**. Reopen it and accept only if every fingerprint digit matches the offline signer. Omit private addresses from photos.
@@ -71,7 +71,7 @@ Use [CrankHub 0.10.0 build 12](https://github.com/billbong/CrankHub/releases/dow
 Send the result photo or first error with the step and source in private. A short report can use this format.
 
 ```text
-Device revision / OS / build 12:
+Device revision / OS / build 13:
 GitHub prompt / catalog / Ricochet downloaded or already installed:
 Offline Ricochet / earlier game and result / optional LAN:
 Ricochet score / AVG fps / LOW fps / MAX MS:
@@ -80,14 +80,14 @@ Optional benchmark ai_lua lua_peak_bytes / first error:
 
 AVG measures active callback rate. LOW is the lowest rounded rate over completed windows of at least one active second. MAX MS is the longest callback gap. Build 8 exposes no total RAM or Ricochet memory reading on the device. For a separate memory sample, use the [runtime comparison](#optional-runtime-comparison) below and return the CSV privately. The `ai_lua` row's `lua_peak_bytes` covers only that benchmark's Lua allocations, excluding stacks, engine resources and allocator overhead.
 
-For USB fallback after first launch and exit, copy trusted release .crank files unchanged into Data/com.bruu.crankhub/Cartridges/ using Data Disk. Eject safely before relaunching.
+For USB fallback after first launch and exit, copy trusted locally built .crank files unchanged into Data/com.bruu.crankhub/Cartridges/ using Data Disk. Eject safely before relaunching.
 
 ## Optional runtime comparison
 
 Press **B** in the library, choose Benchmarks and press **A** to run all nine cases. Keep the device awake until the progress bar finishes. Expect three OK rows plus Motion 6/6 OK. Press A to switch between pages and B to return to the title. Record any crash or error.
 
-Return `Data/com.bruu.crankhub/bench-0.10.0.csv` in Data Disk mode if requested. Each completed benchmark overwrites this version's CSV. Only the download menu uses networking. Normal gameplay does not write a report.
+Return `Data/com.bruu.crankhub/bench-0.11.0.csv` in Data Disk mode if requested. Each completed benchmark overwrites this version's CSV. Only the download menu uses networking. Normal gameplay does not write a report.
 
 Pursuit displays p50/p99, Motion p50/p95, both in microseconds. The CSV has all nine cases including timer controls, synchronization and callback intervals. For timing boundaries and reference hashes see [BENCHMARK](../docs/BENCHMARK.md). Investigate any FAIL before interpreting speed.
 
-Validate a capture with `python3 scripts/check-device.py /path/to/bench-0.10.0.csv`. The checker also accepts the 0.2 format. Mock data under build is only for checking the output format.
+Validate a capture with `python3 scripts/check-device.py /path/to/bench-0.11.0.csv`. The checker also accepts the 0.2 format. Mock data under build is only for checking the output format.

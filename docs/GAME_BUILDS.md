@@ -1,6 +1,6 @@
 # One game project, two outputs
 
-**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The fixed `make game` command supports Skywire, Ricochet, Moonrush and the opt-in Starter fixture.
+**Owner decision** · One build command must produce both a CrankHub game package and a standalone Lua/C Playdate game from the same project. The fixed `make game` command supports Skywire, Ricochet and the opt-in Starter fixture.
 
 ## Local builds
 
@@ -8,7 +8,6 @@ After [Linux setup](../device/README.md#linux-x86-64-build) with the SDK, Lua so
 
 | Command | Hub cartridge | Standalone PDX directory |
 | --- | --- | --- |
-| `make game GAME=moonrush` | `build/games/moonrush/moonrush-1.crank` | `build/games/moonrush/Moonrush.pdx` |
 | `make game GAME=skywire` | `build/games/skywire/skywire-1.crank` | `build/games/skywire/Skywire.pdx` |
 | `make game GAME=ricochet` | `build/games/ricochet/ricochet-1.crank` | `build/games/ricochet/Ricochet.pdx` |
 
@@ -80,7 +79,7 @@ The fixed Starter replay targets `games/starter` only. Its [controls header](../
 
 ## Local standalone candidates
 
-Skywire and Ricochet 0.1.0 build 1 are public in [pdx-releases](../pdx-releases/). Device checks remain open. Moonrush is outside this distribution.
+Skywire and Ricochet 0.1.0 build 1 are public in [pdx-releases](../pdx-releases/). Device checks remain open.
 
 Run from a clean checkout with the same SDK 3.1.2 and ARM GCC 14.2.1 setup as above. Published identities follow the repository naming convention. Both use Bill B. as author.
 
@@ -112,17 +111,9 @@ Within each PDX, pdex.bin and LUA-LICENSE.txt matched byte for byte. The decompr
 2. Add the versioned ZIP to [pdx-releases](../pdx-releases/) with its download link, source commit and SHA-256. Preserve previous versions. Use no game tag, GitHub Release or Hub release helper.
 3. Download the public ZIP and compare SHA-256. Record optional device observations separately (offline launch, crank, A, B pause/resume, sound and relaunch). Pending hardware checks never delay publication.
 
-## Experimental Moonrush startup
-
-`make game GAME=moonrush` uses the Moonrush variant and the shared Moonshift Lua source. Its optional Moonrush-Test.zip stays outside the two-game batch. Run `make check-game GAME=moonrush`, `make -o download-test smoke` and `./build/module --moonrush build/games/moonrush/Moonrush.pdx/pdex.so` for a local check. The direct host uses the original footer row at y=220 for B PAUSE.
-
-The Linux mock runs both cases from the hub library and from the direct PDX with file access disabled. Seed 1000 places the first star at 61°. At 101° the ship misses at tick 58 unless A activates boost at tick 20. Check zero versus ten points, the chain, note calls and the second star.
-
-After the boosted catch, steer up to four degrees per update toward 305°, 8°, 226° and 69°. Both hosts must register catches on ticks 58, 127, 196, 265 and 327. Each catch animation takes eleven ticks. The fifth star therefore travels for 51 ticks instead of 58. The test checks the score before and after each catch, the note and the HUD transition to the next star. Star five brings the total to 270. These are synthetic 20 ms steps. Full direct gameplay and device performance remain unverified.
-
 ## Experimental Ricochet startup
 
-After [Linux setup](../device/README.md#linux-x86-64-build), run `python3 tests/direct/check.py ricochet` for Ricochet alone or `make qa-showcases` for both direct builds and all three cartridge startups. The [QA runner](../tests/direct/check.py) runs hub smoke tests once and checks each selected revision-one cartridge with the host engine. It embeds those same bytes into a temporary ARM and Linux PDX, checks the payload in both ELF files and verifies the ARM package header. Each game supplies its own footer layout and help text. The builder deletes the temporary PDX after testing and leaves the cartridge in build/.
+After [Linux setup](../device/README.md#linux-x86-64-build), run `python3 tests/direct/check.py ricochet` for Ricochet alone or `make qa-showcases` for both games and a test-only shared-source timing fixture (miss, boost and speed change in both hosts). The [QA runner](../tests/direct/check.py) runs hub smoke tests once and checks each selected revision-one cartridge with the host engine. It embeds those same bytes into a temporary ARM and Linux PDX, checks the payload in both ELF files and verifies the ARM package header. Each game supplies its own footer layout and help text. The builder deletes the temporary PDX after testing and leaves the cartridge in build/.
 
 The Linux mock launches Ricochet from the packaged hub library, then repeats the trace in the direct module with file access disabled. Both hosts must show the title, launch prompt, zero score and their own B hint. The test checks the full 66-pixel paddle edge against the same expected positions on 108 callbacks per host before serving. Turning from 350° to 10° and back moves the center from 200 to 227 and back. Further clockwise turns clamp it at 360. Holding left moves five pixels per tick down to 40. Holding right returns it to 200, where it stays on release.
 

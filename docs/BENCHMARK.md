@@ -163,7 +163,7 @@ This measures the initial cost of linking each implementation alone. The hub alr
 
 ## ARM size baseline
 
-Run `make -s arm-sizes` in a clean checkout after [Linux setup](../device/README.md#linux-x86-64-build). The final five stdout lines are CSV. The normal hub build goes under device/. Temporary archives and standalone builds leave retained game and release ZIPs untouched. No publication or hardware connection is involved.
+Run `make -s arm-sizes` in a clean checkout after [Linux setup](../device/README.md#linux-x86-64-build). The final four stdout lines are CSV for the header, Hub, Skywire and Ricochet. The table below retains the earlier four-target measurement. The normal hub build goes under device/. Temporary archives and standalone builds leave retained game and release ZIPs untouched. No publication or hardware connection is involved.
 
 Baseline in bytes from `aae5eff` plus the reporting target and script, Linux, Playdate SDK 3.1.2, Lua 5.4.8, ARM GCC 14.2.1 and GNU binutils 2.44. Standalones use local Test identities.
 

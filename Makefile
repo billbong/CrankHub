@@ -8,7 +8,7 @@ HEADERS := build/waves.inc $(wildcard src/*.h)
 build/bench: $(SRC) $(HEADERS) Makefile
 	@mkdir -p build
 	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o $@
-test: cartridges build/test-feed build/bench build/test-tide build/test-hub
+test: timing-fixture cartridges build/test-feed build/bench build/test-tide build/test-hub
 	python3 scripts/feed.py
 	./build/test-feed
 	./build/test-hub
@@ -18,7 +18,7 @@ test: cartridges build/test-feed build/bench build/test-tide build/test-hub
 	PYTHONPATH=scripts python3 tests/cartridge_test.py
 bench: build/bench
 	@./build/bench
-sanitize: cartridges build/waves.inc build/moon.inc
+sanitize: timing-fixture cartridges build/waves.inc build/moon.inc
 	@mkdir -p build
 	$(CC) $(FLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(LUA_CFLAGS) $(SRC) $(LUA_LIBS) -o build/sanitize
 	python3 tests/check.py ./build/sanitize
@@ -68,21 +68,24 @@ build/test-hub: tests/starter.h $(HUB_SRC) $(HEADERS) build/moon.inc Makefile
 
 # The direct checks run check-game for both fixtures and build the hub once.
 .PHONY: qa-showcases
-qa-showcases:
+qa-showcases: build/test-hub
 	@command -v arm-none-eabi-gcc >/dev/null || { echo "ARM GCC missing. See device/README.md" >&2; exit 1; }
-	@$(MAKE) -s check-game GAME=moonrush
+	@python3 scripts/cartridge.py tests/tempo --check
 	@echo "Checking hub, Ricochet direct launch and Skywire replay..."
 	@MAKEFLAGS=-s python3 tests/direct/check.py ricochet skywire
-	@echo "PASS: three cartridge startups, Ricochet direct launch and Skywire replay"
+	@echo "PASS: two games and timing fixture, Ricochet direct launch and Skywire replay"
 
 .PHONY: check-game
 check-game: export GAME ?= skywire
 check-game: build/test-hub
 	python3 scripts/cartridge.py "games/$$GAME" --check
 
+.PHONY: timing-fixture
+timing-fixture:
+	python3 scripts/cartridge.py tests/tempo
+
 .PHONY: cartridges
 cartridges:
-	python3 scripts/cartridge.py games/moonrush
 	python3 scripts/cartridge.py games/skywire
 	python3 scripts/cartridge.py games/ricochet
 

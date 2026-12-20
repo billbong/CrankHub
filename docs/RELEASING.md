@@ -18,7 +18,7 @@ For a manual release from an authenticated GitHub CLI checkout with full history
 
 ## Local development samples
 
-Attach the three trusted .crank files and development catalog.json alongside the sideload ZIP. Check generated payloads against the tested files, then download and compare all published assets. The device reads the signed [text feed](NETWORK.md) on the independent catalog branch (0.7.0 uses its tag). Keep the tagged sample synchronized with release sources. Verify the live branch separately. CI runs make docker-test during packaging and tears down its loopback server. After publication check every tagged raw file against feed/.
+Attach only the Hub sideload ZIP. Keep .crank files and catalog.json local. The device obtains games through the signed [text feed](NETWORK.md) on the independent catalog branch. Verify its active entries separately. CI runs make docker-test during packaging and tears down its loopback server.
 
 ## Delivery format
 

@@ -134,6 +134,18 @@ with TemporaryDirectory() as tmp:
             assert relay("resume") == (2, 2)
         else:
             assert relay("base") == (2, 2)
+            # Simulate manual removal in the disposable library, then reinstall
+            # through the normal downloader. No Hub uninstall menu exists.
+            before = snapshot()
+            for keep_proof in (True, False):
+                (storage / "Cartridges" / name).rename(work / f"held-cart-{keep_proof}")
+                if not keep_proof:
+                    (storage / "Evidence" / name).rename(work / "held-proof")
+                run([installer, "--revision", storage, name], cwd=folder.parent, check=True)
+                assert snapshot() == before
+                assert relay("base") == (2, 2)
+                assert snapshot() == before
+            print("Relay reinstall: BEST 100 and BASE retained in one unchanged save")
             (storage / "Evidence").rename(storage / "held")
             unsigned = snapshot()
             assert relay("legacy") == (2, 2)

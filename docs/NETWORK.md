@@ -7,7 +7,7 @@ Install [CrankHub-0.8.0.zip](https://github.com/billbong/CrankHub/releases/downl
 - **GitHub** reads [catalog/feed/index.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/index.txt) on each explicit connection. Games come from the same branch over HTTPS without credentials. GitHub caching may delay changes. Reopen GitHub to retry. Older 0.7.0 clients still read the original tag. Old Docker mirrors may show their prior publisher fingerprint.
 - **Docker** reads a LAN mirror or a custom catalog on a private IPv4 address over HTTP on port 8080. Both sources use the same signed format. The server sees the client's IP and requested files. LAN traffic is visible to the network. Only use a trusted network.
 
-Opening the menu does not contact either server. B cancels a transfer. Existing filenames are marked INSTALLED. Up to six external games fit, including USB games. Clear any skipped .crank files or free slots via Data Disk before installing. The hub never intentionally replaces an existing revision. New revisions get distinct files. Game saves, automatic updates, rollback protection and in-app removal are pending.
+Opening the menu does not contact either server. B cancels a transfer. Existing filenames are marked INSTALLED. Up to six external games fit, including USB games. Clear any skipped .crank files or free slots via Data Disk before installing. The hub never intentionally replaces an existing revision. New revisions get distinct files. The Hub retains best scores and optional stage unlocks for verified official games. Removing a cartridge via Data Disk leaves Saves intact. Automatic updates, rollback protection and in-app removal are pending.
 
 ## Run the sample mirror
 

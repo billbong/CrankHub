@@ -71,7 +71,8 @@ static int read_http(HTTPConnection *c,void *p,unsigned n) {
 }
 static void storage_path(char *out,size_t cap,const char *path) {
     assert((!strncmp(path,"Cartridges/",11) && !strcmp(path+11,game)) ||
-           (!strncmp(path,"Evidence/",9) && !strcmp(path+9,game)) || !strcmp(path,"Evidence"));
+           (!strncmp(path,"Evidence/",9) && !strcmp(path+9,game)) ||
+           !strcmp(path,"Evidence/.index.part") || !strcmp(path,"Evidence"));
     int n=snprintf(out,cap,"%s/%s",storage,path);
     assert(n>0 && (size_t)n<cap);
 }
@@ -152,8 +153,11 @@ static int move_file(const char *src,const char *dest) {
         if (storage) {
             char name[4096];
             storage_path(name,sizeof name,dest);
-            FILE *f=fopen(name,"wbx");
+            char part[4096];
+            storage_path(part,sizeof part,src);
+            FILE *f=fopen(part,"wbx");
             assert(f && fwrite(index_bytes,1,index_size,f)==index_size && !fclose(f));
+            assert(!rename(part,name));
         }
         return 0;
     }
@@ -213,7 +217,7 @@ int main(int argc,char **argv) {
     if (argc==3 && !strcmp(argv[1],"--verify")) {
         storage=argv[2];
         for (int i=0;i<2;i++) {
-            game=i ? "ricochet-1.crank" : "moonrush-1.crank";
+            game=i ? "ricochet-1.crank" : "skywire-1.crank";
             char path[4096];
             snprintf(path,sizeof path,"%s/Evidence/%s",storage,game);
             FILE *f=fopen(path,"rb");
@@ -236,12 +240,12 @@ int main(int argc,char **argv) {
     if (argc==3 && (!strcmp(argv[1],"--install") || !strcmp(argv[1],"--short-proof"))) {
         storage=argv[2];
         for (int i=0;i<2;i++) {
-            game=i ? "ricochet-1.crank" : "moonrush-1.crank";
+            game=i ? "ricochet-1.crank" : "skywire-1.crank";
             if (i && !strcmp(argv[1],"--short-proof")) mode=SHORT_PROOF;
             downloads_open(&api,&arcade,wire);
             cycle(a);
             for (int j=0;j<10;j++) cycle(idle);
-            if (i) { cycle(down); cycle(down); }
+            if (i) { cycle(down); }
             assert(!strcmp(downloads_name(),game));
             cycle(a);
             for (int j=0;j<25;j++) if (cycle(idle)) break;
@@ -282,7 +286,7 @@ int main(int argc,char **argv) {
             assert(cycle(b)==-1 && previous==commits);
             continue;
         }
-        cycle(down); cycle(down);
+        cycle(down);
         assert(!strcmp(downloads_name(),"ricochet-1.crank"));
         if (!test) snapshot("build/list.pbm");
         cycle(a);
@@ -313,13 +317,13 @@ int main(int argc,char **argv) {
             continue;
         }
         cycle(down);
-        assert(!strcmp(downloads_name(),"moonrush-1.crank"));
+        assert(!strcmp(downloads_name(),"skywire-1.crank"));
         if (attempt==1) {
             assert(cycle(b)==-1 && !active && commits==2);
             continue;
         }
         cycle(a); // Explicitly accept the publisher after reopening.
-        cycle(down); cycle(down);
+        cycle(down);
         assert(!strcmp(downloads_name(),"ricochet-1.crank") && opens==before+1);
         cycle(a);
         for (int j=0;j<25;j++) if (cycle(idle)) break;

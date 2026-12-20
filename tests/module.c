@@ -82,7 +82,7 @@ static FILE *usb;
 static int offline,revision;
 static const char *relay_stage;
 static const char *axis_path, *axis_name;
-enum { RICOCHET_ONLY=2, MOONRUSH_ONLY };
+enum { RICOCHET_ONLY=2, TEMPO_ONLY };
 static int mounted, broken, opened, handles;
 static int folder(const char *name) {
     assert(!strcmp(name,"Cartridges"));
@@ -98,13 +98,13 @@ static int list_games(const char *path,void (*found)(const char *,void *),void *
         assert(!closedir(dir));
     } else if (axis_path) found(axis_name,ud);
     else if (mounted==RICOCHET_ONLY) found("ricochet-1.crank",ud);
-    else if (mounted==MOONRUSH_ONLY) found("moonrush-1.crank",ud);
+    else if (mounted==TEMPO_ONLY) found("tempo-1.crank",ud);
     else if (mounted) {
         found("skywire-1.crank",ud);
         found("notes.txt",ud);
         found("../fake-1.crank",ud);
         found("missing-1.crank",ud);
-        found("moonrush-1.crank",ud);
+        found("ricochet-1.crank",ud);
     }
     return 0;
 }
@@ -122,24 +122,24 @@ static SDFile *open_file(const char *file, FileOptions option) {
         if (offline) {
             assert((relay_stage && !strncmp(file,"Cartridges/relay-",17)) ||
                    (revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
-                   !strcmp(file,"Cartridges/moonrush-1.crank") ||
+                   !strcmp(file,"Cartridges/skywire-1.crank") ||
                    !strcmp(file,"Cartridges/ricochet-1.crank"));
             usb=fopen(file,"rb");
         } else if (axis_path) {
             assert(!strncmp(file,"Cartridges/",11) && !strcmp(file+11,axis_name));
             usb=fopen(axis_path,"rb");
-        } else if (mounted==MOONRUSH_ONLY) {
-            assert(!strcmp(file,"Cartridges/moonrush-1.crank"));
-            usb=fopen("build/moonrush-1.crank","rb");
+        } else if (mounted==TEMPO_ONLY) {
+            assert(!strcmp(file,"Cartridges/tempo-1.crank"));
+            usb=fopen("build/tempo-1.crank","rb");
         } else if (mounted==RICOCHET_ONLY) {
             assert(!strcmp(file,"Cartridges/ricochet-1.crank"));
             usb=fopen("build/ricochet-1.crank","rb");
         } else {
             int sky=!strcmp(file,"Cartridges/skywire-1.crank");
-            assert(sky || !strcmp(file,"Cartridges/moonrush-1.crank"));
+            assert(sky || !strcmp(file,"Cartridges/ricochet-1.crank"));
             if (opened==2) assert(sky);
             if (opened==3) assert(!sky);
-            usb=fopen(sky ? "build/skywire-1.crank" : "build/moonrush-1.crank","rb");
+            usb=fopen(sky ? "build/skywire-1.crank" : "build/ricochet-1.crank","rb");
         }
         assert(usb);
         opened++;
@@ -755,7 +755,7 @@ static int ricochet_start(PlaydateAPI api,const char *module,int direct,int repl
 
 // Start at the first frame of star two after the boosted catch. The HUD
 // and note stream independently locate each catch and the next spawn.
-static void moonrush_ramp(void) {
+static void tempo_ramp(void) {
     static const int targets[]={305,8,226,69};
     static const char *scores[]={"000010","000060","000120","000190","000270"};
     static const char *stars[]={"02","03","04","05","06"};
@@ -781,8 +781,8 @@ static void moonrush_ramp(void) {
     }
 }
 
-static int moonrush_start(PlaydateAPI api,const char *module,int direct) {
-    mounted=direct ? 0 : MOONRUSH_ONLY;
+static int tempo_start(PlaydateAPI api,const char *module,int direct) {
+    mounted=direct ? 0 : TEMPO_ONLY;
     if (direct) api.file=NULL;
     void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
     if (!lib) {
@@ -816,12 +816,12 @@ static int moonrush_start(PlaydateAPI api,const char *module,int direct) {
         assert(notes==boost+1 && last_note.hz==(boost ? 587 : 82));
         for (int i=0;i<11;i++) tap(0);
         expect_prompt(318,98,"02",2);
-        if (boost) moonrush_ramp();
+        if (boost) tempo_ramp();
         event(&api,kEventTerminate,0);
         assert(!live && !handles);
     }
     dlclose(lib);
-    printf("Moonrush %s: miss, boost, 58 to 51 ticks at star 5, 270 points passed\n",
+    printf("Tempo %s: miss, boost, 58 to 51 ticks at star 5, 270 points passed\n",
            direct ? "direct" : "hub");
     return 0;
 }
@@ -945,8 +945,10 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     int count=revision ? revision : 2;
     assert(callback && opened==count && !handles && !live);
     tap(kButtonLeft);
+    if (!revision) tap(kButtonLeft); // Ricochet sorts before Skywire.
     tap(kButtonA);
     assert(live && opened==count+1);
+    if (shorten || fail_rename) expect_prompt(105,185,"SAVE UNAVAILABLE",2);
     if (records) {
         docked=1;
         tap(0);
@@ -973,6 +975,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         if (base) expect_prompt(201,111,"000100",2);
         else expect_prompt(334,12,"100",3);
         tap(kButtonB);
+        if (shorten) expect_prompt(105,185,"SAVE UNAVAILABLE",2);
         event(&api,kEventTerminate,0);
         assert(!live && !handles);
         dlclose(lib);
@@ -993,24 +996,24 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         printf("Offline menu: Ricochet %d scored 100, prior BEST checked=%d\n",revision,records);
         return 0;
     }
-    tap(kButtonLeft);
-    degrees=101;
+    tap(kButtonRight);
+    degrees=0;
     now=980;
     tap(kButtonA);
     assert(live && opened==4);
-    expect_prompt(10,36,"RUSH",3);
-    for (int tick=1;tick<=58;tick++) tap(tick==20 ? kButtonA : 0);
-    expect_prompt(318,26,"000010",2);
+    // Shield the first gate from outside its target for exactly 20 points.
+    for (int tick=1;tick<=102;tick++) tap(tick==90 ? kButtonA : 0);
+    expect_prompt(333,6,"000020",1);
     if (records) {
         docked=1;
         tap(0);
-        expect_prompt(198,133,"000010",1);
+        expect_prompt(198,133,"000020",1);
     }
     tap(kButtonB);
     event(&api,kEventTerminate,0);
     assert(!live && !handles);
     dlclose(lib);
-    puts("Fresh offline hub: Ricochet 100, Moonrush 10, no HTTP access");
+    puts("Fresh offline hub: Ricochet 100, Skywire 20, no HTTP access");
     return 0;
 }
 
@@ -1068,9 +1071,9 @@ int main(int argc,char **argv) {
     }
     if (argc==3 && !strcmp(argv[1],"--starter")) return local_replay(api,argv[2],starter_steps);
     if (argc==3 && !strcmp(argv[1],"--bearing")) return local_replay(api,argv[2],bearing_steps);
-    if (argc==3 && !strcmp(argv[1],"--moonrush")) {
-        if (moonrush_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
-        return moonrush_start(api,argv[2],1);
+    if (argc==3 && !strcmp(argv[1],"--tempo")) {
+        if (tempo_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
+        return tempo_start(api,argv[2],1);
     }
     if (argc==3 && !strcmp(argv[1],"--lua-memory")) {
         memory_log=1;
