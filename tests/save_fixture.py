@@ -24,29 +24,58 @@ def signed_index(folder, publisher, packages):
         (folder / name).write_bytes(data)
 
 
+def install(storage, binary):
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        project = copytree("games/beacon", root / "project")
+        first = package(project)
+        other = package("games/relay")
+        manifest = project / "game.json"
+        meta = json.loads(manifest.read_text())
+        meta["revision"] = 2
+        manifest.write_text(json.dumps(meta))
+        second = package(project)
+        publisher = root / "fixture.pem"
+        feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", publisher)
+        # Model explicit approval independently of the catalog being checked.
+        public = feed.openssl("pkey", "-in", publisher, "-pubout", "-outform", "DER")
+        (root / "approved").write_text(public[-32:].hex())
+        signed_index(root / "original", publisher, [first, other])
+        signed_index(root / "update", publisher, [second])
+        meta["hint"] = "LOCK WITH A"
+        manifest.write_text(json.dumps(meta))
+        signed_index(root / "conflict", publisher, [package(project)])
+        different = root / "other.pem"
+        feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", different)
+        second_public = feed.openssl("pkey", "-in", different, "-pubout", "-outform", "DER")
+        (root / "approved-other").write_text(second_public[-32:].hex())
+        signed_index(root / "different", different, [second])
+
+        device = root / "device"
+        (device / "Cartridges").mkdir(parents=True)
+        (device / "Evidence").mkdir()
+        # Independent approval stands in for trusted hub-owned storage.
+        (device / "approved").write_bytes((root / "approved").read_bytes())
+        run([binary], cwd=root, check=True)
+        device.rename(storage / "device")
+        other_signer = (root / "different/index.txt").read_bytes()
+        other_build = (root / "conflict/index.txt").read_bytes()
+        return other_signer, other_build
+
+
 with TemporaryDirectory() as tmp:
-    root = Path(tmp)
-    project = copytree("games/beacon", root / "project")
-    first = package(project)
-    other = package("games/relay")
-    manifest = project / "game.json"
-    meta = json.loads(manifest.read_text())
-    meta["revision"] = 2
-    manifest.write_text(json.dumps(meta))
-    second = package(project)
-    publisher = root / "fixture.pem"
-    feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", publisher)
-    # Model explicit approval independently of the catalog being checked.
-    public = feed.openssl("pkey", "-in", publisher, "-pubout", "-outform", "DER")
-    (root / "approved").write_text(public[-32:].hex())
-    signed_index(root / "original", publisher, [first, other])
-    signed_index(root / "update", publisher, [second])
-    meta["hint"] = "LOCK WITH A"
-    manifest.write_text(json.dumps(meta))
-    signed_index(root / "conflict", publisher, [package(project)])
-    different = root / "other.pem"
-    feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", different)
-    second_public = feed.openssl("pkey", "-in", different, "-pubout", "-outform", "DER")
-    (root / "approved-other").write_text(second_public[-32:].hex())
-    signed_index(root / "different", different, [second])
-    run([Path("build/save-test").resolve()], cwd=root, check=True)
+    binary = Path("build/save-test").resolve()
+    other_signer, other_build = install(Path(tmp), binary)
+    # Source packages and signing fixtures are gone before every offline run.
+    device = Path(tmp) / "device"
+    proof = device / "Evidence/beacon-2.crank"
+    original = proof.read_bytes()
+    run([binary, "--offline"], cwd=device, check=True)
+    proof.unlink()
+    run([binary, "--denied"], cwd=device, check=True)
+    for mismatch in (other_signer, other_build):
+        proof.write_bytes(mismatch)
+        run([binary, "--denied"], cwd=device, check=True)
+    proof.write_bytes(original)
+    run([binary, "--offline"], cwd=device, check=True)
+    print("Fresh processes: Beacon revisions linked, Relay separate, missing/wrong proof denied, restored proof accepted")

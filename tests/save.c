@@ -20,14 +20,24 @@ static uint8_t approved[64];
 
 static size_t load(const char *path, uint8_t *data, size_t cap) {
     FILE *f=fopen(path,"rb");
-    assert(f);
+    if (!f) return 0;
     size_t n=fread(data,1,cap,f);
-    assert(!ferror(f) && fgetc(f)==EOF);
+    if (fgetc(f)!=EOF || ferror(f)) n=0;
     fclose(f);
     return n;
 }
 
-static int verify(Build *out,const char *index,const char *path) {
+static void retain(const char *dir,const char *name,const uint8_t *data,size_t size) {
+    char path[96];
+    int n=snprintf(path,sizeof path,"%s/%s",dir,name);
+    assert(n>0 && (size_t)n<sizeof path);
+    FILE *f=fopen(path,"wbx");
+    assert(f && fwrite(data,1,size,f)==size);
+    assert(!fclose(f));
+}
+
+// Test-only installation captures exactly the bytes accepted by the verifier.
+static int check_build(Build *out,const char *index,const char *path,int install) {
     uint8_t wire[FEED_MAX],bytes[PACKAGE_LIMIT];
     Feed feed;
     size_t n=load(index,wire,sizeof wire);
@@ -36,8 +46,13 @@ static int verify(Build *out,const char *index,const char *path) {
     for (int i=0;i<feed.count;i++) {
         const Listing *entry=&feed.items[i];
         Package package;
-        if (!feed_check(entry,bytes,size)) continue;
+        const char *base=strrchr(path,'/');
+        if (strcmp(entry->name,base ? base+1 : path) || !feed_check(entry,bytes,size)) continue;
         if (!package_parse(&package,bytes,size,entry->name)) return 0;
+        if (install) {
+            retain("device/Cartridges",entry->name,bytes,size);
+            retain("device/Evidence",entry->name,wire,n);
+        }
         memcpy(out->publisher,wire,sizeof out->publisher);
         strcpy(out->id,package.cover.id);
         out->revision=package.cover.revision;
@@ -45,6 +60,10 @@ static int verify(Build *out,const char *index,const char *path) {
         return 1;
     }
     return 0;
+}
+
+static int verify(Build *out,const char *index,const char *path) {
+    return check_build(out,index,path,0);
 }
 
 static Save *lookup(Save *slots,size_t count,const Build *build) {
@@ -82,12 +101,45 @@ static int activate(Save *slots,size_t count,const Build *next,enum Attempt atte
     return 1;
 }
 
-int main(void) {
+static int reopen(Build *out,const char *name) {
+    char proof[96],game[96];
+    snprintf(proof,sizeof proof,"Evidence/%s",name);
+    snprintf(game,sizeof game,"Cartridges/%s",name);
+    return load("approved",approved,sizeof approved)==sizeof approved &&
+           verify(out,proof,game);
+}
+
+static void offline(int allowed) {
+    Build old,other,next;
+    assert(reopen(&old,"beacon-1.crank"));
+    assert(reopen(&other,"relay-1.crank"));
+    Save slots[]={{old,1,37},{other,1,200}};
+    assert(visible(slots,2,&old)==slots && visible(slots,2,&other)==slots+1);
+    const Build *candidate=reopen(&next,"beacon-2.crank") ? &next : NULL;
+    if (allowed) {
+        assert(candidate && lookup(slots,2,candidate)==slots);
+        assert(activate(slots,2,candidate,COMMIT));
+        assert(!visible(slots,2,&old) && visible(slots,2,candidate)==slots);
+    } else {
+        assert(!candidate && !visible(slots,2,candidate));
+        assert(!activate(slots,2,candidate,COMMIT));
+        assert(visible(slots,2,&old)==slots);
+    }
+    assert(slots[0].best==37 && visible(slots,2,&other)==slots+1 && slots[1].best==200);
+}
+
+int main(int argc,char **argv) {
+    if (argc==2) {
+        assert(!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--denied"));
+        offline(!strcmp(argv[1],"--offline"));
+        return 0;
+    }
+    assert(argc==1);
     assert(load("approved",approved,sizeof approved)==sizeof approved);
     Build v1={0},v2={0},other={0},conflict={0},unknown={0};
-    assert(verify(&v1,"original/index.txt","original/beacon-1.crank"));
-    assert(verify(&other,"original/index.txt","original/relay-1.crank"));
-    assert(verify(&v2,"update/index.txt","update/beacon-2.crank"));
+    assert(check_build(&v1,"original/index.txt","original/beacon-1.crank",1));
+    assert(check_build(&other,"original/index.txt","original/relay-1.crank",1));
+    assert(check_build(&v2,"update/index.txt","update/beacon-2.crank",1));
     assert(verify(&conflict,"conflict/index.txt","conflict/beacon-2.crank"));
     assert(!verify(&unknown,"different/index.txt","different/beacon-2.crank"));
     assert(!verify(&unknown,"update/index.txt","original/beacon-1.crank"));
