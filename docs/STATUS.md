@@ -4,6 +4,8 @@ Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three h
 
 ## Active work
 
+[Local input preview](GAME_BUILDS.md#local-input-preview) · `make check-preview` replayed a fresh project ID in both Linux hosts. The documented Beacon example produced ten PBMs and an event log. The 90-degree lock triggered one 587 Hz call per host. B returned to the library or paused direct play. Seven invalid sequences were rejected. `make check-local-game`, `make check-local-dpad`, `make check-relay`, regular and ASan/UBSan hub tests passed. No device, feed or download tests. Next check Beacon's second bearing.
+
 **Hub 0.8.1 build 10** · Maintenance build with the same default gameplay as 0.8.0. Local `make test`, `make sanitize`, `make smoke` (including download fixtures), `make check-offline` (two installed games in a fresh Linux process) and `make package` passed. No save migration. Hardware unverified.
 
 **Published downloads** · [Skywire and Ricochet](../pdx-releases/) 0.1.0 build 1 shipped in `24b55da`. Both public ZIP hashes matched. Standalone device checks remain open. Follow [distribution policy](RELEASING.md) without waiting for hardware.

@@ -630,6 +630,44 @@ static int vertical_steps(void) {
     return 1;
 }
 
+static char **preview_steps;
+
+static int preview(void) {
+    const char *host=axis_path ? "hub" : "direct";
+    int tick=0;
+    const PDButtons buttons[]={kButtonUp,kButtonDown,kButtonLeft,kButtonRight,kButtonA,kButtonB};
+    const char *keys="UDLRAB";
+    if (!live) return 0;
+    for (int i=0;preview_steps[i];i++) {
+        int count,angle;
+        char input[6];
+        if (sscanf(preview_steps[i],"%3d:%3d:%5s",&count,&angle,input)!=3 ||
+            count<1 || count>150 || angle<0 || angle>359) return 0;
+        PDButtons previous=held;
+        held=0;
+        for (int k=0;keys[k];k++) if (strchr(input,keys[k])) held|=buttons[k];
+        degrees=angle;
+        int before=notes;
+        for (int j=0;j<count;j++) {
+            tap(j ? 0 : held & ~previous);
+            if (!live && !(axis_path && held==kButtonB)) return 0;
+        }
+        tick+=count;
+        char name[64];
+        snprintf(name,sizeof name,"%s-%04d.pbm",host,tick);
+        FILE *image=fopen(name,"wb");
+        if (!image) return 0;
+        fprintf(image,"P4\n400 240\n");
+        for (int y=0;y<HEIGHT;y++)
+            for (int x=0;x<WIDTH/8;x++) fputc(~pixels[y*STRIDE+x]&255,image);
+        int error=ferror(image);
+        if (fclose(image) || error) return 0;
+        printf("%s %s notes=%d last_hz=%.0f%s\n",name,preview_steps[i],notes-before,
+               notes==before ? 0 : last_note.hz,held==kButtonB ? " navigation" : "");
+    }
+    return 1;
+}
+
 static int local_replay(PlaydateAPI api,const char *module,int (*steps)(void)) {
     mounted=axis_path!=NULL;
     if (!mounted) api.file=NULL;
@@ -640,7 +678,7 @@ static int local_replay(PlaydateAPI api,const char *module,int (*steps)(void)) {
     assert(event);
     event(&api,kEventInit,0);
     assert(callback);
-    now=980;
+    now=mounted && steps==preview ? 960 : 980; // Preview launches both hosts at 1000 ms.
     if (mounted) tap(kButtonLeft);
     tap(mounted ? kButtonA : 0);
     int ok=steps();
@@ -919,6 +957,15 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    if (argc>=5 && argc<=12 && !strcmp(argv[1],"--preview")) {
+        if (strcmp(argv[2],"-")) {
+            axis_path=argv[2];
+            axis_name=strrchr(axis_path,'/');
+            axis_name=axis_name ? axis_name+1 : axis_path;
+        }
+        preview_steps=argv+4;
+        return local_replay(api,argv[3],preview);
+    }
     if (argc==3 && !strcmp(argv[1],"--blacktide")) return blacktide_replay(api,argv[2]);
     if (argc==3 && !strcmp(argv[1],"--offline")) return offline_replay(api,argv[2]);
     if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay"))) {
