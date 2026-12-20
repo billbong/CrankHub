@@ -276,7 +276,7 @@ static void discover(void) {
 static struct {
     const SaveFiles *files;
     SaveBuild build;
-    unsigned best,peak;
+    unsigned best,peak,milestone;
     int create,pending;
 } progress;
 
@@ -287,19 +287,24 @@ static void bind_progress(void) {
     const SaveFiles *fs=pd_save_official(pd->file,&progress.build,
         paths[index]+sizeof "Cartridges/"-1,bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4);
     if (!fs) return;
-    SaveResult result=save_load(fs,&progress.build,&progress.best);
+    SaveResult result=save_progress(fs,&progress.build,&progress.best,&progress.milestone);
     if (result==SAVE_ERROR) {
         // The store rejects damaged records, conflicting builds and downgrades.
         if (!save_advance(fs,&progress.build) ||
-            save_load(fs,&progress.build,&progress.best)!=SAVE_OK) return;
+            save_progress(fs,&progress.build,&progress.best,&progress.milestone)!=SAVE_OK) return;
     }
+    session.game.lua.milestone=progress.milestone;
+    progress.peak=progress.best;
     progress.files=fs;
     progress.create=result==SAVE_MISSING;
 }
 
 static void checkpoint(void) {
-    if (!progress.files || progress.peak<=progress.best) return;
-    if (save_score(progress.files,&progress.build,progress.peak,progress.create)) {
+    if (!progress.files) return;
+    unsigned milestone=session.game.lua.milestone;
+    if (progress.peak<=progress.best && milestone<=progress.milestone) return;
+    if (save_checkpoint(progress.files,&progress.build,progress.peak,milestone,progress.create)) {
+        progress.milestone=milestone;
         progress.best=progress.peak;
         progress.create=0;
     } else pd->system->logToConsole("Could not save best score");

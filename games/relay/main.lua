@@ -6,7 +6,12 @@ local station, bearing, hold, score = 1, 0, 0, 0
 local dwell = 20
 local early = false
 
-local function update(angle, pressed)
+local unlocked = 0
+local function update(angle, pressed, dx, dy)
+    if milestone then unlocked = milestone() end
+    if dy == -1 and station == 1 and unlocked > 0 and unlocked <= 2 then
+        station, hold, early = unlocked + 1, 0, false
+    end
     bearing = angle
     local delta = (bearing - targets[station] + 180) % 360 - 180
     if delta < -widths[station] or delta > widths[station] then
@@ -22,6 +27,7 @@ local function update(angle, pressed)
         early = false
         score = score + 100
         if station == 3 then return 2, 6, score end
+        if milestone then unlocked = milestone(station) end
         station, hold = station + 1, 0
         return 0, 2, score
     end
@@ -62,6 +68,8 @@ local function draw()
     label(308, 158, hold == dwell and "A LOCK" or hold > 0 and "HOLD" or "TUNE", 2)
     if early then
         label(12, 215, hold == dwell and "FULL BARS   TAP A AGAIN" or "TOO SOON   WAIT FOR FULL BARS", 2)
+    elseif station == 1 and unlocked > 0 and unlocked <= 2 then
+        label(12, 215, "UP TO RESUME AT " .. names[unlocked + 1], 1)
     elseif score < 300 then
         label(12, 215, "CRANK TO ARC   HOLD   A TO LOCK", 1)
     end

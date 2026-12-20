@@ -2,7 +2,9 @@
 #include "crc32.h"
 #include <string.h>
 
-// Schema 1. All numeric fields are little endian. No native struct padding.
+// Schema 1: score only. Schema 2: 12-bit unlock above the 20-bit score.
+enum { SCORE_MASK=0xfffff, MAX_UNLOCK=4095 };
+// All numeric fields are little endian. No native struct padding.
 enum { PUB=4, ID=68, REV=84, DIGEST=88, BEST=152, CRC=156, SIZE=160 };
 typedef struct {
     char path[96];
@@ -42,9 +44,10 @@ static SaveResult fetch(const SaveFiles *fs,const SaveBuild *b,Record *r) {
     uint8_t *p=r->data;
     SaveResult result=fs->read(r->path,p,SIZE);
     if (result!=SAVE_OK) return result;
-    if (memcmp(p,"CHS\1",4) || get(p+CRC)!=crc32_bytes(p,CRC) ||
+    if (memcmp(p,"CHS",3) || (p[3]!=1 && p[3]!=2) ||
+        (p[3]==1 && get(p+BEST)>999999) || get(p+CRC)!=crc32_bytes(p,CRC) ||
         memcmp(p+PUB,b->publisher,64) || memcmp(p+ID,b->id,n+1) ||
-        !get(p+REV) || get(p+REV)>9999 || get(p+BEST)>999999) return SAVE_ERROR;
+        !get(p+REV) || get(p+REV)>9999 || (get(p+BEST)&SCORE_MASK)>999999) return SAVE_ERROR;
     return SAVE_OK;
 }
 
@@ -52,38 +55,54 @@ static int active(const Record *r,const SaveBuild *b) {
     return get(r->data+REV)==b->revision && !memcmp(r->data+DIGEST,b->digest,64);
 }
 
-SaveResult save_load(const SaveFiles *fs,const SaveBuild *b,unsigned *best) {
+SaveResult save_progress(const SaveFiles *fs,const SaveBuild *b,unsigned *best,unsigned *milestone) {
     Record r;
     SaveResult result=fetch(fs,b,&r);
     if (result!=SAVE_OK) return result;
     if (!active(&r,b)) return SAVE_ERROR;
-    *best=get(r.data+BEST);
+    *best=get(r.data+BEST)&SCORE_MASK;
+    *milestone=get(r.data+BEST)>>20;
     return SAVE_OK;
 }
 
-static int commit(const SaveFiles *fs,Record *r,const SaveBuild *b,unsigned best) {
+SaveResult save_load(const SaveFiles *fs,const SaveBuild *b,unsigned *best) {
+    unsigned milestone;
+    return save_progress(fs,b,best,&milestone);
+}
+
+static int commit(const SaveFiles *fs,Record *r,const SaveBuild *b,uint32_t packed) {
     const char *stage="Saves/pending.tmp";
     uint8_t check[SIZE],*p=r->data;
     memset(p,0,SIZE);
-    memcpy(p,"CHS\1",4);
+    memcpy(p,"CHS",3);
+    p[3]=packed>SCORE_MASK ? 2 : 1;
     memcpy(p+PUB,b->publisher,64);
     memcpy(p+ID,b->id,strlen(b->id));
     put(p+REV,b->revision);
     memcpy(p+DIGEST,b->digest,64);
-    put(p+BEST,best);
+    put(p+BEST,packed);
     put(p+CRC,crc32_bytes(p,CRC));
     return fs->write(stage,p,SIZE) && fs->read(stage,check,SIZE)==SAVE_OK &&
            !memcmp(check,p,SIZE) && fs->replace(stage,r->path);
 }
 
-int save_score(const SaveFiles *fs,const SaveBuild *b,unsigned best,int create) {
+int save_checkpoint(const SaveFiles *fs,const SaveBuild *b,unsigned best,unsigned milestone,int create) {
     Record r;
+    if (best>999999 || milestone>MAX_UNLOCK) return 0;
     SaveResult result=fetch(fs,b,&r);
-    if (best>999999) return 0;
     if (create) {
         if (result!=SAVE_MISSING) return 0;
-    } else if (result!=SAVE_OK || !active(&r,b) || best<get(r.data+BEST)) return 0;
-    return commit(fs,&r,b,best);
+    } else {
+        if (result!=SAVE_OK || !active(&r,b)) return 0;
+        uint32_t old=get(r.data+BEST);
+        if (best<(old&SCORE_MASK)) return 0;
+        if (milestone<(old>>20)) milestone=old>>20;
+    }
+    return commit(fs,&r,b,best | (uint32_t)milestone<<20);
+}
+
+int save_score(const SaveFiles *fs,const SaveBuild *b,unsigned best,int create) {
+    return save_checkpoint(fs,b,best,0,create);
 }
 
 int save_advance(const SaveFiles *fs,const SaveBuild *b) {

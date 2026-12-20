@@ -1,4 +1,4 @@
-"""Install two locally signed Ricochet revisions in a disposable SDK mock."""
+"""Install locally signed Ricochet and Relay revisions in a disposable SDK mock."""
 import json
 import os
 from pathlib import Path
@@ -93,3 +93,48 @@ with TemporaryDirectory() as tmp:
     play("updated")
     assert snapshot() == after
     print("Ricochet 1 -> failed update -> 2: one save, BEST 100 after restart")
+
+    # Repeat with a separate library. Relay 1 models a score-only Lua game.
+    storage = work / "relay-storage"
+    (storage / "Cartridges").mkdir(parents=True)
+    project = copytree("games/relay", work / "relay")
+    source = (project / "main.lua").read_text()
+    for rev in (1, 2, 3):
+        manifest = project / "game.json"
+        meta = json.loads(manifest.read_text())
+        meta["revision"] = rev
+        manifest.write_text(json.dumps(meta))
+        (project / "main.lua").write_text(("local milestone = nil\n" if rev == 1 else "") + source)
+        name, data = cartridge.build(project, allow_shared=False)
+        with patch.object(feed, "products", return_value=[(Path(name), data)]):
+            files, _ = feed.assemble(key)
+        folder = work / f"relay-{rev}" / "feed"
+        folder.mkdir(parents=True)
+        for filename, payload in files.items():
+            (folder / filename).write_bytes(payload)
+        run([installer, "--revision", storage, name], cwd=folder.parent, check=True)
+
+        def relay(stage):
+            run([root / "build/module", "--relay-save", device / "build/pdex.so",
+                 str(rev), stage], cwd=storage, check=True)
+            record, = (storage / "Saves").glob("*.sav")
+            saved = record.read_bytes()
+            assert len(saved) == 160
+            assert int.from_bytes(saved[84:88], "little") == rev
+            packed = int.from_bytes(saved[152:156], "little")
+            assert packed & 0xfffff == 100
+            return saved[3], packed >> 20
+
+        if rev == 1:
+            assert relay("first") == (1, 0)
+        elif rev == 2:
+            # Activate the new revision, then lose the milestone write on exit.
+            assert relay("short") == (1, 0)
+            assert relay("earn") == (2, 1)
+            assert relay("resume") == (2, 2)
+        else:
+            assert relay("base") == (2, 2)
+            (storage / "Evidence").rename(storage / "held")
+            unsigned = snapshot()
+            assert relay("legacy") == (2, 2)
+            assert snapshot() == unsigned

@@ -118,3 +118,4 @@ with TemporaryDirectory() as tmp:
     assert after.keys() == before.keys() and not (saves / "pending.tmp").exists()
     assert [name for name in after if after[name] != before[name]] == [beacon.name]
     print("Disk: short write and interrupted rename preserved both saves, Beacon 2 reopened at 37, Relay at 200")
+    run([binary, "--bounds"], cwd=device, check=True)

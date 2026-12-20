@@ -80,6 +80,7 @@ static void expect_digit(int x, int value) {
 
 static FILE *usb;
 static int offline,revision;
+static const char *relay_stage;
 static const char *axis_path, *axis_name;
 enum { RICOCHET_ONLY=2, MOONRUSH_ONLY };
 static int mounted, broken, opened, handles;
@@ -119,7 +120,8 @@ static SDFile *open_file(const char *file, FileOptions option) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
         if (offline) {
-            assert((revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
+            assert((relay_stage && !strncmp(file,"Cartridges/relay-",17)) ||
+                   (revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
                    !strcmp(file,"Cartridges/moonrush-1.crank") ||
                    !strcmp(file,"Cartridges/ricochet-1.crank"));
             usb=fopen(file,"rb");
@@ -952,6 +954,31 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         docked=0;
         tap(0);
     }
+    if (relay_stage) {
+        int resume=!strcmp(relay_stage,"resume");
+        int base=!strcmp(relay_stage,"base");
+        shorten=!strcmp(relay_stage,"short");
+        tap(0);
+        if (base) expect_prompt(12,215,"UP TO RESUME AT BASE",1);
+        else if (resume) expect_prompt(12,215,"UP TO RESUME AT SHIP",1);
+        else expect_prompt(12,215,"CRANK TO ARC   HOLD   A TO LOCK",1);
+        held=kButtonUp;
+        tap(kButtonUp);
+        held=0;
+        expect_prompt(334,12,"000",3);
+        degrees=base ? 356 : resume ? 225 : 90;
+        for (int tick=0;tick<20;tick++) tap(0);
+        expect_prompt(308,158,"A LOCK",2);
+        tap(kButtonA);
+        if (base) expect_prompt(201,111,"000100",2);
+        else expect_prompt(334,12,"100",3);
+        tap(kButtonB);
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles);
+        dlclose(lib);
+        printf("Relay %d %s: locked %s via menu\n",revision,relay_stage,base ? "BASE" : resume ? "SHIP" : "BUOY");
+        return 0;
+    }
     expect_prompt(148,130,"A LAUNCH",2);
     tap(0);
     tap(kButtonA);
@@ -1012,6 +1039,12 @@ int main(int argc,char **argv) {
         return local_replay(api,argv[3],preview);
     }
     if (argc==3 && !strcmp(argv[1],"--blacktide")) return blacktide_replay(api,argv[2]);
+    if (argc==5 && !strcmp(argv[1],"--relay-save")) {
+        revision=atoi(argv[3]);
+        relay_stage=argv[4];
+
+        return offline_replay(api,argv[2],revision>1 && strcmp(relay_stage,"legacy"));
+    }
     if (argc==4 && !strcmp(argv[1],"--revision")) {
         shorten=!strcmp(argv[3],"short-save");
         fail_rename=!strcmp(argv[3],"failed-rename");

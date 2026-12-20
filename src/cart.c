@@ -106,6 +106,23 @@ static const char *source(lua_State *L,void *data,size_t *len) {
     return *len ? chunk->data : NULL;
 }
 
+// A game can only advance its own in-memory unlock during update.
+// Persistence and publisher verification belong to the Hub.
+static int l_milestone(lua_State *L) {
+    void *ud;
+    lua_getallocf(L,&ud);
+    LuaMove *rt=ud;
+    if (!rt->updating) stop(L);
+    if (lua_gettop(L)) {
+        if (lua_gettop(L)!=1 || !lua_isinteger(L,1)) stop(L);
+        lua_Integer n=lua_tointeger(L,1);
+        if (n<0 || n>4095) stop(L);
+        if ((unsigned)n>rt->milestone) rt->milestone=(unsigned)n;
+    }
+    lua_pushinteger(L,rt->milestone);
+    return 1;
+}
+
 static int init(lua_State *L) {
     Chunk *chunk=lua_touserdata(L,1);
     lua_register(L,"line",l_line); lua_register(L,"rect",l_rect);
@@ -113,6 +130,7 @@ static int init(lua_State *L) {
     lua_register(L,"label",l_label); lua_register(L,"digits",l_digits);
     lua_register(L,"polar",l_polar); lua_register(L,"arc",l_arc);
     lua_register(L,"stamp",l_stamp);
+    lua_register(L,"milestone",l_milestone);
     if (lua_load(L,source,chunk,"game","t")!=LUA_OK) return lua_error(L);
     lua_pushvalue(L,2);
     lua_call(L,1,2);
@@ -155,7 +173,10 @@ int cart_tick(LuaMove *rt,float angle,int a,int dx,int dy,int *result,int *cue,i
     lua_pushinteger(L,dx);
     lua_pushinteger(L,dy);
     lua_sethook(L,timeout,LUA_MASKCOUNT,CART_STEPS);
-    if (lua_pcall(L,4,3,0)!=LUA_OK) return 0;
+    rt->updating=1;
+    int status=lua_pcall(L,4,3,0);
+    rt->updating=0;
+    if (status!=LUA_OK) return 0;
     if (!lua_isinteger(L,3) || !lua_isinteger(L,4) || !lua_isinteger(L,5)) return 0;
     lua_Integer r=lua_tointeger(L,3), c=lua_tointeger(L,4), s=lua_tointeger(L,5);
     lua_settop(L,2);

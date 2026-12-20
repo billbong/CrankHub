@@ -124,8 +124,10 @@ int session_frame(Session *s,Input in,uint8_t *pixels,Cue *sound) {
     if ((s->phase==WON || s->phase==LOST) && in.a) {
         GameId id=s->id;
         const Package *p=s->package;
+        unsigned milestone=p ? s->game.lua.milestone : 0;
         if (!session_close(s)) return 0;
         if (!(p ? session_package(s,p,in.ms) : session_start(s,id,in.ms))) return 0;
+        if (p) s->game.lua.milestone=milestone;
     }
     if (!advance(s,in,sound)) return 0;
     if (s->id==BLACKTIDE) {

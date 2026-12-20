@@ -7,7 +7,8 @@ typedef struct {
     size_t live, peak, limit;
     unsigned work;
     const uint8_t *stamp;
-    int drawing;
+    int drawing,updating;
+    unsigned milestone;
 } LuaMove;
 int lua_begin(LuaMove *rt, World *w, int batch);
 int lua_advance(LuaMove *rt, int crank);

@@ -21,6 +21,9 @@ typedef struct {
     int (*replace)(const char *,const char *);
 } SaveFiles;
 
+// Monotonic unlock, 0 = no milestone. Zero keeps the 0.9.0 wire format.
+SaveResult save_progress(const SaveFiles *,const SaveBuild *,unsigned *best,unsigned *milestone);
+int save_checkpoint(const SaveFiles *,const SaveBuild *,unsigned best,unsigned milestone,int create);
 SaveResult save_load(const SaveFiles *,const SaveBuild *,unsigned *best);
 // Creation is explicit. Updating a best score requires the active build.
 int save_score(const SaveFiles *,const SaveBuild *,unsigned best,int create);

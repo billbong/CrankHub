@@ -139,7 +139,12 @@ static void failures(void) {
 static void limits(void) {
     LuaMove rt;
     int r,c,s;
+    const char *unlock="return function() milestone(4095) return 0,0,milestone(1) end, function() end";
+    assert(cart_open(&rt,unlock,strlen(unlock),7));
+    assert(cart_tick(&rt,0,0,0,0,&r,&c,&s) && s==4095);
+    lua_end(&rt);
     const char *rejected[]={
+        "milestone(1) return function() end,function() end",
         "while true do end",
         "local s='12345678' for i=1,16 do s=s..s end",
         "rect(0,0,1,1,1)",
@@ -151,6 +156,9 @@ static void limits(void) {
         assert(rt.peak<=CART_HEAP && !rt.live && !rt.state);
     }
     const char *broken[]={
+        "return function() return 0,0,milestone(4096) end, function() end",
+        "return function() return 0,0,milestone(-1) end, function() end",
+        "return function() return 0,0,milestone(1.5) end, function() end",
         "return function() while true do end end, function() end",
         "return function() return 0,7,0 end, function() end",
         "return function() return 0,0,-1 end, function() end",
@@ -164,6 +172,7 @@ static void limits(void) {
         assert(!rt.live && rt.peak<=CART_HEAP);
     }
     const char *bad_draw[]={
+        "return function() end, function() milestone(1) end",
         "return function() end, function() while true do end end",
         "return function() end, function() arc(0/0,5,5,5) end",
         "return function() end, function() stamp(0,0,4) end",

@@ -43,7 +43,7 @@ make test
 
 The first command writes `build/skywire-1.crank`. The Make target builds all three samples. No Playdate SDK is needed for packing. Use [Skywire](../games/skywire/main.lua) as a small complete project. Its Lua and cover are both external to the PDX. [Moonrush](../games/moonrush/main.lua) supplies different rules to the common Moonshift source. The build tool concatenates trusted local project sources, so the resulting file is self-contained.
 
-Each trusted project supplies `game.json`, `main.lua` and a 32 × 16 monochrome `cover.txt` using dots and hashes. The optional shared path is read on the build host only. The package name is derived from the ID and positive integer revision. Keep distinct revisions as separate files while testing. Remove a superseded revision only after the new one works. Each revision has its own cabinet. No automatic rollback or save migration yet.
+Each trusted project supplies `game.json`, `main.lua` and a 32 × 16 monochrome `cover.txt` using dots and hashes. The optional shared path is read on the build host only. The package name is derived from the ID and positive integer revision. Keep distinct revisions as separate files while testing. Remove a superseded revision only after the new one works. Each revision has its own cabinet. Only verified official downloads qualify for persistent records and unlocks.
 
 ## Check startup before replacing a package
 
@@ -78,6 +78,8 @@ The [device](../device/main.c) collects up to six matching filenames on startup,
 The Lua chunk receives an integer seed and returns two Lua functions. The API has no Lua standard libraries, filesystem or networking handles. There is no bytecode or native code loader.
 
 - `update(angle, pressed, dx, dy)` runs at 50 fixed steps per second. Angle is clockwise from up, pressed is the A edge, and each D-pad axis ranges from −1 to 1. Return three integers for outcome (0 playing, 1 lost, 2 won), sound cue (0–6), and score (0–999999). B and docking belong to the hub.
+- During `update`, call `milestone()` for the highest unlock (initially 0) or `milestone(n)` to advance it. Both return the maximum so far. Use integers 0–4095 with stable meanings across revisions. Lower values have no effect. Calls outside update or invalid arguments stop the game. Guard with `if milestone then ... end` for older Hubs.
+- The Hub loads before the first update and saves improvements with the record at round end or clean exit. File access stays in the Hub. Without approved evidence the value is session-local. Games decide what an unlock enables. A milestone cannot store a changing inventory, position or arbitrary Lua state.
 - `draw()` receives a cleared 400 × 240 monochrome canvas. Use `line(x,y,x2,y2,white)`, `rect(x,y,w,h,white)`, `disc(x,y,r,white)`, `ring(x,y,r,white)`, `label(x,y,text,scale)`, `digits(x,y,value,width,scale)`, `arc(angle,halfWidth,radius,thickness)` and `stamp(x,y,scale)`. White is 1, black is 0. The stamp uses the cartridge's artwork. `polar(angle,radius)` returns a position around the screen center.
 - [Runtime limits](../src/cart.c) are 64 KiB of Lua allocator requests per state, a count hook at 25,000 Lua instructions for initialization and each update or draw call, and 300,000 estimated drawing work units per frame. The hook is not a wall-clock deadline. Native work, parser cost, stack and allocator overhead are separate. Protected call failures exit to the hub. No arbitrary third-party code should be accepted.
 
