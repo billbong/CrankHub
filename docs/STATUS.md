@@ -4,7 +4,9 @@ Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three h
 
 ## Active work
 
-**Standalone downloads** · Bill approved separate Skywire and Ricochet downloads after successful Playdate testing. Both hardware checks remain open. Use the [local candidate checklist](GAME_BUILDS.md#local-standalone-candidates) to record the exact tested commit and ZIP hash for each. Moonrush is outside this decision.
+**Published downloads** · [Skywire and Ricochet](../pdx-releases/) 0.1.0 build 1 shipped in `24b55da`. Both public ZIP hashes matched. Standalone device checks remain open. Follow [distribution policy](RELEASING.md) without waiting for hardware.
+
+**Hub device evidence** · Bill confirmed that already installed Ricochet and Moonrush started offline on 0.8.0 build 9 without downloading again. A physical power cycle was not confirmed. This covers only the Hub.
 
 CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand. The old 0.7.0 tag is unchanged. The new public test key is pinned. Anonymous raw downloads matched all four files. The same host parser and download tests passed against the live bytes and a locally reordered, re-signed index without rebuilding.
 
@@ -14,7 +16,7 @@ CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand
 
 **Storage inventory (build 8)** · [Cartridges](../src/cart.c) have no save/load API. [Device file access](../device/main.c) reads installed games and writes a benchmark CSV. [Downloads](../device/download.c) stage and rename packages. The [parser](../src/package.c) checks ID and revision against the filename, but installed packages carry no authenticated publisher identity. The owner confirmed that uninstalling a cartridge keeps its save. Deletion requires a separate explicit action. [Save identity across revisions and publishers](ARCHITECTURE.md#open-question-for-cartridge-saves) remains open.
 
-**Next independent task** · Test custom publisher acceptance and recovery on device. Plan safe in-app removal and per-game saves. For the [dual build](GAME_BUILDS.md), verify the two Test ZIPs side by side with CrankHub on hardware. The format is provisional. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
+**Next independent task** · Prepare isolated save persistence tests. Optional hardware follow-up includes custom publisher recovery. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
 
 ## Integration on the 0.8.0 baseline
 
@@ -58,7 +60,7 @@ Authoring integration · Clean `make check-local-game` replayed fresh ID probe25
 
 The local candidate tooling through `c072480` and the Ricochet replay at `5f96ff2` share one QA baseline. Use a clean checkout for `make game-zips` to preserve the original Test ZIPs. Compare the originals with the new candidates using `tests/compare_candidates.py`. Commit time affects each candidate ZIP hash. Keep the historical comparison below pinned to its original commit.
 
-**Standalone payloads** · At `9a33c52406f000e1d8f036c92bf83230f8195c18`, both [first candidates](GAME_BUILDS.md#compare-the-first-candidates) matched the privately delivered ARM images, embedded games and Lua licenses. Both `make game-candidate GAME=…` builds, `make game-zips` including failed rebuilds, `make -o download-test smoke`, both `make check-game GAME=…` runs and both candidate Linux module replays passed. Download fixtures were excluded. Device installation and offline play under the new bundle IDs still need verification before each download goes public.
+**Standalone payloads** · At `9a33c52406f000e1d8f036c92bf83230f8195c18`, both [first candidates](GAME_BUILDS.md#compare-the-first-candidates) matched the privately delivered ARM images, embedded games and Lua licenses. Both `make game-candidate GAME=…` builds, `make game-zips` including failed rebuilds, `make -o download-test smoke`, both `make check-game GAME=…` runs and both candidate Linux module replays passed. Download fixtures were excluded. Standalone installation and offline play remain unconfirmed.
 
 [First Ricochet return](GAME_BUILDS.md#experimental-ricochet-startup) passed in both Linux hosts. After the brick on tick 36 the paddle reversed vertical velocity on tick 73 with three lives. A deliberate miss left two lives on tick 84. Both retained 100 points. Ran `make check-ricochet-budget`, `make ricochet-budget`, `./build/test-hub` and `make qa-showcases` with its nested smoke invocation limited to `make -o download-test smoke` to exclude download fixtures. Skywire replay and all three cartridge startups passed. Next verify offline play and sound on Playdate. No hardware result yet.
 

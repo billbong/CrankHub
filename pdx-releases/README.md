@@ -1,6 +1,6 @@
 # Standalone Playdate games
 
-**Device test candidates · 0.1.0 build 1**
+**Published · 0.1.0 build 1**
 Playdate testing is pending. These games run independently of CrankHub.
 
 - [Download Skywire](https://raw.githubusercontent.com/billbong/CrankHub/main/pdx-releases/Skywire-0.1.0-1.zip)

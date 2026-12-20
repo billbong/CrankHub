@@ -31,6 +31,6 @@ The owner wants room for non-game apps using the same lifecycle. Keep the curren
 
 ## Keep the project on course
 
-CrankHub now has a local offline arcade. CrankBench remains the earlier benchmark app. GitHub Releases distribute the current installable builds. The hub can refresh the signed catalog branch over HTTPS. A continuously updated central feed remains future work. Keep releases and the in-hub catalog separate. Each benchmark should resolve a question about real games, and each engine feature should help a game or the library.
+CrankHub now has a local offline arcade. CrankBench remains the earlier benchmark app. GitHub Releases distribute the Hub. Standalone games ship in [pdx-releases](../pdx-releases/). The hub can refresh the signed catalog branch over HTTPS. A continuously updated central feed remains future work. Keep releases and the in-hub catalog separate. Each benchmark should resolve a question about real games, and each engine feature should help a game or the library.
 
 Read [STATUS](STATUS.md) for what exists today, [ROADMAP](ROADMAP.md) for milestones and [ARCHITECTURE](ARCHITECTURE.md) for technical boundaries. Update this document when the owner changes the goals.

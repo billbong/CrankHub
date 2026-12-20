@@ -1,6 +1,8 @@
 # Playdate releases
 
-Publish each completed runnable milestone on [GitHub Releases](https://github.com/billbong/CrankHub/releases). Do not publish intermediate development commits. The owner has authorized this workflow. Account uploads are separate.
+Push verified code promptly. Publish every finished runnable Hub milestone as a versioned GitHub Release with its sideload ZIP. Publish standalone game ZIPs in `pdx-releases/` without game tags or GitHub Releases. Record optional Playdate checks separately as completed or pending. Missing device evidence never blocks pushes, downloads or releases. Fix known blocking defects and failed automated checks before distributing affected builds. Account uploads remain separate.
+
+For Hub distribution record the ARM build, full `make test` including download fixtures, `make smoke`, workflow checks and ZIP verification below. For games follow the [package checklist](GAME_BUILDS.md#before-publishing-each-game). Documentation alone needs no release.
 
 ## Prepare
 

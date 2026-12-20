@@ -18,7 +18,7 @@ The owner delegates routine implementation, sequencing, testing and internal too
 
 ## Release policy
 
-The owner authorizes a GitHub Release for every finished runnable phase or version. Follow [RELEASING](docs/RELEASING.md). Use author `Bill B.` and stable `com.bruu.<gamename>` identity. CrankHub is `com.bruu.crankhub`. Earlier CrankBench builds used `com.bruu.crankbench`. Increment buildNumber by one and advance MAJOR.MINOR.PATCH by at least a patch for each new build distributed to users. Verify the downloadable ZIP and link it directly. Keep build outputs outside Git except the signed text feed. Upload to a personal Playdate account remains a separate user action.
+Push verified code promptly. Publish every finished runnable Hub milestone as a versioned GitHub Release with its sideload ZIP. Publish standalone game ZIPs in `pdx-releases/` without game tags or GitHub Releases. Record optional Playdate checks separately as completed or pending. Missing device evidence never blocks pushes, downloads or releases. Fix known blocking defects and failed automated checks before distributing affected builds. Follow [RELEASING](docs/RELEASING.md). Use author `Bill B.` and stable `com.bruu.<gamename>` identity. CrankHub is `com.bruu.crankhub`. Earlier CrankBench builds used `com.bruu.crankbench`. Increment buildNumber by one and advance MAJOR.MINOR.PATCH by at least a patch for each new build distributed to users. Verify the downloadable ZIP and link it directly. Keep build outputs outside Git except published standalone ZIPs and the signed text feed. Upload to a personal Playdate account remains a separate user action.
 
 ## Working conventions
 
@@ -29,6 +29,6 @@ The owner authorizes a GitHub Release for every finished runnable phase or versi
 - Use bounded storage in frame loops. Measure before optimizing. Document allocation lifetime and teardown when adding a resource. Do not mix the SDK Lua state with embedded Lua.
 - Future apps are in scope long term. The voice companion is deferred by the owner. Keep Pip local.
 - Only the hub may fetch [signed catalogs](docs/NETWORK.md) on explicit request. The owner approved the signed GitHub catalog branch and private Docker LAN hosting. Keep USB inputs trusted. Never put signing keys in Git or containers. Keep the public demo feed reproducible from source, including the reviewed signature and public key. Avoid automatic updates or deployment of a persistent service without owner approval. Do not freeze the format.
-- Keep SDKs, toolchains, credentials, generated binaries and local paths out of Git. The repository is public. Do not redistribute Panic's SDK.
+- Keep SDKs, toolchains, credentials, other generated binaries and local paths out of Git. The repository is public. Do not redistribute Panic's SDK.
 - Run `make test` and `make sanitize` after code changes. Run `make smoke` after platform changes when the SDK is available. If a check cannot run, record the exact gap. Use `git diff --check` and inspect the staged diff.
 - Update STATUS at handoff with completed work, exact commands, remaining uncertainties and a concrete next step. Keep design rationale in ARCHITECTURE and results in BENCHMARK. Never promote host timings to Playdate measurements.

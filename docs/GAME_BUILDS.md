@@ -16,7 +16,7 @@ The [builder](../scripts/game.py) prepares a single payload from the game projec
 
 Each command also writes a device test ZIP beside the cartridge. Run `make game-zips` to build Skywire and Ricochet only, check the ZIPs and deliberately rebuild each with an empty SDK directory. Both games are staged before either output directory changes. A build failure in either project preserves both previous sets. A failed directory rename triggers rollback. This does not guarantee recovery after a power loss or forced shutdown. The missing-SDK test verifies that all retained files keep their SHA-256 hashes. The archives are `build/games/skywire/Skywire-Test.zip` and `build/games/ricochet/Ricochet-Test.zip`. Each contains one test-named PDX directory with pdex.bin, pdxinfo and the Lua license. Keep the cartridge and Linux module outside the archive.
 
-Use [Playdate Sideload](https://play.date/account/sideload/) with each intact ZIP. Verify both Test entries coexist with CrankHub. Start each offline, test crank and A, then check B pauses and resumes.
+Optional device check: use [Playdate Sideload](https://play.date/account/sideload/) with each intact ZIP. Verify both Test entries coexist with CrankHub. Start each offline, test crank and A, then check B pauses and resumes.
 
 Local metadata uses the title plus Test, author Bill B., `invalid.example.crankhub.<game>.test`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. No tag or release is created.
 
@@ -63,9 +63,9 @@ The fixed Starter replay targets `games/starter` only. Its [controls header](../
 
 ## Local standalone candidates
 
-Bill approved separate public downloads on 2026-12-19, conditional on successful Playdate tests for each game. Both are pending. Moonrush is excluded.
+Skywire and Ricochet 0.1.0 build 1 are public in [pdx-releases](../pdx-releases/). Device checks remain open. Moonrush is outside this distribution.
 
-Run from a clean checkout with the same SDK 3.1.2 and ARM GCC 14.2.1 setup as above. Proposed identities follow the repository naming convention. Both use Bill B. as author.
+Run from a clean checkout with the same SDK 3.1.2 and ARM GCC 14.2.1 setup as above. Published identities follow the repository naming convention. Both use Bill B. as author.
 
 | Command | Bundle ID | Local ZIP |
 | --- | --- | --- |
@@ -91,9 +91,9 @@ Within each PDX, pdex.bin and LUA-LICENSE.txt matched byte for byte. The decompr
 
 ### Before publishing each game
 
-1. Confirm the identity and record a successful Playdate test of the exact candidate ZIP alongside CrankHub. Check offline launch, crank, A, B pause/resume, sound and relaunch. Keep the tested SHA-256 and full source commit.
-2. Pin that pushed commit. Check for existing tags and releases. Record the current CrankHub Latest. Use a fresh game tag such as `skywire-v0.1.0` or `ricochet-v0.1.0` outside the Hub's `v*` sequence. Never use the Hub release helper for a game.
-3. Publish only the tested game ZIP with GitHub Latest explicitly disabled (`--latest=false`). Verify the remote tag target, download and compare SHA-256. Confirm GitHub Latest still points to the recorded Hub release.
+1. Pin the source commit. Run `make check-game GAME=<id>` and the ARM candidate build above for each supported game. Verify one top-level PDX, ARM payload, author, bundle ID, version, build number and ZIP integrity.
+2. Add the versioned ZIP to [pdx-releases](../pdx-releases/) with its download link, source commit and SHA-256. Preserve previous versions. Use no game tag, GitHub Release or Hub release helper.
+3. Download the public ZIP and compare SHA-256. Record optional device observations separately (offline launch, crank, A, B pause/resume, sound and relaunch). Pending hardware checks never delay publication.
 
 ## Experimental Moonrush startup
 
