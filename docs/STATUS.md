@@ -28,6 +28,8 @@ The [workspace ARM setup](../device/README.md#workspace-only-arm-tools-on-debian
 
 ## Verification
 
+[Relay](GAME_BUILDS.md#relay) · `make local-game GAME=relay` built a 1940-byte cartridge and local ARM PDX. `make check-relay` verified three locks, ALL CLEAR at 300 points and a new first lock after retry in the hub and direct Linux modules. The decompressed ARM image contained the exact cartridge. `make check-local-game`, `make check-local-dpad` and the regular and ASan/UBSan hub tests after `make cartridges` passed. Next check exact arc boundaries. No device or download tests.
+
 Integration of 7fc6a9e and cfb11c0 · Clean `make check-local-dpad`, `make check-local-game`, Starter, `make lua-memory-pdx` with the Linux `--lua-memory` replay, hub ASan/UBSan, `make qa-showcases` and `make game-zips` passed. Smoke used `-o download-test`. The normal ARM hub matched the reference byte for byte and contained no diagnostic markers. Both standalone ARM images matched the private 0.1.0 build 1 candidates. Vertical input remains local-project-only and Lua logging requires the separate diagnostic build. Device tests remain open.
 
 [Local vertical input](GAME_BUILDS.md#vertical-input-check) · On a54a308 the new replay passed in the hub and failed on direct Up. With local-only dy enabled, `make check-local-dpad` passed both Linux paths, B navigation and ARM payload validation. `make check-local-game`, `make check-starter`, `make game GAME=starter` with the packaged direct replay, `./build/test-hub` and `make qa-showcases` passed. Nested smoke ran as `make -o download-test smoke`. No physical device or download tests. Next check the second Beacon target.

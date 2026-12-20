@@ -163,3 +163,8 @@ check-local-dpad: device module-runner
 .PHONY: lua-memory-pdx
 lua-memory-pdx:
 	@MAKEFLAGS=-s python3 scripts/lua_memory.py
+
+.PHONY: check-relay
+check-relay: device module-runner
+	$(MAKE) local-game GAME=relay
+	./build/module --relay build/local/relay/relay-1.crank build/local/relay/Relay.pdx/pdex.so

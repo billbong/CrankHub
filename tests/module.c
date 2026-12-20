@@ -532,6 +532,45 @@ static int bearing_steps(void) {
     return 1;
 }
 
+static int relay_steps(void) {
+    degrees=0;
+    tap(0);
+    tap(kButtonA);
+    expect_prompt(334,12,"000",3);
+    assert(last_note.hz==110);
+    degrees=90;
+    for (int i=0;i<18;i++) tap(0);
+    tap(kButtonA); // One tick too early.
+    expect_prompt(308,158,"HOLD",2);
+    degrees=110;
+    tap(0);
+    expect_prompt(308,158,"TUNE",2);
+
+    const int bearings[]={90,225,356,90}; // Cross north, then replay the first lock.
+    const char *scores[]={"100","200","300","100"};
+    for (int i=0;i<4;i++) {
+        degrees=bearings[i];
+        for (int tick=0;tick<19;tick++) tap(0);
+        expect_prompt(308,158,"HOLD",2);
+        tap(0);
+        expect_prompt(308,158,"A LOCK",2);
+        tap(kButtonA);
+        expect_prompt(334,12,scores[i],3);
+        assert(last_note.hz==(i==2 ? 1047 : 587));
+        if (i==2) {
+            expect_prompt(-1,78,"ALL CLEAR",3);
+            expect_prompt(201,111,"000300",2);
+            tap(0);
+            tap(kButtonA);
+            expect_prompt(334,12,"000",3);
+            expect_prompt(308,158,"TUNE",2);
+        }
+    }
+    printf("%s Relay: early press, reset, three locks, 300 points, retry and first lock passed\n",
+           axis_path ? "Hub" : "Direct");
+    return 1;
+}
+
 static int vertical_steps(void) {
     // The Lua probe draws dy + 1. Repeat held Up with no new press edge.
     const PDButtons buttons[]={kButtonUp,kButtonUp,kButtonDown,0,kButtonUp|kButtonDown};
@@ -731,13 +770,14 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
-    if (argc==4 && !strcmp(argv[1],"--dpad")) {
+    if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay"))) {
+        int (*steps)(void)=!strcmp(argv[1],"--relay") ? relay_steps : vertical_steps;
         axis_path=argv[2];
         axis_name=strrchr(axis_path,'/');
         axis_name=axis_name ? axis_name+1 : axis_path;
-        if (local_replay(api,"device/CrankHub.pdx/pdex.so",vertical_steps)) return 1;
+        if (local_replay(api,"device/CrankHub.pdx/pdex.so",steps)) return 1;
         axis_path=NULL;
-        return local_replay(api,argv[3],vertical_steps);
+        return local_replay(api,argv[3],steps);
     }
     if (argc==3 && !strcmp(argv[1],"--starter")) return local_replay(api,argv[2],starter_steps);
     if (argc==3 && !strcmp(argv[1],"--bearing")) return local_replay(api,argv[2],bearing_steps);

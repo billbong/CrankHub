@@ -35,7 +35,13 @@ For your own trusted project, create `games/<id>/` with [game.json, cover.txt an
 
 The second command copies Beacon under a fresh ID, invokes the same build and checks the exact cartridge inside the decompressed ARM payload (SDK 3.1.2). A Linux mock then tests a miss at 0°, a lock at 90°, the rendered score, sound call and pause hint. The test then changes the target rotation from 137° to 113°, requires a different cartridge and ARM binary, and checks the updated payload and replay again. Finally it replaces the temporary Lua with an invalid return value. Startup must fail and the entire previous output set must remain byte-identical. This fixture checks the first lock and does not exercise the second target, vertical D-pad input or physical hardware. The temporary copy and its generated outputs are removed. Neither command changes the standard batches or release candidates.
 
-### Vertical input check
+### Relay
+
+[Relay](../games/relay/main.lua) keeps Beacon's teaching example separate. Turn the crank to the bright arc for BUOY, SHIP and BASE. Hold inside the arc for 20 simulation ticks until all five bars fill and A LOCK appears. Tap A for 100 points. Leaving the arc clears the current hold. After three locks press A on ALL CLEAR to retry.
+
+Run `make local-game GAME=relay` for `build/local/relay/relay-1.crank`, `Relay.pdx` and `Relay-Test.zip` in the same directory. Run `make check-relay` to rebuild and replay both Linux modules. The test checks an early press, interrupted hold, 90°, 225° and 356° (inside the final arc across north), sound calls, 300 points and a new lock after retry. The ARM image is built but only the Linux modules execute. Relay stays outside standard batches and release candidates.
+
+## Vertical input check
 
 Run `make check-local-dpad` with the same SDK setup. A temporary project draws the digit dy + 1. The Linux SDK mock loads the cartridge through the hub library and the same payload through the direct module without file access. It checks 0, 0, 2, 1, 1 for Up, held Up, Down, release and simultaneous Up/Down. B must return to the hub library and allow relaunch. In direct mode B pauses and resumes, then Down must work again. The test checks the embedded ARM bytes but executes the Linux builds. Simultaneous buttons are synthetic. Only `make local-game` enables the new axis in the direct host. Fixed fixtures keep their prior controls.
 
