@@ -4,6 +4,8 @@ Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three h
 
 ## Active work
 
+**Hub 0.8.1 build 10** · Maintenance build with the same default gameplay as 0.8.0. Local `make test`, `make sanitize`, `make smoke` (including download fixtures), `make check-offline` (two installed games in a fresh Linux process) and `make package` passed. No save migration. Hardware unverified.
+
 **Published downloads** · [Skywire and Ricochet](../pdx-releases/) 0.1.0 build 1 shipped in `24b55da`. Both public ZIP hashes matched. Standalone device checks remain open. Follow [distribution policy](RELEASING.md) without waiting for hardware.
 
 **Hub device evidence** · Bill confirmed that already installed Ricochet and Moonrush started offline on 0.8.0 build 9 without downloading again. A physical power cycle was not confirmed. This covers only the Hub.
