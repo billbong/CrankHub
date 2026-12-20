@@ -1,15 +1,13 @@
-// Host model only. No game API, persistent records or device file operations.
+#define _POSIX_C_SOURCE 200809L
+#include <errno.h>
+#include <unistd.h>
+#include "save.h"
 #include "feed.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
-typedef struct {
-    uint8_t publisher[64]; // Full canonical public key hex accepted by feed_parse.
-    char id[16];
-    unsigned revision;
-    uint8_t digest[64];
-} Build;
+typedef SaveBuild Build;
 
 typedef struct {
     Build active;
@@ -128,10 +126,66 @@ static void offline(int allowed) {
     assert(slots[0].best==37 && visible(slots,2,&other)==slots+1 && slots[1].best==200);
 }
 
+// POSIX adapter for disposable host storage only.
+static SaveResult read_record(const char *path,uint8_t *bytes,size_t size) {
+    FILE *f=fopen(path,"rb");
+    if (!f) return errno==ENOENT ? SAVE_MISSING : SAVE_ERROR;
+    int exact=fread(bytes,1,size,f)==size && fgetc(f)==EOF && !ferror(f);
+    return fclose(f)==0 && exact ? SAVE_OK : SAVE_ERROR;
+}
+
+static int shorten,interrupt;
+static int stage_record(const char *path,const uint8_t *bytes,size_t size) {
+    FILE *f=fopen(path,"wb");
+    if (!f) return 0;
+    size_t n=fwrite(bytes,1,size-shorten,f);
+    int ok=fflush(f)==0 && fsync(fileno(f))==0;
+    return fclose(f)==0 && ok && n==size;
+}
+
+static int replace_record(const char *stage,const char *path) {
+    if (interrupt) _exit(42);
+    return rename(stage,path)==0;
+}
+
+static const SaveFiles files={read_record,stage_record,replace_record};
+
+static void persistent(const char *mode) {
+    Build old={0},next={0},other={0};
+    unsigned best=0;
+    assert(reopen(&old,"beacon-1.crank") && reopen(&other,"relay-1.crank"));
+    if (!strcmp(mode,"--seed")) {
+        assert(save_score(&files,&old,12,1) && save_score(&files,&old,37,0));
+        assert(save_score(&files,&other,200,1));
+        return;
+    }
+    assert(save_load(&files,&other,&best)==SAVE_OK && best==200);
+    if (!strcmp(mode,"--bad-record")) {
+        assert(save_load(&files,&old,&best)==SAVE_ERROR);
+        assert(!save_score(&files,&old,0,1));
+        return;
+    }
+    assert(reopen(&next,"beacon-2.crank"));
+    if (!strcmp(mode,"--reloaded")) {
+        assert(save_load(&files,&next,&best)==SAVE_OK && best==37);
+        assert(save_load(&files,&old,&best)==SAVE_ERROR);
+        assert(!save_score(&files,&old,99,0) && !save_advance(&files,&old));
+        return;
+    }
+    assert(save_load(&files,&old,&best)==SAVE_OK && best==37);
+    assert(save_load(&files,&next,&best)==SAVE_ERROR);
+    assert(!save_score(&files,&next,0,1));
+    shorten=!strcmp(mode,"--short");
+    interrupt=!strcmp(mode,"--interrupt");
+    assert(shorten || interrupt || !strcmp(mode,"--advance"));
+    assert(save_advance(&files,&next)==!shorten);
+}
+
 int main(int argc,char **argv) {
     if (argc==2) {
-        assert(!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--denied"));
-        offline(!strcmp(argv[1],"--offline"));
+        if (!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--denied"))
+            offline(!strcmp(argv[1],"--offline"));
+        else persistent(argv[1]);
         return 0;
     }
     assert(argc==1);

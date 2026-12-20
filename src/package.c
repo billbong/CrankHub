@@ -1,18 +1,9 @@
 #include "package.h"
+#include "crc32.h"
 #include <string.h>
 
 static uint32_t u32(const uint8_t *p) {
     return p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
-}
-
-// CRC-32 detects incomplete copies. It does not authenticate a publisher.
-static uint32_t crc32_bytes(const uint8_t *data,size_t size) {
-    uint32_t crc=UINT32_MAX;
-    for (size_t i=0;i<size;i++) {
-        crc^=data[i];
-        for (int j=0;j<8;j++) crc=(crc>>1)^((crc&1) ? 0xedb88320u : 0u);
-    }
-    return ~crc;
 }
 
 static int lower(char c) { return c>='a' && c<='z'; }

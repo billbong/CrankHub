@@ -4,7 +4,9 @@ Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three h
 
 ## Active work
 
-**Post-release integration** · Combined 8561d0d and 47aeb0e on d485bca. Passed `make check-preview`, `make check-saves`, `make test`, `make check-offline`, `make smoke` with download fixtures, `make sanitize` and `make package`. No change to the shipping Hub or standalone ZIPs. Progress remains in test memory only.
+**Internal file storage** · `make check-saves` now exercises [save.c](../src/save.c) with disposable POSIX files and freshly reverified builds. A fresh process reopened Beacon 2 at 37 after advancing from Beacon 1. Relay remained at 200. A damaged record blocked recreation. A 159-byte short write and process exit after readback but before rename left both active files byte-identical. Run also with `make check-saves CC='cc -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'`. Regular `make test`, `make check-offline`, `make smoke`, `make sanitize` and standalone ARM compilation of save.c passed. No Playdate filesystem adapter, normal game progress capture or coordinated installer commit yet.
+
+**Post-release integration** · Combined 8561d0d and 47aeb0e on d485bca. Passed `make check-preview`, `make check-saves`, `make test`, `make check-offline`, `make smoke` with download fixtures, `make sanitize` and `make package`. No change to the shipping Hub or standalone ZIPs. At that integration progress was still in memory only.
 
 [Local input preview](GAME_BUILDS.md#local-input-preview) · `make check-preview` replayed a fresh project ID in both Linux hosts. The documented Beacon example produced ten PBMs and an event log. The 90-degree lock triggered one 587 Hz call per host. B returned to the library or paused direct play. Seven invalid sequences were rejected. `make check-local-game`, `make check-local-dpad`, `make check-relay`, regular and ASan/UBSan hub tests passed. No device, feed or download tests. Next check Beacon's second bearing.
 
@@ -22,7 +24,7 @@ CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand
 
 **Storage inventory (build 8)** · [Cartridges](../src/cart.c) have no save/load API. [Device file access](../device/main.c) reads installed games and writes a benchmark CSV. [Downloads](../device/download.c) stage and rename packages. The [parser](../src/package.c) checks ID and revision against the filename, but installed packages carry no authenticated publisher identity. The owner confirmed that uninstalling a cartridge keeps its save. Deletion requires a separate explicit action. Bill chose [central migration](ARCHITECTURE.md#cartridge-save-continuity) to the newest successfully activated revision with one active save per verified game. Durable publisher evidence and storage remain to be implemented.
 
-**Next independent task** · Test interrupted activation of the package and signed evidence in temporary storage before implementing persistent saves. Optional hardware follow-up includes custom publisher recovery. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
+**Next independent task** · Test interrupted activation of the package and signed evidence in temporary storage together with save activation. Keep the last verified combination recoverable after restart. Optional hardware follow-up includes custom publisher recovery. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
 
 ## Integration on the 0.8.0 baseline
 

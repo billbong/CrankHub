@@ -1,0 +1,29 @@
+#ifndef HUB_SAVE_H
+#define HUB_SAVE_H
+#include <stdint.h>
+#include <stddef.h>
+
+// Internal only. Caller supplies a verified package and approved publisher.
+typedef struct {
+    uint8_t publisher[64]; // canonical lowercase hex
+    char id[16];
+    unsigned revision;
+    uint8_t digest[64];
+} SaveBuild;
+
+typedef enum { SAVE_ERROR=-1, SAVE_MISSING=0, SAVE_OK=1 } SaveResult;
+
+// Single writer. Read requires an exact size. Missing means confirmed absent.
+// Write must flush and close. Replace must atomically rename or leave old intact.
+typedef struct {
+    SaveResult (*read)(const char *,uint8_t *,size_t);
+    int (*write)(const char *,const uint8_t *,size_t);
+    int (*replace)(const char *,const char *);
+} SaveFiles;
+
+SaveResult save_load(const SaveFiles *,const SaveBuild *,unsigned *best);
+// Creation is explicit. Updating a best score requires the active build.
+int save_score(const SaveFiles *,const SaveBuild *,unsigned best,int create);
+// Move an existing score to a strictly newer verified revision.
+int save_advance(const SaveFiles *,const SaveBuild *);
+#endif

@@ -92,7 +92,7 @@ catalog:
 
 MONO := third_party/monocypher
 FEED_SRC := src/package.c src/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c
-build/test-feed: tests/feed.c $(FEED_SRC) src/feed.h src/feed_key.inc src/package.h Makefile
+build/test-feed: tests/feed.c $(FEED_SRC) src/feed.h src/feed_key.inc src/package.h src/crc32.h Makefile
 	@mkdir -p build
 	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/feed.c $(FEED_SRC) -o $@
 
@@ -193,5 +193,5 @@ check-preview: device module-runner build/test-hub build/waves.inc build/moon.in
 .PHONY: check-saves
 check-saves:
 	@mkdir -p build
-	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/save.c $(FEED_SRC) -o build/save-test
+	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/save.c src/save.c $(FEED_SRC) -o build/save-test
 	PYTHONPATH=scripts python3 tests/save_fixture.py

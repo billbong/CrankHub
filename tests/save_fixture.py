@@ -79,3 +79,32 @@ with TemporaryDirectory() as tmp:
     proof.write_bytes(original)
     run([binary, "--offline"], cwd=device, check=True)
     print("Fresh processes: Beacon revisions linked, Relay separate, missing/wrong proof denied, restored proof accepted")
+
+    saves = device / "Saves"
+    saves.mkdir()
+
+    def records():
+        return {p.name: p.read_bytes() for p in saves.glob("*.sav")}
+
+    run([binary, "--seed"], cwd=device, check=True)
+    before = records()
+    assert len(before) == 2 and all(len(data) == 160 for data in before.values())
+    beacon = next(saves.glob("*-beacon.sav"))
+    damaged = bytearray(before[beacon.name])
+    damaged[152] ^= 1
+    beacon.write_bytes(damaged)
+    run([binary, "--bad-record"], cwd=device, check=True)
+    assert beacon.read_bytes() == damaged
+    beacon.write_bytes(before[beacon.name])
+
+    run([binary, "--short"], cwd=device, check=True)
+    assert records() == before and (saves / "pending.tmp").stat().st_size == 159
+    stopped = run([binary, "--interrupt"], cwd=device)
+    assert stopped.returncode == 42 and records() == before
+    assert (saves / "pending.tmp").stat().st_size == 160
+    run([binary, "--advance"], cwd=device, check=True)
+    run([binary, "--reloaded"], cwd=device, check=True)
+    after = records()
+    assert after.keys() == before.keys() and not (saves / "pending.tmp").exists()
+    assert [name for name in after if after[name] != before[name]] == [beacon.name]
+    print("Disk: short write and interrupted rename preserved both saves, Beacon 2 reopened at 37, Relay at 200")
