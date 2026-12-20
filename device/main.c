@@ -277,7 +277,7 @@ static struct {
     const SaveFiles *files;
     SaveBuild build;
     unsigned best,peak,milestone;
-    int create,pending,warning;
+    int create,pending,warning,recovered,retry;
 } progress;
 
 // Bind only after Lua has initialized and rendered a successful first frame.
@@ -290,15 +290,12 @@ static void bind_progress(void) {
         if (progress.build.revision) progress.warning=150;
         return;
     }
-    SaveResult result=save_progress(fs,&progress.build,&progress.best,&progress.milestone);
+    SaveResult result=save_activate(fs,&progress.build,&progress.best,&progress.milestone);
     if (result==SAVE_ERROR) {
-        // The store rejects damaged records, conflicting builds and downgrades.
-        if (!save_advance(fs,&progress.build) ||
-            save_progress(fs,&progress.build,&progress.best,&progress.milestone)!=SAVE_OK) {
-            progress.warning=150;
-            return;
-        }
+        progress.warning=150;
+        return;
     }
+    if (result==SAVE_RECOVERED) progress.recovered=150;
     session.game.lua.milestone=progress.milestone;
     progress.peak=progress.best;
     progress.files=fs;
@@ -313,9 +310,10 @@ static void checkpoint(void) {
         progress.milestone=milestone;
         progress.best=progress.peak;
         progress.create=0;
-        progress.warning=0;
+        progress.warning=progress.retry=0;
     } else {
         progress.warning=150;
+        progress.retry=1;
         pd->system->logToConsole("Could not save progress");
     }
 }
@@ -365,7 +363,13 @@ static void leave(int error) {
         int cartridge=session.package!=NULL;
         if (cartridge) memory_sample("exit");
 #endif
-        if (!error) checkpoint();
+        if (!error) {
+            // A result checkpoint already gets its retry here. A first write
+            // on clean exit gets one more attempt before teardown.
+            int retry=progress.retry;
+            checkpoint();
+            if (!retry && progress.retry) checkpoint();
+        }
         if (!session_close(&session)) pd->system->error("Lua allocation imbalance");
 #ifdef HUB_LUA_MEMORY
         else if (cartridge) pd->system->logToConsole("cart-lua closed live_bytes=0");
@@ -478,6 +482,10 @@ static int update(void *ud) {
         progress.warning--;
         box(98,181,204,22,0);
         text(105,185,"SAVE UNAVAILABLE",2,1);
+    } else if (progress.recovered && view==GAME) {
+        progress.recovered--;
+        box(44,181,312,22,0);
+        centered(185,"BACKUP KEPT   NEW SAVE",2,1);
     }
     pd->graphics->markUpdatedRows(0,HEIGHT-1);
     return 1;
@@ -500,6 +508,7 @@ int eventHandler(PlaydateAPI *api, PDSystemEvent event, uint32_t arg) {
         pd->system->logToConsole("cart-lua idle no-session");
 #endif
     } else if (event==kEventResume || event==kEventUnlock) {
+        if (view==GAME && progress.retry) checkpoint();
         session_resume(&session);
         arcade.tracking=0;
         arcade.turn=0;

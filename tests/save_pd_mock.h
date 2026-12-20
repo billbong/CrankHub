@@ -55,7 +55,7 @@ static int pd_close(SDFile *f) { return fclose(f); }
 static int pd_flush(SDFile *f) { return fail_flush || pd_full(SPACE_FLUSH) ? -1 : fflush(f); }
 static int pd_mkdir(const char *name) { return mkdir(name,0700); }
 static int pd_rename(const char *from,const char *to) {
-    if (interrupt) _exit(42);
+    if (interrupt && !--interrupt) _exit(42);
     return fail_rename || pd_full(SPACE_RENAME) ? -1 : rename(from,to);
 }
 

@@ -1,6 +1,6 @@
-# Wi-Fi downloads · 0.12.0
+# Wi-Fi downloads · 0.13.0
 
-Install [CrankHub-0.12.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.12.0/CrankHub-0.12.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
+Install [CrankHub-0.13.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.13.0/CrankHub-0.13.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
 
 ## Sources
 
@@ -26,7 +26,7 @@ Build 14 checks the shared game allowance before fetching a package and again be
 Use a host with Git, Docker Engine and Compose v2 on the same LAN as the Playdate. No Playdate SDK is needed. From a new checkout run
 
 ```sh
-git clone --branch v0.12.0 --depth 1 https://github.com/billbong/CrankHub.git
+git clone --branch v0.13.0 --depth 1 https://github.com/billbong/CrankHub.git
 cd CrankHub
 docker compose up -d --build --wait
 curl -fsS http://127.0.0.1:8080/feed/index.txt

@@ -80,7 +80,7 @@ static void expect_digit(int x, int value) {
 
 static FILE *usb;
 static int offline,revision;
-static const char *relay_stage;
+static const char *relay_stage,*recovery;
 static const char *axis_path, *axis_name;
 enum { RICOCHET_ONLY=2, TEMPO_ONLY };
 static int mounted, broken, opened, handles;
@@ -910,13 +910,34 @@ static int blacktide_replay(PlaydateAPI api,const char *direct) {
     return 0;
 }
 
+static int save_reads,renames;
+static int fault(const char *name) {
+    return recovery && !strcmp(recovery,name);
+}
+
+static int offline_rename(const char *from,const char *to) {
+    renames++;
+    if ((fault("reset-fail") && !strstr(to,".bak")) || (fault("exit-retry") && renames==1)) return -1;
+    return pd_rename(from,to);
+}
+
 static SDFile *offline_open(const char *name,FileOptions mode) {
     if (!strncmp(name,"Saves/",6)) assert(access("Evidence",F_OK)==0);
     if (!strncmp(name,"Cartridges/",11)) return open_file(name,mode);
+    if (mode==kFileReadData && strstr(name,".sav") && !strstr(name,".bak")) {
+        save_reads++;
+        if (fault("read-error") || (fault("late-read") && save_reads==3)) return NULL;
+    }
+    if (fault("backup-read") && strstr(name,".bak")) return NULL;
     return pd_open(name,mode);
 }
 static int offline_read(SDFile *f,void *bytes,unsigned n) {
-    return f==usb ? read_game(f,bytes,n) : pd_read(f,bytes,n);
+    if (f==usb) return read_game(f,bytes,n);
+    int count=pd_read(f,bytes,n);
+    // One successful-looking read returns a bad CRC from a healthy file.
+    if (fault("unstable") && save_reads==1 && count>0 && ftell(f)==160)
+        ((uint8_t *)bytes)[count-1]^=1;
+    return count;
 }
 static int offline_close(SDFile *f) {
     return f==usb ? close_file(f) : pd_close(f);
@@ -931,6 +952,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     api.network=&network;
     struct playdate_file disk=mock;
     disk.open=offline_open;
+    disk.rename=offline_rename;
     disk.read=offline_read;
     disk.close=offline_close;
     disk.listfiles=offline_list;
@@ -948,6 +970,21 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     if (!revision) tap(kButtonLeft); // Ricochet sorts before Skywire.
     tap(kButtonA);
     assert(live && opened==count+1);
+    if (recovery && !fault("exit-retry")) {
+        if (fault("reset") || fault("empty")) {
+            if (fault("reset")) expect_prompt(-1,185,"BACKUP KEPT   NEW SAVE",2);
+            docked=1;
+            tap(0);
+            expect_prompt(198,133,"000000",1);
+        } else {
+            expect_prompt(105,185,"SAVE UNAVAILABLE",2);
+        }
+        tap(kButtonB);
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles);
+        dlclose(lib);
+        return 0;
+    }
     if (shorten || fail_rename) expect_prompt(105,185,"SAVE UNAVAILABLE",2);
     if (records) {
         docked=1;
@@ -957,7 +994,8 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         tap(0);
     }
     if (relay_stage) {
-        int retry=!strcmp(relay_stage,"retry");
+        int resumed=!strcmp(relay_stage,"wake");
+        int retry=resumed || !strcmp(relay_stage,"retry");
         int win=retry || !strcmp(relay_stage,"full") || !strcmp(relay_stage,"win");
         int resume=win || !strcmp(relay_stage,"resume");
         int base=!strcmp(relay_stage,"base") || !strcmp(relay_stage,"restored");
@@ -986,7 +1024,12 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             if (full_at) {
                 assert(space_errors==1);
                 expect_prompt(105,185,"SAVE UNAVAILABLE",2);
-                if (retry) full_at=SPACE_OK; // Space returns before B retries.
+                if (retry) full_at=SPACE_OK;
+                if (resumed) {
+                    int previous=renames;
+                    event(&api,kEventResume,0);
+                    assert(renames==previous+1);
+                }
             }
         }
         tap(kButtonB);
@@ -1009,6 +1052,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         event(&api,kEventTerminate,0);
         assert(!handles);
         dlclose(lib);
+        if (fault("exit-retry")) assert(renames==2);
         printf("Offline menu: Ricochet %d scored 100, prior BEST checked=%d\n",revision,records);
         return 0;
     }
@@ -1070,6 +1114,14 @@ int main(int argc,char **argv) {
         }
 
         return offline_replay(api,argv[2],revision>1 && strcmp(relay_stage,"legacy"));
+    }
+    if (argc==4 && !strcmp(argv[1],"--recovery")) {
+        revision=2;
+        recovery=argv[3];
+        shorten=fault("short-backup");
+        fail_rename=fault("backup-fail");
+        if (fault("disk-full")) full_at=SPACE_WRITE;
+        return offline_replay(api,argv[2],0);
     }
     if (argc==4 && !strcmp(argv[1],"--revision")) {
         shorten=!strcmp(argv[3],"short-save");

@@ -26,7 +26,7 @@ This is a working proposal for Bill to review. The phase table describes the lon
 
 ### Progress since the baseline
 
-Build 14 implements the [32 MiB disk budget](NETWORK.md#download-space) and distinguishes slot, quota, inventory and staging failures. Offline recovery tests cover Ricochet updates. Automatic backup and restart for proven save corruption is an [owner decision](ARCHITECTURE.md#cartridge-save-continuity) pending implementation. These decisions do not freeze the 1.0 scope.
+Build 14 implements the [32 MiB disk budget](NETWORK.md#download-space) and distinguishes slot, quota, inventory and staging failures. Offline recovery tests cover Ricochet updates. Build 15 adds [automatic backup and restart](ARCHITECTURE.md#cartridge-save-continuity) for confirmed checksum damage on the exact verified build and retries failed checkpoints. These decisions do not freeze the 1.0 scope.
 
 ### Proposed steps and acceptance checks
 

@@ -159,7 +159,7 @@ static int stage_record(const char *path,const uint8_t *bytes,size_t size) {
 }
 
 static int replace_record(const char *stage,const char *path) {
-    if (interrupt) _exit(42);
+    if (interrupt && !--interrupt) _exit(42);
     return rename(stage,path)==0;
 }
 
@@ -202,6 +202,15 @@ static void persistent(const char *mode) {
     }
 #endif
     assert(reopen(&next,"beacon-2.crank"));
+    if (!strcmp(mode,"--recover") || !strcmp(mode,"--stop-backup") || !strcmp(mode,"--stop-reset")) {
+        unsigned unlocked=99;
+        assert(save_activate(&files,&old,&best,&unlocked)==SAVE_ERROR);
+        interrupt=!strcmp(mode,"--stop-backup") ? 1 : !strcmp(mode,"--stop-reset") ? 2 : 0;
+        assert(save_activate(&files,&next,&best,&unlocked)==SAVE_RECOVERED);
+        assert(!best && !unlocked);
+        assert(save_progress(&files,&next,&best,&unlocked)==SAVE_OK && !best && !unlocked);
+        return;
+    }
     if (!strcmp(mode,"--bounds")) {
         unsigned unlocked=0;
         assert(!save_checkpoint(&files,&next,37,4096,0));

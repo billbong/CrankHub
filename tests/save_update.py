@@ -135,6 +135,57 @@ with TemporaryDirectory() as tmp:
     assert snapshot() == after
     print("Ricochet 1 -> failed update -> 2: one save, BEST 100 after restart")
 
+    # Work on the actual save made above. Each invocation starts a fresh
+    # offline Hub process and enters the game through the library.
+    def launch(case):
+        run([root / "build/module", "--recovery", device / "build/pdex.so", case],
+            cwd=storage, check=True)
+
+    valid = save.read_bytes()
+
+    def flipped(data, at):
+        return data[:at] + bytes([data[at] ^ 1]) + data[at+1:]
+
+    for case, record in (("read-error", valid), ("unstable", valid),
+                         ("unknown", valid[:3] + b"\x03" + valid[4:]),
+                         ("magic", flipped(valid, 0)), ("short", valid[:-1]),
+                         ("publisher", flipped(valid, 4)), ("game", flipped(valid, 68)),
+                         ("revision", flipped(valid, 84)), ("digest", flipped(valid, 88))):
+        save.write_bytes(record)
+        unchanged = snapshot()
+        launch(case)
+        assert snapshot() == unchanged, case
+
+    damaged = flipped(valid, 152)
+    save.write_bytes(damaged)
+    unchanged = snapshot()
+    for case in ("disk-full", "short-backup", "backup-fail"):
+        launch(case)
+        failed = snapshot()
+        failed.pop(pending)
+        assert failed == unchanged, case
+    first = save.with_name(save.name + ".0001.bak")
+    for case in ("backup-read", "reset-fail", "late-read"):
+        launch(case)
+        assert save.read_bytes() == first.read_bytes() == damaged
+        assert not save.with_name(save.name + ".0002.bak").exists()
+    launch("reset")
+    empty = save.read_bytes()
+    assert len(empty) == 160 and empty[:152] == valid[:152] and empty[152:156] == bytes(4)
+    assert first.read_bytes() == damaged and not (storage / pending).exists()
+    launch("empty")
+    assert save.read_bytes() == empty
+    launch("exit-retry")
+    assert save.read_bytes() == valid
+    play("updated")
+    second = flipped(valid, 159)
+    save.write_bytes(second)
+    launch("reset")
+    assert save.read_bytes() == empty and first.read_bytes() == damaged
+    assert save.with_name(save.name + ".0002.bak").read_bytes() == second
+    assert list(save.parent.glob("*.sav")) == [save]
+    print("Ricochet: two exact backups, empty restart, exit retry and protected errors passed")
+
     # Repeat with a separate library. Relay 1 models a score-only Lua game.
     storage = work / "relay-storage"
     (storage / "Cartridges").mkdir(parents=True)
@@ -163,7 +214,7 @@ with TemporaryDirectory() as tmp:
             assert len(saved) == 160
             assert int.from_bytes(saved[84:88], "little") == rev
             packed = int.from_bytes(saved[152:156], "little")
-            assert packed & 0xfffff == (200 if stage in ("win", "retry", "restored") else 100)
+            assert packed & 0xfffff == (200 if stage in ("win", "retry", "wake", "restored") else 100)
             return saved[3], packed >> 20
 
         if rev == 1:
@@ -177,7 +228,7 @@ with TemporaryDirectory() as tmp:
             original = snapshot()
             assert pending not in original
             for fault, size in (("open", None), ("write", 0), ("flush", 160), ("rename", 160)):
-                for stage in ("full", "retry"):
+                for stage in ("full", "retry", "wake"):
                     library = copytree(storage, work / f"{fault}-{stage}")
                     if stage == "full":
                         assert relay(stage, library, fault) == (2, 1)
@@ -194,7 +245,7 @@ with TemporaryDirectory() as tmp:
                     assert len(changed) == 1 and changed[0].suffix == ".sav"
                     assert relay("restored", library) == (2, 2)
                     assert snapshot(library) == recovered
-                print(f"Relay ENOSPC at {fault}: exit retry and offline replay retained BEST 200, BASE")
+                print(f"Relay ENOSPC at {fault}: resume, exit retry and offline replay retained BEST 200, BASE")
             assert relay("resume") == (2, 2)
         else:
             assert relay("base") == (2, 2)

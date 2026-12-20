@@ -119,3 +119,20 @@ with TemporaryDirectory() as tmp:
     assert [name for name in after if after[name] != before[name]] == [beacon.name]
     print("Disk: short write and interrupted rename preserved both saves, Beacon 2 reopened at 37, Relay at 200")
     run([binary, "--bounds"], cwd=device, check=True)
+
+    # Interrupt both publish points with an unlock-bearing schema 2 record.
+    damaged = bytearray(beacon.read_bytes())
+    assert damaged[3] == 2
+    damaged[155] ^= 1
+    beacon.write_bytes(damaged)
+    backup = beacon.with_name(beacon.name + ".0001.bak")
+    for step in ("--stop-backup", "--stop-reset"):
+        assert run([binary, step], cwd=device).returncode == 42
+        assert beacon.read_bytes() == damaged
+        assert backup.exists() == (step == "--stop-reset")
+    assert backup.read_bytes() == damaged
+    run([binary, "--recover"], cwd=device, check=True)
+    assert list(saves.glob("*.bak")) == [backup] and backup.read_bytes() == damaged
+    assert not (saves / "pending.tmp").exists()
+    assert all(records()[k] == v for k, v in after.items() if k != beacon.name)
+    print("Interrupted backup and reset: original retained, one backup, empty active score and unlock")

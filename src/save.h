@@ -11,7 +11,7 @@ typedef struct {
     uint8_t digest[64];
 } SaveBuild;
 
-typedef enum { SAVE_ERROR=-1, SAVE_MISSING=0, SAVE_OK=1 } SaveResult;
+typedef enum { SAVE_ERROR=-1, SAVE_MISSING=0, SAVE_OK=1, SAVE_RECOVERED=2 } SaveResult;
 
 // Single writer. Read requires an exact size. Missing means confirmed absent.
 // Write must flush and close. Replace must atomically rename or leave old intact.
@@ -20,6 +20,10 @@ typedef struct {
     int (*write)(const char *,const uint8_t *,size_t);
     int (*replace)(const char *,const char *);
 } SaveFiles;
+
+// Only the verified launcher may activate, migrate or recover a save.
+// Ordinary reads and checkpoints never initiate recovery.
+SaveResult save_activate(const SaveFiles *,const SaveBuild *,unsigned *best,unsigned *milestone);
 
 // Monotonic unlock, 0 = no milestone. Zero keeps the 0.9.0 wire format.
 SaveResult save_progress(const SaveFiles *,const SaveBuild *,unsigned *best,unsigned *milestone);
