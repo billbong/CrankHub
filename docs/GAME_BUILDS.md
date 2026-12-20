@@ -37,9 +37,9 @@ The second command copies Beacon under a fresh ID, invokes the same build and ch
 
 ### Relay
 
-[Relay](../games/relay/main.lua) keeps Beacon's teaching example separate. Turn the crank to the bright arc for BUOY, SHIP and BASE. Hold inside the arc for 20 simulation ticks until all five bars fill and A LOCK appears. Tap A for 100 points. Leaving the arc clears the current hold. After three locks press A on ALL CLEAR to retry.
+[Relay](../games/relay/main.lua) keeps Beacon's teaching example separate. Turn the crank to the bright arc for BUOY, SHIP and BASE. Hold inside the arc for 20 simulation ticks until all five bars fill and A LOCK appears. Tap A for 100 points. An early tap inside the arc shows TOO SOON, then TAP A AGAIN when the bars fill. The first tap earns no points and does not cancel the hold. Leaving the arc clears the current hold. After three locks press A on ALL CLEAR to retry.
 
-Run `make local-game GAME=relay` for `build/local/relay/relay-1.crank`, `Relay.pdx` and `Relay-Test.zip` in the same directory. Run `make check-relay` to rebuild and replay both Linux modules. The test checks an early press, interrupted hold, 90°, 225° and 356° (inside the final arc across north), sound calls, 300 points and a new lock after retry. The ARM image is built but only the Linux modules execute. Relay stays outside standard batches and release candidates.
+Run `make local-game GAME=relay` for `build/local/relay/relay-1.crank`, `Relay.pdx` and `Relay-Test.zip` in the same directory. Run `make check-relay` to rebuild and replay both Linux modules. The test checks both early-tap messages, a direct B pause at tick 19, interrupted hold, 90°, 225° and 356° (inside the final arc across north), sound calls, 300 points and a new lock after retry. The ARM image is built but only the Linux modules execute. Relay stays outside standard batches and release candidates.
 
 ## Vertical input check
 

@@ -4,17 +4,22 @@ local targets = {90, 225, 0}
 local widths = {18, 12, 7}
 local station, bearing, hold, score = 1, 0, 0, 0
 local dwell = 20
+local early = false
 
 local function update(angle, pressed)
     bearing = angle
     local delta = (bearing - targets[station] + 180) % 360 - 180
     if delta < -widths[station] or delta > widths[station] then
-        hold = 0
+        hold, early = 0, false
     elseif hold < dwell then
         hold = hold + 1
     end
     if pressed then
-        if hold < dwell then return 0, 4, score end
+        if hold < dwell then
+            early = hold > 0
+            return 0, 4, score
+        end
+        early = false
         score = score + 100
         if station == 3 then return 2, 6, score end
         station, hold = station + 1, 0
@@ -55,7 +60,11 @@ local function draw()
         if hold < i * 4 then rect(left + 2, 144 - h, 7, h - 4, 0) end
     end
     label(308, 158, hold == dwell and "A LOCK" or hold > 0 and "HOLD" or "TUNE", 2)
-    label(12, 215, "CRANK TO ARC   HOLD   A TO LOCK", 1)
+    if early then
+        label(12, 215, hold == dwell and "FULL BARS   TAP A AGAIN" or "TOO SOON   WAIT FOR FULL BARS", 2)
+    elseif score < 300 then
+        label(12, 215, "CRANK TO ARC   HOLD   A TO LOCK", 1)
+    end
 end
 
 return update, draw

@@ -542,9 +542,22 @@ static int relay_steps(void) {
     for (int i=0;i<18;i++) tap(0);
     tap(kButtonA); // One tick too early.
     expect_prompt(308,158,"HOLD",2);
+    expect_prompt(12,215,"TOO SOON   WAIT FOR FULL BARS",2);
+    expect_prompt(334,12,"000",3);
+    if (!axis_path) {
+        tap(kButtonB);
+        expect_prompt(-1,78,"PAUSED",2);
+        tap(0);
+        tap(kButtonB);
+        expect_prompt(308,158,"HOLD",2);
+    }
+    tap(0);
+    expect_prompt(12,215,"FULL BARS   TAP A AGAIN",2);
+    expect_prompt(334,12,"000",3);
     degrees=110;
     tap(0);
     expect_prompt(308,158,"TUNE",2);
+    expect_prompt(12,215,"CRANK TO ARC   HOLD   A TO LOCK",1);
 
     const int bearings[]={90,225,356,90}; // Cross north, then replay the first lock.
     const char *scores[]={"100","200","300","100"};
@@ -560,6 +573,7 @@ static int relay_steps(void) {
         if (i==2) {
             expect_prompt(-1,78,"ALL CLEAR",3);
             expect_prompt(201,111,"000300",2);
+            expect_prompt(-1,159,axis_path ? "A   RETRY     B   HUB" : "A   RETRY     B   HELP",1);
             tap(0);
             tap(kButtonA);
             expect_prompt(334,12,"000",3);
