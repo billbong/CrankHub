@@ -5,6 +5,7 @@
 #include "ink.h"
 #include "starter.h"
 #include "pursuit.h"
+#include "tide.h"
 #include <assert.h>
 #include <dlfcn.h>
 #include <dirent.h>
@@ -794,7 +795,19 @@ static HTTPConnection *offline_connect(const char *host,int port,bool tls) {
     return NULL;
 }
 
+static void expect_wave(int wave) {
+    // Blacktide renders its wave number in black on the white HUD.
+    uint8_t expected[PIXELS_BYTES];
+    canvas(expected,1);
+    number(193,6,wave,1,1,0);
+    // All five glyph columns fit in byte 24, bits 6 through 2.
+    for (int y=6;y<13;y++)
+        assert(!((pixels[y*STRIDE+24]^expected[y*STRIDE+24]) & 0x7c));
+}
+
 static int blacktide_replay(PlaydateAPI api,const char *direct) {
+    const PDButtons square[]={kButtonRight,kButtonUp,kButtonLeft,kButtonDown};
+    enum { PICK=WAVE_TICKS+10, END=PICK+11 };
     FILE *frames=tmpfile();
     assert(frames);
     for (int pass=0;pass<2;pass++) {
@@ -808,12 +821,25 @@ static int blacktide_replay(PlaydateAPI api,const char *direct) {
         notes=0;
         event(&api,kEventInit,0);
         assert(callback);
-        for (int i=0;i<=120;i++) {
+        for (int i=0;i<=END;i++) {
             degrees=(i*3)%360;
-            held=i==0 ? 0 : i<41 ? kButtonRight : i<81 ? kButtonUp : kButtonLeft;
-            tap(!i && !pass ? kButtonA : 0);
+            PDButtons previous=held;
+            held=i && i<=WAVE_TICKS ? square[((i-1)/40)%4] : 0;
+            if (i==PICK) held=kButtonRight; // Rapid fire after the 200 ms guard.
+            tap(!i && !pass ? kButtonA : held & ~previous);
             assert(live);
-            if (i==1) assert(notes==1 && last_note.hz==174);
+            if (i==0) expect_wave(1);
+            if (i>=WAVE_TICKS && i<PICK) expect_prompt(-1,79,"PICK A REFIT",3);
+            if (i==PICK) {
+                expect_wave(2);
+                assert(last_note.hz==784);
+                notes=0;
+            }
+            // The first three shots move from ticks 1/7/13 to 1/6/11.
+            if ((i>=1 && i<=13) || i>PICK) {
+                int tick=i>PICK ? i-PICK : i;
+                assert(notes==1+(tick-1)/(i>PICK ? 5 : 6) && last_note.hz==174);
+            }
             if (!pass) {
                 assert(fwrite(pixels,1,sizeof pixels,frames)==sizeof pixels);
             } else {
@@ -836,7 +862,7 @@ static int blacktide_replay(PlaydateAPI api,const char *direct) {
         rewind(frames);
     }
     fclose(frames);
-    puts("Blacktide: 121 identical frames, first shot and dock pause passed");
+    printf("Blacktide: %d identical frames, wave 2 rapid fire (6 to 5 ticks) and dock pause passed\n",END+1);
     return 0;
 }
 
