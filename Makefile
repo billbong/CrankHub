@@ -172,3 +172,7 @@ check-relay: device module-runner
 .PHONY: check-offline
 check-offline: device download-test module-runner
 	python3 tests/offline.py
+
+.PHONY: backend-sizes
+backend-sizes: build/bench
+	@python3 scripts/backend_sizes.py
