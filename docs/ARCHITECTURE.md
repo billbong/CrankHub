@@ -55,9 +55,17 @@ The owner selected [a signed GitHub catalog branch and a private Docker mirror](
 
 A future central service needs continuing key custody, freshness, update and recovery policies, save isolation and real-device interruption tests. Keep downloads separate from activation. A signature identifies the publisher and cannot guarantee safe behavior. Do not add general native plugin loading or arbitrary network calls to games.
 
+## Download storage budget
+
+**Owner decision · build 14** · The downloader allows a peak of 33,554,432 logical bytes across installed cartridges, their assets and temporary downloads. This is a disk policy. No RAM cap, reservation, eviction or change to package and slot limits. Account for all files under Cartridges, including hidden and nested files. Count the temporary signed index while staging. Committed publisher evidence is metadata outside the game budget. Saves and recovery copies live separately.
+
+The installer checks before requesting the game and again before writing. A stale package part is replaced in place, then the old proof part is replaced. Check the current pair, the incoming package alongside the previous proof part and the final staged pair. Compare by subtraction to avoid unsigned overflow. Directory traversal uses one 256-byte path and at most eight nested asset directories. Refuse an incomplete inventory. Assumes trusted USB storage and no concurrent writer. Physical disk space can still run out.
+
 ## Cartridge save continuity
 
 **Owner decision** · CrankHub carries progress forward automatically to the newest successfully activated revision of a verified game. One game has one active save. The hub owns compatibility checks and migration. Games do not implement migration scripts. Uninstall keeps progress. Only a separate explicit deletion action may remove it.
+
+**Owner decision · automatic recovery pending** · Only confirmed corruption of an identified, supported cartridge save qualifies. Preserve an unchanged recovery copy before creating a fresh active record automatically, without player input. Never overwrite a previous backup. If preserving the original fails, leave it active and retry later. Full storage, temporary read or write errors, missing identity and unknown formats must never trigger replacement. Retry temporary writes automatically during normal lifecycle events when possible. Build 14 already retries a failed round-end checkpoint on clean exit. It does not yet recover corrupt saves. Standalone PDX games are unaffected.
 
 **Recommended binding** · Use the full approved publisher public key and the validated package ID as the stable identity. Revision and signed package digest identify the active build. A filename, ID, CRC or short publisher fingerprint alone is insufficient. [Feed verification](../src/feed.c) already binds the listing to the signer and checks the exact package. The [installer](../device/download.c) retains the exact signed index in `Evidence/<package>` for each new download. It keeps up to 1400 bytes plus a length while the transfer buffer is reused. Both files are staged and read back. The index is renamed first, then the new package. Failure between renames can leave an inert index without a package. This is not a two-file atomic transaction. Other revision paths remain intact. Legacy games without proof still launch. Offline save activation must independently check publisher approval and reverify the launched bytes. Signature validity alone does not grant publisher approval.
 

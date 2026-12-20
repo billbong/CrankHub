@@ -1,6 +1,6 @@
-# Wi-Fi downloads · 0.8.0
+# Wi-Fi downloads · 0.12.0
 
-Install [CrankHub-0.8.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.8.0/CrankHub-0.8.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
+Install [CrankHub-0.12.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.12.0/CrankHub-0.12.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
 
 ## Sources
 
@@ -9,12 +9,24 @@ Install [CrankHub-0.8.0.zip](https://github.com/billbong/CrankHub/releases/downl
 
 Opening the menu does not contact either server. B cancels a transfer. Existing filenames are marked INSTALLED. Up to six external games fit, including USB games. Clear any skipped .crank files or free slots via Data Disk before installing. The hub never intentionally replaces an existing revision. New revisions get distinct files. The Hub retains best scores and optional stage unlocks for verified official games. Removing a cartridge via Data Disk leaves Saves intact. Automatic updates, rollback protection and in-app removal are pending.
 
+## Download space
+
+Build 14 checks the shared game allowance before fetching a package and again before writing. Exactly 32 MiB is allowed. Keep game assets under Cartridges and backups outside it. The Hub never removes installed games to make room.
+
+| Message | What to check |
+| --- | --- |
+| 32 MIB GAME LIMIT | Move unneeded game files out of Cartridges via Data Disk. Temporary downloads need space too. Keep Saves and backups intact. |
+| ALL 6 GAME SLOTS FULL | Free a slot via Data Disk. Old revisions and USB games each occupy a slot. |
+| CHECK SKIPPED CARTRIDGES | Inspect unrecognized or unreadable .crank files. |
+| CANNOT CHECK GAME STORAGE | Check Cartridges and Evidence for unreadable entries or excessive path depth. |
+| CHECK STORAGE OR FILE | Check free space on the device and possible filename conflicts, then retry. |
+
 ## Run the sample mirror
 
 Use a host with Git, Docker Engine and Compose v2 on the same LAN as the Playdate. No Playdate SDK is needed. From a new checkout run
 
 ```sh
-git clone --branch v0.8.0 --depth 1 https://github.com/billbong/CrankHub.git
+git clone --branch v0.12.0 --depth 1 https://github.com/billbong/CrankHub.git
 cd CrankHub
 docker compose up -d --build --wait
 curl -fsS http://127.0.0.1:8080/feed/index.txt
@@ -48,7 +60,7 @@ Use a separate checkout via `git clone -b catalog --single-branch https://github
 
 Review the diff, preserve prior payload files for cached indexes, and commit only the signed index and new payloads together on catalog. Push normally to origin catalog. Check the public raw files against local bytes after cache propagation. Do not change app metadata or tags. Keep the private key backed up offline. No background installation or rollback protection is implied.
 
-[The client](../device/download.c) asks for access before HTTP, accepts status 200, caps the index at 1,400 bytes and reads at most 2,048 bytes per frame. [Verification](../src/feed.c) checks the signature and requires the embedded key for GitHub. Payloads are single-line base64 with a final LF. The 22,026-byte static buffer doubles as game storage. After decoding it checks the signed hash, name, size, title, format and CRC. It closes and rechecks Cartridges/.crankhub.part before renaming. Stale partial files are ignored. The normal launcher starts Lua only on A. Integrity on subsequent launches assumes trusted local storage. A USB writer can replace local files. A valid signature alone cannot establish that the game is safe.
+[The client](../device/download.c) asks for access before HTTP, accepts status 200, caps the index at 1,400 bytes and reads at most 2,048 bytes per frame. [Verification](../src/feed.c) checks the signature and requires the embedded key for GitHub. Payloads are single-line base64 with a final LF. The 22,026-byte static buffer doubles as game storage. After decoding it checks the signed hash, name, size, title, format and CRC. It closes and rechecks Cartridges/.crankhub.part before renaming. Stale partial files count toward peak usage and are never launched. The normal launcher starts Lua only on A. Integrity on subsequent launches assumes trusted local storage. A USB writer can replace local files. A valid signature alone cannot establish that the game is safe.
 
 - `make test` rebuilds and compares the sample feed and checks tampering. `make download-test` uses SDK headers with mocked network and storage callbacks. See [device setup](../device/README.md).
 - `make docker-test` uses port 8080 on loopback and an isolated Compose project. It checks every served file byte for byte and rejects a request for server.py before tearing down the container. Run on a free port 8080 host.

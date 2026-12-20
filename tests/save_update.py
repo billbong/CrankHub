@@ -27,6 +27,7 @@ with TemporaryDirectory() as tmp:
     key = work / "fixture.pem"
     feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", key)
     packages = {}
+    sizes = {}
     for rev in (1, 2):
         manifest = project / "game.json"
         meta = json.loads(manifest.read_text())
@@ -34,6 +35,7 @@ with TemporaryDirectory() as tmp:
         manifest.write_text(json.dumps(meta))
         name, data = cartridge.build(project, allow_shared=False)
         packages[rev] = name
+        sizes[rev] = len(data)
         with patch.object(feed, "products", return_value=[(Path(name), data)]):
             files, pin = feed.assemble(key)
         folder = work / str(rev) / "feed"
@@ -55,8 +57,8 @@ with TemporaryDirectory() as tmp:
     storage = work / "storage"
     (storage / "Cartridges").mkdir(parents=True)
 
-    def install(rev, fail=False):
-        run([installer, "--failed-update" if fail else "--revision", storage, packages[rev]],
+    def install(rev, action="--revision"):
+        run([installer, action, storage, packages[rev]],
             cwd=work / str(rev), check=True)
 
     def play(stage):
@@ -71,11 +73,49 @@ with TemporaryDirectory() as tmp:
     play("first")
     before = snapshot()
     save, = (storage / "Saves").glob("*.sav")
-    install(2, fail=True)
-    assert snapshot() == before
+    for action in ("--slots", "--short-game", "--failed-update"):
+        install(2, action)
+        assert snapshot() == before
+        play("recovered")
+        assert snapshot() == before
+
+    # Only installed content and the two concurrent staging files count.
+    # Use a sparse nested asset in a disposable library to reach the limit.
+    assets = storage / "Cartridges/assets"
+    assets.mkdir()
+    asset = assets / ".fixture"
+    incoming = sizes[2] + (work / "2/feed/index.txt").stat().st_size
+    exact = 32 * 1024 * 1024 - incoming - (storage / "Cartridges" / packages[1]).stat().st_size
+    with asset.open("wb") as f:
+        f.truncate(exact + 1)
+    backup = storage / "Saves/recovery.bak"
+    backup.write_bytes(save.read_bytes())
+    before_limit = snapshot()
+    install(2, "--quota")
     play("recovered")
-    assert snapshot() == before
+    assert snapshot() == before_limit
+    del before_limit
+    with asset.open("r+b") as f:
+        f.truncate(exact)
+    # A stale temporary proof coexists with the new package until rewritten.
+    old_part = storage / "Evidence/.index.part"
+    old_part.write_bytes((work / "2/feed/index.txt").read_bytes() + b"x")
+    install(2, "--quota")
+    old_part.rename(work / "held-part")
+    partial = storage / "Cartridges/.crankhub.part"
+    with partial.open("wb") as f:
+        f.truncate(incoming + 1)
+    install(2, "--quota")
+    assert partial.stat().st_size == incoming + 1
+    partial.rename(work / "held-package")
+    install(2, "--bad-stat")
+    install(2, "--grow")
+    play("recovered")
     install(2)
+    assert backup.read_bytes() == before[save.relative_to(storage)]
+    assert asset.stat().st_size == exact
+    assets.rename(work / "held-assets")
+    print("Ricochet: slots, staging errors, 32 MiB boundary and offline recovery passed")
     assert save.read_bytes() == before[save.relative_to(storage)]
     installed = snapshot()
     pending = Path("Saves/pending.tmp")

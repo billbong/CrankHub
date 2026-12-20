@@ -102,7 +102,7 @@ def publish(meta):
              "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
              f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/NETWORK.md). "
              "GitHub reads the signed [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. New games can arrive without a new hub release. Skywire and Ricochet are available there. "
-             "The Hub now shows SAVE UNAVAILABLE if it cannot carry forward or write verified progress. Existing installs stay on the device. Hardware testing is pending.\n\n"
+             "Downloads now check a 32 MiB budget for games, assets and temporary files. Saves and backups stay separate. The six game slots remain unchanged. Existing installs stay playable offline. Hardware testing is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

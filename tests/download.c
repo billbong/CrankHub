@@ -1,5 +1,7 @@
 #include "download.h"
 #include <assert.h>
+#include <dirent.h>
+#include "ink.h"
 #include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
@@ -83,28 +85,54 @@ static int mkdir_file(const char *path) {
     storage_path(name,sizeof name,path);
     return mkdir(name,0700);
 }
+static int scans,stages,grow,stat_error;
+static int list_files(const char *path,void (*visit)(const char *,void *),void *user,int hidden) {
+    assert(hidden);
+    if (!strcmp(path,"Cartridges")) scans++;
+    if (!storage) return 0;
+    char name[4096];
+    int n=snprintf(name,sizeof name,"%s/%s",storage,path);
+    assert(n>0 && (size_t)n<sizeof name);
+    DIR *dir=opendir(name);
+    if (!dir) return -1;
+    struct dirent *entry;
+    while ((entry=readdir(dir))) {
+        if (!strcmp(entry->d_name,".") || !strcmp(entry->d_name,"..")) continue;
+        // SDK directory names have a trailing slash.
+        char child[4096];
+        n=snprintf(child,sizeof child,"%s/%s",name,entry->d_name);
+        assert(n>0 && (size_t)n<sizeof child);
+        struct stat st;
+        assert(!stat(child,&st));
+        if (S_ISDIR(st.st_mode)) {
+            n=snprintf(child,sizeof child,"%s/",entry->d_name);
+            assert(n>0 && (size_t)n<sizeof child);
+            visit(child,user);
+        } else visit(entry->d_name,user);
+    }
+    return closedir(dir);
+}
 static int stat_file(const char *path,FileStat *out) {
-    if (!strcmp(path,"Evidence")) {
-        if (!storage) return -1;
+    if (storage) {
         char name[4096];
-        storage_path(name,sizeof name,path);
+        int n=snprintf(name,sizeof name,"%s/%s",storage,path);
+        assert(n>0 && (size_t)n<sizeof name);
         struct stat st;
         if (stat(name,&st)) return -1;
         out->isdir=S_ISDIR(st.st_mode);
+        out->size=st.st_size;
+        if (!strcmp(path,"Cartridges/assets/.fixture")) {
+            if (stat_error) return -1;
+            if (grow && scans==2) out->size++;
+        }
         return 0;
     }
-    if (storage) {
-        char name[4096];
-        storage_path(name,sizeof name,path);
-        FILE *f=fopen(name,"rb");
-        if (!f) return -1;
-        fclose(f);
-        return 0;
-    }
+    if (!strcmp(path,"Evidence")) return -1;
     assert(!strcmp(path,"Cartridges/ricochet-1.crank"));
     return has_file ? 0 : -1;
 }
 static SDFile *open_file(const char *path, FileOptions option) {
+    if (option==kFileWrite) stages++;
     proof=!strcmp(path,"Evidence/.index.part");
     assert(!handle && (proof || !strcmp(path,"Cartridges/.crankhub.part")));
     if (proof) {
@@ -189,28 +217,48 @@ static void snapshot(const char *name) {
     for (int y=0;y<240;y++) for (int x=0;x<50;x++) fputc(~pixels[y*STRIDE+x]&255,f);
     fclose(f);
 }
+static void expect_problem(const char *reason) {
+    uint8_t reference[PIXELS_BYTES];
+    canvas(reference,0);
+    centered(84,reason,2,1);
+    assert(!memcmp(reference+84*STRIDE,pixels+84*STRIDE,14*STRIDE));
+}
 int main(int argc,char **argv) {
     struct playdate_http http={.requestAccess=request,.newConnection=connection,.release=release,
         .setConnectTimeout=setting,.setReadTimeout=setting,.setReadBufferSize=setting,
         .setKeepAlive=keep,.setRequestCompleteCallback=set_complete,.setConnectionClosedCallback=set_closed,
         .get=get,.getResponseStatus=status,.getError=error,.getBytesAvailable=available,.read=read_http,.close=close_http};
     struct playdate_network network={.http=&http};
-    struct playdate_file file={.stat=stat_file,.mkdir=mkdir_file,.flush=flush_file,.open=open_file,.close=close_file,.write=write_file,
+    struct playdate_file file={.listfiles=list_files,.stat=stat_file,.mkdir=mkdir_file,.flush=flush_file,.open=open_file,.close=close_file,.write=write_file,
         .read=read_file,.unlink=remove_file,.rename=move_file};
     PlaydateAPI api={.network=&network,.file=&file};
     Input a={.a=1},b={.b=1},down={.vertical=1},idle={0};
-    if (argc==4 && (!strcmp(argv[1],"--revision") || !strcmp(argv[1],"--failed-update"))) {
+    if (argc==4) {
         storage=argv[2];
         game=argv[3];
-        mode=!strcmp(argv[1],"--failed-update") ? SHORT_PROOF : NORMAL;
+        int quota=!strcmp(argv[1],"--quota"),slots=!strcmp(argv[1],"--slots");
+        grow=!strcmp(argv[1],"--grow");
+        stat_error=!strcmp(argv[1],"--bad-stat");
+        if (slots) arcade.count=SLOT_LIMIT;
+        if (!strcmp(argv[1],"--failed-update")) mode=SHORT_PROOF;
+        else if (!strcmp(argv[1],"--short-game")) mode=WRITE_FAIL;
+        else assert(quota || slots || grow || stat_error || !strcmp(argv[1],"--revision"));
         downloads_open(&api,&arcade,wire);
         cycle(a);
         for (int j=0;j<10;j++) cycle(idle);
         assert(!strcmp(downloads_name(),game));
         cycle(a);
         for (int j=0;j<25;j++) if (cycle(idle)) break;
-        assert(!handle && !active && opens==2 && commits==(mode==NORMAL) && done==commits);
-        assert(cleanup==(mode==SHORT_PROOF));
+        assert(!handle && !active && done==commits);
+        if (quota || slots || grow || stat_error) {
+            expect_problem(slots ? "ALL 6 GAME SLOTS FULL" :
+                           stat_error ? "CANNOT CHECK GAME STORAGE" : "32 MIB GAME LIMIT");
+            assert(opens==1+grow && !stages && !commits && !cleanup);
+        } else {
+            assert(opens==2 && commits==(mode==NORMAL) && cleanup==(mode!=NORMAL));
+            assert(scans==2);
+            if (mode!=NORMAL) expect_problem("CHECK STORAGE OR FILE");
+        }
         downloads_close();
         return 0;
     }

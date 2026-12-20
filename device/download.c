@@ -122,6 +122,68 @@ static int installed(const Listing *entry) {
 
 #define TEMP_PROOF "Evidence/.index.part"
 
+// Account for logical file bytes, including hidden parts and nested assets.
+// Staging overwrites each part in place and rename adds no second payload.
+enum { CONTENT_LIMIT=32*1024*1024 };
+typedef struct {
+    char path[256];
+    unsigned remaining,part,proof,depth;
+    const char *error;
+} Budget;
+
+static const char limit_error[]="32 MIB GAME LIMIT";
+static const char slots_error[]="ALL 6 GAME SLOTS FULL";
+static const char write_error[]="CHECK STORAGE OR FILE";
+static const char scan_error[]="CANNOT CHECK GAME STORAGE";
+
+static void count_file(const char *name,void *context) {
+    Budget *b=context;
+    if (b->error) return;
+    size_t prefix=strlen(b->path),n=strlen(name);
+    if (n && name[n-1]=='/') n--;
+    if (!n || n>=sizeof b->path-prefix-1 || memchr(name,'/',n) ||
+        (name[0]=='.' && (n==1 || (n==2 && name[1]=='.')))) {
+        b->error=scan_error;
+        return;
+    }
+    b->path[prefix]='/';
+    memcpy(b->path+prefix+1,name,n);
+    b->path[prefix+1+n]=0;
+    FileStat st;
+    if (d.file->stat(b->path,&st)!=0) b->error=scan_error;
+    else if (st.isdir) {
+        b->depth++;
+        if (b->depth>8 || d.file->listfiles(b->path,count_file,b,1)!=0) b->error=scan_error;
+        b->depth--;
+    } else if (!strcmp(b->path,TEMP_FILE)) b->part=st.size;
+    else if (st.size>b->remaining) b->error=limit_error;
+    else b->remaining-=st.size;
+    b->path[prefix]=0;
+}
+
+static void count_proof(const char *name,void *context) {
+    Budget *b=context;
+    if (strcmp(name,".index.part")) return;
+    FileStat st;
+    if (d.file->stat(TEMP_PROOF,&st)!=0 || st.isdir) b->error=scan_error;
+    else b->proof=st.size;
+}
+
+static int fits(const Listing *item,int staging) {
+    Budget b={.path="Cartridges",.remaining=CONTENT_LIMIT};
+    FileStat st;
+    if (d.file->listfiles(b.path,count_file,&b,1)!=0) b.error=scan_error;
+    if (!b.error && (staging || d.file->stat("Evidence",&st)==0) &&
+        d.file->listfiles("Evidence",count_proof,&b,1)!=0) b.error=scan_error;
+    // First the cartridge is staged alongside any old proof, then the proof
+    // is rewritten. Compare by subtraction even for oversized USB files.
+    unsigned peak=b.part>item->size ? b.part : item->size;
+    if (!b.error && (peak>b.remaining || b.proof>b.remaining-peak ||
+                     d.evidence_size>b.remaining-item->size)) b.error=limit_error;
+    if (b.error) fail(b.error);
+    return !b.error;
+}
+
 // Reuse the transfer buffer for readback. The signed index stays independent.
 static int stage(const char *path,const uint8_t *bytes,unsigned size) {
     SDFile *f=d.file->open(path,kFileWrite);
@@ -149,6 +211,7 @@ static int install(const Listing *item) {
     FileStat st;
     if (d.file->stat(path,&st)==0) return 0;
     if (d.file->stat("Evidence",&st)==0 ? !st.isdir : d.file->mkdir("Evidence")!=0) return 0;
+    if (!fits(item,1)) return 0;
     if (stage(TEMP_FILE,d.wire,item->size) && feed_check(item,d.wire,item->size) &&
         stage(TEMP_PROOF,d.evidence,d.evidence_size) &&
         !memcmp(d.wire,d.evidence,d.evidence_size) && d.file->stat(path,&st)!=0 &&
@@ -191,8 +254,8 @@ static int poll_http(unsigned now) {
     } else {
         const Listing *item=&d.feed.items[d.row];
         if (!feed_unpack(item,d.wire,d.used)) fail("BAD GAME DOWNLOAD");
-        else if (!install(item)) fail("CHECK STORAGE OR FILE");
-        else return 1;
+        else if (install(item)) return 1;
+        else if (d.step!=PROBLEM) fail(write_error);
     }
     return 0;
 }
@@ -227,7 +290,13 @@ static void draw(uint8_t *pixels) {
         break;
     case PROBLEM:
         centered(84,d.reason,2,1);
-        if (d.status>=300 && d.status<=599) number(182,116,d.status,3,2,1);
+        if (d.reason==limit_error) {
+            centered(119,"FREE GAME SPACE VIA DATA DISK",1,1);
+            centered(138,"SAVES DO NOT COUNT",1,1);
+        } else if (d.reason==scan_error) centered(119,"CHECK CARTRIDGES AND EVIDENCE",1,1);
+        else if (d.reason==slots_error) centered(119,"FREE A GAME SLOT VIA DATA DISK",1,1);
+        else if (d.reason==write_error) centered(119,"CHECK FREE DISK SPACE AND RETRY",1,1);
+        else if (d.status>=300 && d.status<=599) number(182,116,d.status,3,2,1);
         footer="A  SOURCES    B  LIBRARY";
         break;
     case VERIFY_KEY:
@@ -294,8 +363,9 @@ int downloads_frame(Input in,uint8_t *pixels) {
     case LIST:
         d.row=(d.row+d.feed.count+in.vertical)%d.feed.count;
         if (in.a && !installed(&d.feed.items[d.row])) {
-            if (d.arcade->count>=SLOT_LIMIT || d.arcade->skipped) fail("CHECK LIBRARY SLOTS");
-            else begin(1,in.ms);
+            if (d.arcade->count>=SLOT_LIMIT) fail(slots_error);
+            else if (d.arcade->skipped) fail("CHECK SKIPPED CARTRIDGES");
+            else if (fits(&d.feed.items[d.row],0)) begin(1,in.ms);
         }
         break;
     case PROBLEM: if (in.a) d.step=SOURCE; break;

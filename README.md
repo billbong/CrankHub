@@ -2,7 +2,9 @@
 
 [Our vision](docs/VISION.md) is one Playdate installation, an independent online catalog and original games that keep working offline. A native C engine runs game rules written in Lua. Compatible new games should arrive over HTTPS without another sideload. Target 50 FPS whenever possible, with a minimum of 30 FPS in active play.
 
-**CrankHub 0.11.0 · build 13** fetches games independently of app releases. Press **Up** for GitHub or your own Docker server. Turn the crank or press Left or Right, then press **A** to play. **B** returns to your cabinet. In the library, B opens options and the benchmarks.
+**CrankHub 0.12.0 · build 14** fetches games independently of app releases. Press **Up** for GitHub or your own Docker server. Turn the crank or press Left or Right, then press **A** to play. **B** returns to your cabinet. In the library, B opens options and the benchmarks.
+
+**Download space** · The six external game slots share a 32 MiB limit covering cartridges, assets and temporary downloads. Saves and backups are separate. If a download would exceed the limit, the Hub stops and leaves your games in place. See [storage messages](docs/NETWORK.md#download-space).
 
 **Personal bests** · Dock the crank during a verified game to see **BEST**. CrankHub saves improved scores at round end or on a clean exit. Launch a newer revision of the same verified game to carry the record forward. If the transfer or a checkpoint fails, **SAVE UNAVAILABLE** appears and the old record stays intact. Reopen the newer game to retry. Scores earned while storage is unavailable may be lost.
 
@@ -15,7 +17,7 @@ This applies to official catalog games installed with signed evidence by 0.9.0 o
 
 Download [Ricochet](games/ricochet/main.lua) and [Skywire](games/skywire/main.lua) from the signed sample catalog. Installed games stay playable offline, even after delisting. Removing a cartridge leaves its save in place. Reinstall the same verified revision or a newer one from the official catalog to use it again. Reopen GitHub to refresh the signed [catalog](https://github.com/billbong/CrankHub/tree/catalog/feed). Publish new compatible games on your LAN with the [Docker guide](docs/NETWORK.md).
 
-[Download CrankHub-0.11.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.11.0/CrankHub-0.11.0.zip) · Upload the ZIP directly on [Playdate Sideload](https://play.date/account/sideload/). CrankHub installs alongside the earlier CrankBench app. See the [hardware test](device/README.md#hardware-test).
+[Download CrankHub-0.12.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.12.0/CrankHub-0.12.0.zip) · Upload the ZIP directly on [Playdate Sideload](https://play.date/account/sideload/). CrankHub installs alongside the earlier CrankBench app. See the [hardware test](device/README.md#hardware-test).
 
 ## Start here
 

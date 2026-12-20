@@ -24,6 +24,10 @@ This is a working proposal for Bill to review. The phase table describes the lon
 - The [Lua runtime](../src/cart.c) supplies a fixed update and draw loop, crank angle, A presses, D-pad axes, shapes, text, stamps, sound cues, score and `milestone()`. Games define unlock meanings. The [API and limits](CARTRIDGES.md) cover a subset of the broader SDK ambitions in the vision.
 - Trusted local Lua projects already produce a cartridge and a standalone test PDX. Relay demonstrates progress locally. The public catalog offers Skywire and Ricochet. [Blacktide](GAME_BUILDS.md#blacktide-native-development-pdx) demonstrates C linked into the Hub or a separate PDX. Downloaded games use Lua. Native services must ship in the installed binary.
 
+### Progress since the baseline
+
+Build 14 implements the [32 MiB disk budget](NETWORK.md#download-space) and distinguishes slot, quota, inventory and staging failures. Offline recovery tests cover Ricochet updates. Automatic backup and restart for proven save corruption is an [owner decision](ARCHITECTURE.md#cartridge-save-continuity) pending implementation. These decisions do not freeze the 1.0 scope.
+
 ### Proposed steps and acceptance checks
 
 1. **Manage games from the library.** Show revision, installed status and available updates. Identify the selected game before removal and explain that saves remain. Cancel must leave all files unchanged. Confirm must free the expected slots, refresh selection and leave other games playable. Reinstall via the menu, restart offline and verify the same best and unlock. Save deletion always requires a separate explicit action.
