@@ -131,13 +131,21 @@ The instrumented replay continues at 0 degrees without buttons from frames 601 t
 
 During direct play, B pauses and resumes. Docking the crank suspends play independently. On the result screen B toggles control help and A retries. The fixture replaces the Skywire-specific footer and shared hub prompts in its own display code. The replay checks the original B HUB label at launch and renders B PAUSE into the expected 48 × 7 pixel footer region before comparing every byte. The subsequent controls check covers pause, docking, loss, help, retry and a fresh shield cue. In the hub B still returns to the library.
 
+## Blacktide native development PDX
+
+After Linux SDK setup run `make check-blacktide`. The last line gives the local `build/blacktide-<unique>/Blacktide.pdx` directory (test ID `invalid.example.crankhub.blacktide.test`). Each run keeps a fresh output after verification. No distribution ZIP is created.
+
+The hub already links Blacktide into its executable. This prototype compiles the same C movement, combat and renderer with embedded Lua wave instructions from `games/blacktide/waves.lua`. The standalone entry calls `session_start` with BLACKTIDE and seed 1000 instead of opening a package. The D-pad moves the ship, the crank aims and docking pauses. Left and right press edges select refits. A retries after a run. B has no hub to return to and is unused.
+
+The builder checks test metadata, the ARM package header and linked gameplay symbols. The Linux SDK mock starts Blacktide via A in the normal hub at 1000 ms and directly in the prototype without file access. It compares the initial frame and 120 updates at synthetic 20 ms intervals with right, up and left movement and a full crank turn. It checks the first 174 Hz shot call and dock pause in both. This replay covers the opening only. It does not execute the ARM image or verify physical audio.
+
 ## Future support for other games
 
 ```sh
 make game GAME=blacktide
 ```
 
-The example illustrates the intended workflow after Blacktide has been ported. Blacktide is currently rejected by the local command.
+This future dual build would require a portable Lua game. Neither `make game` nor `make local-game` packages native Blacktide. The development PDX above produces no .crank file and adds no native loader.
 
 | Output | Contains | How it starts |
 | --- | --- | --- |

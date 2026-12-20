@@ -1,15 +1,19 @@
 #include "pd_api.h"
 #include "session.h"
 #include "ink.h"
+#ifndef DIRECT_BLACKTIDE
 #include "controls.h"
 #include "package_name.h"
 #ifndef FOOTER_Y
 #define FOOTER_Y 229
 #endif
 static int paused,help;
+#endif
 static PlaydateAPI *pd;
 static Session session;
+#ifndef DIRECT_BLACKTIDE
 static Package game;
+#endif
 static PDSynth *synth;
 
 // Mirror the hub cue mapping here so the replay can compare both SDK call streams.
@@ -26,6 +30,16 @@ static void shutdown_game(void) {
     if (!session_close(&session)) pd->system->error("Lua imbalance");
 }
 
+#ifdef DIRECT_BLACKTIDE
+static void prompts(int docked) {
+    // The native panel already handles docking, refits and retry.
+    if (session.phase==SAIL && docked) box(36,166,328,7,0);
+    if (session.phase==WON || session.phase==LOST) {
+        box(36,174,328,7,0);
+        centered(174,"A   RETRY",1,1);
+    }
+}
+#else
 static const uint8_t payload[]={
 #include "payload.inc"
 };
@@ -47,6 +61,8 @@ static void prompts(int docked) {
     }
 }
 
+#endif
+
 static int update(void *unused) {
     (void)unused;
     PDButtons held,pushed,released;
@@ -54,18 +70,23 @@ static int update(void *unused) {
     Input in={.ms=pd->system->getCurrentTimeMilliseconds(),
         .docked=pd->system->isCrankDocked(), .angle=pd->system->getCrankAngle(),
         .dx=!!(held & kButtonRight)-!!(held & kButtonLeft),
-#ifdef LOCAL_LUA_DPAD
+#ifdef DIRECT_BLACKTIDE
+        .horizontal=!!(pushed & kButtonRight)-!!(pushed & kButtonLeft),
+#endif
+#if defined(LOCAL_LUA_DPAD) || defined(DIRECT_BLACKTIDE)
         .dy=!!(held & kButtonDown)-!!(held & kButtonUp),
 #endif
         .a=!!(pushed & kButtonA)};
+    int docked=in.docked;
+#ifndef DIRECT_BLACKTIDE
     if (pushed & kButtonB) {
         if (session.phase!=SAIL) help=!help;
         else if (!in.docked) paused=!paused;
         in.a=0;
     }
     if (in.a) help=0;
-    int docked=in.docked;
     in.docked=docked || paused;
+#endif
     Cue cue;
     if (!session_frame(&session,in,pd->graphics->getFrame(),&cue)) {
         shutdown_game();
@@ -81,9 +102,13 @@ int eventHandler(PlaydateAPI *api,PDSystemEvent event,uint32_t arg) {
     (void)arg;
     if (event==kEventInit) {
         pd=api;
+#ifdef DIRECT_BLACKTIDE
+        if (!session_start(&session,BLACKTIDE,1000)) {
+#else
         paused=help=0;
         if (!package_parse(&game,payload,sizeof payload,PACKAGE_NAME) ||
             !session_package(&session,&game,1000)) {
+#endif
             pd->system->error("Direct startup failed");
             return 0;
         }

@@ -794,6 +794,52 @@ static HTTPConnection *offline_connect(const char *host,int port,bool tls) {
     return NULL;
 }
 
+static int blacktide_replay(PlaydateAPI api,const char *direct) {
+    FILE *frames=tmpfile();
+    assert(frames);
+    for (int pass=0;pass<2;pass++) {
+        if (pass) api.file=NULL;
+        void *lib=dlopen(pass ? direct : "device/CrankHub.pdx/pdex.so",RTLD_NOW|RTLD_LOCAL);
+        if (!lib) { fprintf(stderr,"%s\n",dlerror()); return 1; }
+        int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
+        assert(event);
+        now=980;
+        callback=NULL;
+        notes=0;
+        event(&api,kEventInit,0);
+        assert(callback);
+        for (int i=0;i<=120;i++) {
+            degrees=(i*3)%360;
+            held=i==0 ? 0 : i<41 ? kButtonRight : i<81 ? kButtonUp : kButtonLeft;
+            tap(!i && !pass ? kButtonA : 0);
+            assert(live);
+            if (i==1) assert(notes==1 && last_note.hz==174);
+            if (!pass) {
+                assert(fwrite(pixels,1,sizeof pixels,frames)==sizeof pixels);
+            } else {
+                uint8_t expected[PIXELS_BYTES];
+                assert(fread(expected,1,sizeof expected,frames)==sizeof expected);
+                if (memcmp(expected,pixels,sizeof pixels)) {
+                    fprintf(stderr,"Blacktide frame %d differs\n",i);
+                    return 1;
+                }
+            }
+        }
+        held=0;
+        docked=1;
+        tap(0);
+        expect_prompt(-1,86,"PAUSED",4);
+        docked=0;
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles);
+        dlclose(lib);
+        rewind(frames);
+    }
+    fclose(frames);
+    puts("Blacktide: 121 identical frames, first shot and dock pause passed");
+    return 0;
+}
+
 static int offline_replay(PlaydateAPI api,const char *module) {
     struct playdate_http http={.requestAccess=offline_request,.newConnection=offline_connect};
     struct playdate_network network={.http=&http};
@@ -847,6 +893,7 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    if (argc==3 && !strcmp(argv[1],"--blacktide")) return blacktide_replay(api,argv[2]);
     if (argc==3 && !strcmp(argv[1],"--offline")) return offline_replay(api,argv[2]);
     if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay"))) {
         int (*steps)(void)=!strcmp(argv[1],"--relay") ? relay_steps : vertical_steps;

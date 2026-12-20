@@ -12,4 +12,9 @@ include $(SDK)/C_API/buildsupport/common.mk
 UDEFS += '-Dluai_makeseed(L)=12345u'
 LDFLAGS += --specs=nosys.specs -Wl,--defsym=__exidx_start=0,--defsym=__exidx_end=0
 SIMCOMPILER += -Wl,--no-as-needed -Wl,-Bsymbolic-functions
+ifeq ($(DIRECT_BLACKTIDE),1)
+UDEFS += -DDIRECT_BLACKTIDE
+SIMCOMPILER += -DDIRECT_BLACKTIDE
+else
 build/main.o build/pdex.so: build/payload.inc
+endif

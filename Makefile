@@ -176,3 +176,7 @@ check-offline: device download-test module-runner
 .PHONY: backend-sizes
 backend-sizes: build/bench
 	@python3 scripts/backend_sizes.py
+
+.PHONY: check-blacktide
+check-blacktide: device module-runner build/waves.inc build/moon.inc
+	@MAKEFLAGS=-s python3 scripts/blacktide.py
