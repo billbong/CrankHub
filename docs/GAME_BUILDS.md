@@ -35,6 +35,21 @@ For your own trusted project, create `games/<id>/` with [game.json, cover.txt an
 
 The second command copies Beacon under a fresh ID, invokes the same build and checks the exact cartridge inside the decompressed ARM payload (SDK 3.1.2). A Linux mock then tests a miss at 0°, a lock at 90°, the rendered score, sound call and pause hint. The test then changes the target rotation from 137° to 113°, requires a different cartridge and ARM binary, and checks the updated payload and replay again. Finally it replaces the temporary Lua with an invalid return value. Startup must fail and the entire previous output set must remain byte-identical. This fixture checks the first lock and does not exercise the second target, vertical D-pad input or physical hardware. The temporary copy and its generated outputs are removed. Neither command changes the standard batches or release candidates.
 
+### Local input preview
+
+Use the Linux SDK setup above with your own reviewed, self-contained Lua project. The preview runs local code. It uses the same temporary dual build as local-game and leaves previous game outputs alone.
+
+```sh
+make preview-local GAME=beacon STEPS='1:0:- 1:90:- 1:90:A 2:90:A 1:90:B'
+make check-preview
+```
+
+Supply 1–8 space-separated `ticks:degrees:buttons` steps. Hold each angle (integer 0–359 clockwise from up) and button set for 1–150 synthetic 20 ms ticks. Use `-` to release, or combine U D L R A once each. A triggers on the press edge. B is allowed only alone for one final tick. In play it exits to the hub library or pauses the direct game. Direct result screens can show help instead.
+
+The last line gives a fresh `build/preview-<id>-…` directory. Each step ends with two 400 × 240 monochrome PBM images, for example `hub-0003.pbm` and `direct-0003.pbm`. Numbers count cumulative ticks after launch. `events.txt` records the input, synth call count and last frequency per step (zero for silence). No audio recording or device timing is involved.
+
+The check copies Beacon under a fresh ID and title. It compares gameplay above the direct footer, checks a turn and a lock, and keeps the final B screens separate. Other games can have different prompts and overlays. The preview does not require their frames to match.
+
 ### Relay
 
 [Relay](../games/relay/main.lua) keeps Beacon's teaching example separate. Turn the crank to the bright arc for BUOY, SHIP and BASE. Hold inside the arc for 20 simulation ticks until all five bars fill and A LOCK appears. Tap A for 100 points. An early tap inside the arc shows TOO SOON, then TAP A AGAIN when the bars fill. The first tap earns no points and does not cancel the hold. Leaving the arc clears the current hold. After three locks press A on ALL CLEAR to retry.

@@ -180,3 +180,12 @@ backend-sizes: build/bench
 .PHONY: check-blacktide
 check-blacktide: device module-runner build/waves.inc build/moon.inc
 	@MAKEFLAGS=-s python3 scripts/blacktide.py
+
+.PHONY: preview-local check-preview
+preview-local: export GAME ?=
+preview-local: export STEPS ?=
+preview-local: device module-runner build/test-hub build/waves.inc build/moon.inc
+	python3 scripts/preview.py "$$GAME" "$$STEPS"
+
+check-preview: device module-runner build/test-hub build/waves.inc build/moon.inc
+	PYTHONPATH=scripts python3 tests/direct/preview_test.py
