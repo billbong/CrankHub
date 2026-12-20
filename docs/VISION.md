@@ -6,7 +6,7 @@ Install one hub on a Playdate. Browse an independent catalog over Wi-Fi, downloa
 
 1. Install the hub once via USB or a Playdate account. Grant access to the catalog server.
 2. Discover two genuinely different games, download both, then reboot offline. Each has its own rules, graphics, sound and saves.
-3. Switch between them from the hub. An interrupted update leaves the last working game playable. Removing a cartridge always keeps its progress. Deleting a save requires a separate, explicit action by the player.
+3. Switch between them from the hub. An interrupted update leaves the last working game playable. CrankHub automatically carries one active save per verified game to its latest successfully activated revision. Removing a cartridge always keeps its progress. Deleting a save requires a separate, explicit action by the player.
 4. Create a third game with Codex, test it locally, package it against the documented API and publish it to the independent catalog. The installed hub stays unchanged.
 5. Build that same project once to produce both a hub cartridge and an independently launchable Lua/C PDX.
 

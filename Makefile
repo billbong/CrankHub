@@ -189,3 +189,9 @@ preview-local: device module-runner build/test-hub build/waves.inc build/moon.in
 
 check-preview: device module-runner build/test-hub build/waves.inc build/moon.inc
 	PYTHONPATH=scripts python3 tests/direct/preview_test.py
+
+.PHONY: check-saves
+check-saves:
+	@mkdir -p build
+	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/save.c $(FEED_SRC) -o build/save-test
+	PYTHONPATH=scripts python3 tests/save_fixture.py
