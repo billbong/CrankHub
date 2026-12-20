@@ -54,6 +54,9 @@ static int update(void *unused) {
     Input in={.ms=pd->system->getCurrentTimeMilliseconds(),
         .docked=pd->system->isCrankDocked(), .angle=pd->system->getCrankAngle(),
         .dx=!!(held & kButtonRight)-!!(held & kButtonLeft),
+#ifdef LOCAL_LUA_DPAD
+        .dy=!!(held & kButtonDown)-!!(held & kButtonUp),
+#endif
         .a=!!(pushed & kButtonA)};
     if (pushed & kButtonB) {
         if (session.phase!=SAIL) help=!help;

@@ -54,6 +54,7 @@ def build_game(game, *, metadata=None, local=False):
             # The packer admits only uppercase letters, digits and spaces in hints.
             help_text = hint.rstrip(b"\0").decode()
             (work / "controls.h").write_text(
+                '#define LOCAL_LUA_DPAD 1\n'
                 '#define FOOTER_X 348\n#define FOOTER_WIDTH 52\n'
                 '#define CRANK_HELP "CONTROLS"\n'
                 f'#define ACTION_HELP "{help_text}"\n')

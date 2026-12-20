@@ -74,6 +74,7 @@ static void expect_digit(int x, int value) {
 }
 
 static FILE *usb;
+static const char *axis_path, *axis_name;
 enum { RICOCHET_ONLY=2, MOONRUSH_ONLY };
 static int mounted, broken, opened, handles;
 static int folder(const char *name) {
@@ -82,7 +83,8 @@ static int folder(const char *name) {
 }
 static int list_games(const char *path,void (*found)(const char *,void *),void *ud,int hidden) {
     assert(!strcmp(path,"Cartridges") && !hidden);
-    if (mounted==RICOCHET_ONLY) found("ricochet-1.crank",ud);
+    if (axis_path) found(axis_name,ud);
+    else if (mounted==RICOCHET_ONLY) found("ricochet-1.crank",ud);
     else if (mounted==MOONRUSH_ONLY) found("moonrush-1.crank",ud);
     else if (mounted) {
         found("skywire-1.crank",ud);
@@ -104,7 +106,10 @@ static SDFile *open_file(const char *file, FileOptions option) {
     if (option==kFileReadData) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
-        if (mounted==MOONRUSH_ONLY) {
+        if (axis_path) {
+            assert(!strncmp(file,"Cartridges/",11) && !strcmp(file+11,axis_name));
+            usb=fopen(axis_path,"rb");
+        } else if (mounted==MOONRUSH_ONLY) {
             assert(!strcmp(file,"Cartridges/moonrush-1.crank"));
             usb=fopen("build/moonrush-1.crank","rb");
         } else if (mounted==RICOCHET_ONLY) {
@@ -511,8 +516,42 @@ static int bearing_steps(void) {
     return 1;
 }
 
-static int local_direct(PlaydateAPI api,const char *module,int (*steps)(void)) {
-    api.file=NULL;
+static int vertical_steps(void) {
+    // The Lua probe draws dy + 1. Repeat held Up with no new press edge.
+    const PDButtons buttons[]={kButtonUp,kButtonUp,kButtonDown,0,kButtonUp|kButtonDown};
+    const char *digits[]={"0","0","2","1","1"};
+    for (int i=0;i<5;i++) {
+        PDButtons pushed=buttons[i] & ~held;
+        held=buttons[i];
+        tap(pushed);
+        expect_prompt(20,20,digits[i],2);
+    }
+    held=0;
+    tap(kButtonB);
+    if (axis_path) {
+        assert(!live && !handles);
+        tap(kButtonA); // Reopen the selected cartridge from the library.
+        assert(live);
+        expect_prompt(20,20,"1",2);
+    } else {
+        expect_prompt(-1,78,"PAUSED",2);
+        tap(0);
+        tap(kButtonB);
+        expect_prompt(348,229,"B PAUSE",1);
+        held=kButtonDown;
+        tap(kButtonDown);
+        expect_prompt(20,20,"2",2);
+        held=0;
+    }
+    printf("%s: Up, held Up, Down, release, opposite directions and B passed\n",
+           axis_path ? "Hub" : "Direct");
+    return 1;
+}
+
+static int local_replay(PlaydateAPI api,const char *module,int (*steps)(void)) {
+    mounted=axis_path!=NULL;
+    if (!mounted) api.file=NULL;
+    callback=NULL;
     void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
     if (!lib) { fprintf(stderr,"%s\n",dlerror()); return 1; }
     int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
@@ -520,7 +559,8 @@ static int local_direct(PlaydateAPI api,const char *module,int (*steps)(void)) {
     event(&api,kEventInit,0);
     assert(callback);
     now=980;
-    tap(0);
+    if (mounted) tap(kButtonLeft);
+    tap(mounted ? kButtonA : 0);
     int ok=steps();
     event(&api,kEventTerminate,0);
     assert(!live && !handles);
@@ -670,8 +710,16 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
-    if (argc==3 && !strcmp(argv[1],"--starter")) return local_direct(api,argv[2],starter_steps);
-    if (argc==3 && !strcmp(argv[1],"--bearing")) return local_direct(api,argv[2],bearing_steps);
+    if (argc==4 && !strcmp(argv[1],"--dpad")) {
+        axis_path=argv[2];
+        axis_name=strrchr(axis_path,'/');
+        axis_name=axis_name ? axis_name+1 : axis_path;
+        if (local_replay(api,"device/CrankHub.pdx/pdex.so",vertical_steps)) return 1;
+        axis_path=NULL;
+        return local_replay(api,argv[3],vertical_steps);
+    }
+    if (argc==3 && !strcmp(argv[1],"--starter")) return local_replay(api,argv[2],starter_steps);
+    if (argc==3 && !strcmp(argv[1],"--bearing")) return local_replay(api,argv[2],bearing_steps);
     if (argc==3 && !strcmp(argv[1],"--moonrush")) {
         if (moonrush_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
         return moonrush_start(api,argv[2],1);

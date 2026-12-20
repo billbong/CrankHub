@@ -155,3 +155,7 @@ local-game: build/test-hub
 .PHONY: check-local-game
 check-local-game: module-runner
 	python3 tests/direct/local.py
+
+.PHONY: check-local-dpad
+check-local-dpad: device module-runner
+	python3 tests/direct/local.py --dpad
