@@ -145,6 +145,22 @@ Initial x86-64 cloud run on db36ed7 with the new host target, GCC 14.2.0, C11 -O
 
 On hardware, follow the [Ricochet checklist](../device/README.md#hardware-test) for three offline runs on the same device, OS and build. Record AVG, LOW and MAX MS per run. Investigate gaps over 20 ms and especially over 33.33 ms even if the window average looks healthy. The device display measures callback intervals across the run and cannot attribute a delay to this 100-frame segment.
 
+## Isolated ARM pursuit sizes
+
+After [Linux setup](../device/README.md#linux-x86-64-build) run `make -s backend-sizes` from a clean checkout. The target checks `./build/bench --verify-arena` against `python3 tests/arena_reference.py` before printing CSV. Linux compares the state and rendered pixels every tick across C, VM and Lua. The independent oracle checks 660 ticks, 218 respawns and trajectory digest `7f24e21b`.
+
+Two runs on a15265f plus this probe gave identical GNU size Berkeley columns in bytes. Each ARM link starts in a fresh temporary directory. Playdate SDK 3.1.2, ARM GCC 14.2.1, binutils 2.44, Lua 5.4.8, SDK default `-O2` and section garbage collection.
+
+| Linked pursuit ELF | Text including read-only data | Data | BSS |
+| --- | ---: | ---: | ---: |
+| Native C | 1292 | 0 | 4 |
+| Embedded Lua | 115100 | 708 | 324 |
+| Lua minus C | 113808 | 708 | 320 |
+
+Both [link probes](../tests/backend_size.c) use the standalone SDK flags and setup shim, the same 64-slot arena initialization, target sequence, native drawing to the SDK framebuffer and state hash. The C loop runs directly. Lua includes its core, source parser, embedded pursuit script, allocator, protected calls, slot export and teardown. The difference includes any extra linked library code and alignment. The [report](../scripts/backend_sizes.py) checks retained symbols and rejects the other simulation loop or VM.
+
+This measures the initial cost of linking each implementation alone. The hub already includes Lua. These numbers cannot price another game or predict a native cartridge design. The probes omit the launcher, loader, networking and timing buffers. Only host parity ran. The ARM ELFs are link-only, with no PDX packaging or device execution. BSS excludes the local pursuit state on the stack and dynamically allocated Lua blocks. No stack or heap peaks, total RAM or frame rates were measured.
+
 ## ARM size baseline
 
 Run `make -s arm-sizes` in a clean checkout after [Linux setup](../device/README.md#linux-x86-64-build). The final five stdout lines are CSV. The normal hub build goes under device/. Temporary archives and standalone builds leave retained game and release ZIPs untouched. No publication or hardware connection is involved.
