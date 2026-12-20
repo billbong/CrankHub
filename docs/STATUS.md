@@ -1,8 +1,12 @@
-# Handoff · 2026-12-19
+# Handoff · 2026-12-20
 
 Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Ask one to three high-level steering questions per CrankHub prompt, including test submissions. Avoid repeating settled questions.
 
 ## Active work
+
+**Offline storage recovery · test milestone on build 13** · After Linux setup with SDK 3.1.2 run `make check-save-update`. The real Hub menu launches locally signed Relay 2 in eight disposable libraries. Starting from BEST 100 and SHIP, the replay wins 200 and unlocks BASE. The Linux SDK file mock returns ENOSPC on open, write, flush or rename of the staged save. Each fault shows SAVE UNAVAILABLE at victory. If space returns before B, exit retries successfully. If both attempts fail, the warning remains on return to the library. Every committed file stays byte-identical. An offline restart still shows 100 and SHIP. Players must earn the lost progress again. In both paths a fresh offline launch confirms BEST 200 and BASE in one save with no pending file. No HTTP, physical disk fill, power cut or device test. Shipping code, catalog and ZIPs unchanged.
+
+Passed on Linux with SDK 3.1.2 and ARM GCC 14.2.1: `make check-save-update`, `make check-save-pd`, `make check-saves test sanitize` and `make smoke check-offline`.
 
 **CrankHub 0.11.0 build 13** · The signed catalog lists Skywire and Ricochet. Moonrush is retired. Preserve the unlisted payload on the catalog branch for cached indexes and leave earlier installs intact. Hub releases attach only the sideload ZIP. Standalone downloads remain in pdx-releases/. Moonshift is unchanged.
 
@@ -44,7 +48,7 @@ CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand
 
 **Storage inventory (build 8)** · [Cartridges](../src/cart.c) have no save/load API. [Device file access](../device/main.c) reads installed games and writes a benchmark CSV. [Downloads](../device/download.c) stage and rename packages. The [parser](../src/package.c) checks ID and revision against the filename, but installed packages carry no authenticated publisher identity. The owner confirmed that uninstalling a cartridge keeps its save. Deletion requires a separate explicit action. Bill chose [central migration](ARCHITECTURE.md#cartridge-save-continuity) to the newest successfully activated revision with one active save per verified game. Durable publisher evidence and storage remain to be implemented.
 
-**Next independent task** · Exercise storage exhaustion during play. Keep custom publisher save access disabled until approval is retained independently. Check recovery across power loss separately from simulated file errors. Optional hardware follow-up includes custom publisher recovery. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
+**Next independent task** · Exercise storage failures during download staging and distinguish them from a full six-slot library. Verify the last working game offline before retrying. Open design question for Bill: should a failed checkpoint keep the results screen open for a manual retry? Keep custom publisher save access disabled until approval is retained independently. Check recovery across power loss separately from simulated file errors. Optional hardware follow-up includes custom publisher recovery. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
 
 ## Integration on the 0.8.0 baseline
 

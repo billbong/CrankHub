@@ -952,13 +952,15 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     if (records) {
         docked=1;
         tap(0);
-        expect_prompt(198,133,"000100",1);
+        expect_prompt(198,133,relay_stage && !strcmp(relay_stage,"restored") ? "000200" : "000100",1);
         docked=0;
         tap(0);
     }
     if (relay_stage) {
-        int resume=!strcmp(relay_stage,"resume");
-        int base=!strcmp(relay_stage,"base");
+        int retry=!strcmp(relay_stage,"retry");
+        int win=retry || !strcmp(relay_stage,"full") || !strcmp(relay_stage,"win");
+        int resume=win || !strcmp(relay_stage,"resume");
+        int base=!strcmp(relay_stage,"base") || !strcmp(relay_stage,"restored");
         shorten=!strcmp(relay_stage,"short");
         tap(0);
         if (base) expect_prompt(12,215,"UP TO RESUME AT BASE",1);
@@ -974,8 +976,22 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         tap(kButtonA);
         if (base) expect_prompt(201,111,"000100",2);
         else expect_prompt(334,12,"100",3);
+        if (win) {
+            degrees=356;
+            for (int tick=0;tick<20;tick++) tap(0);
+            expect_prompt(308,158,"A LOCK",2);
+            assert(!space_errors);
+            tap(kButtonA);
+            expect_prompt(201,111,"000200",2);
+            if (full_at) {
+                assert(space_errors==1);
+                expect_prompt(105,185,"SAVE UNAVAILABLE",2);
+                if (retry) full_at=SPACE_OK; // Space returns before B retries.
+            }
+        }
         tap(kButtonB);
-        if (shorten) expect_prompt(105,185,"SAVE UNAVAILABLE",2);
+        if (win) assert(space_errors==(retry ? 1 : full_at ? 2 : 0));
+        if (shorten || full_at) expect_prompt(105,185,"SAVE UNAVAILABLE",2);
         event(&api,kEventTerminate,0);
         assert(!live && !handles);
         dlclose(lib);
@@ -1042,9 +1058,16 @@ int main(int argc,char **argv) {
         return local_replay(api,argv[3],preview);
     }
     if (argc==3 && !strcmp(argv[1],"--blacktide")) return blacktide_replay(api,argv[2]);
-    if (argc==5 && !strcmp(argv[1],"--relay-save")) {
+    if ((argc==5 || argc==6) && !strcmp(argv[1],"--relay-save")) {
         revision=atoi(argv[3]);
         relay_stage=argv[4];
+        if (argc==6) {
+            if (!strcmp(argv[5],"open")) full_at=SPACE_OPEN;
+            else if (!strcmp(argv[5],"write")) full_at=SPACE_WRITE;
+            else if (!strcmp(argv[5],"flush")) full_at=SPACE_FLUSH;
+            else if (!strcmp(argv[5],"rename")) full_at=SPACE_RENAME;
+            else return 1;
+        }
 
         return offline_replay(api,argv[2],revision>1 && strcmp(relay_stage,"legacy"));
     }

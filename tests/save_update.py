@@ -63,8 +63,9 @@ with TemporaryDirectory() as tmp:
         run([root / "build/module", "--revision", device / "build/pdex.so", stage],
             cwd=storage, check=True)
 
-    def snapshot():
-        return {p.relative_to(storage): p.read_bytes() for p in storage.rglob("*") if p.is_file()}
+    def snapshot(directory=None):
+        directory = directory or storage
+        return {p.relative_to(directory): p.read_bytes() for p in directory.rglob("*") if p.is_file()}
 
     install(1)
     play("first")
@@ -114,15 +115,15 @@ with TemporaryDirectory() as tmp:
             (folder / filename).write_bytes(payload)
         run([installer, "--revision", storage, name], cwd=folder.parent, check=True)
 
-        def relay(stage):
+        def relay(stage, directory=storage, *fault):
             run([root / "build/module", "--relay-save", device / "build/pdex.so",
-                 str(rev), stage], cwd=storage, check=True)
-            record, = (storage / "Saves").glob("*.sav")
+                 str(rev), stage, *fault], cwd=directory, check=True)
+            record, = (directory / "Saves").glob("*.sav")
             saved = record.read_bytes()
             assert len(saved) == 160
             assert int.from_bytes(saved[84:88], "little") == rev
             packed = int.from_bytes(saved[152:156], "little")
-            assert packed & 0xfffff == 100
+            assert packed & 0xfffff == (200 if stage in ("win", "retry", "restored") else 100)
             return saved[3], packed >> 20
 
         if rev == 1:
@@ -131,6 +132,29 @@ with TemporaryDirectory() as tmp:
             # Activate the new revision, then lose the milestone write on exit.
             assert relay("short") == (1, 0)
             assert relay("earn") == (2, 1)
+            # Each branch starts with SHIP and BEST 100. Finish SHIP and BASE
+            # offline, then retry either on B or in a new process after exit.
+            original = snapshot()
+            assert pending not in original
+            for fault, size in (("open", None), ("write", 0), ("flush", 160), ("rename", 160)):
+                for stage in ("full", "retry"):
+                    library = copytree(storage, work / f"{fault}-{stage}")
+                    if stage == "full":
+                        assert relay(stage, library, fault) == (2, 1)
+                        failed = snapshot(library)
+                        if size is not None:
+                            assert len(failed.pop(pending)) == size
+                        assert failed == original
+                        assert relay("win", library) == (2, 2)
+                    else:
+                        assert relay(stage, library, fault) == (2, 2)
+                    recovered = snapshot(library)
+                    assert recovered.keys() == original.keys()
+                    changed = [p for p in original if recovered[p] != original[p]]
+                    assert len(changed) == 1 and changed[0].suffix == ".sav"
+                    assert relay("restored", library) == (2, 2)
+                    assert snapshot(library) == recovered
+                print(f"Relay ENOSPC at {fault}: exit retry and offline replay retained BEST 200, BASE")
             assert relay("resume") == (2, 2)
         else:
             assert relay("base") == (2, 2)
