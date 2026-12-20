@@ -1,12 +1,15 @@
 #include "download.h"
 #include <assert.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
 
 static Arcade arcade;
 static uint8_t pixels[PIXELS_BYTES],wire[WIRE_MAX+1],payload[WIRE_MAX+1],disk[PACKAGE_LIMIT+1];
 static uint8_t rejected[PIXELS_BYTES];
-static int custom;
+static int custom,proof;
+static uint8_t index_bytes[FEED_MAX];
+static unsigned index_size;
 static const char *storage;
 static const char *game = "ricochet-1.crank";
 static int handle,active,done,opens,commits,cleanup,local,mode,has_file;
@@ -14,7 +17,7 @@ static unsigned size,cursor,stored,now;
 static HTTPConnectionCallback *complete;
 static AccessRequestCallback *grant;
 static void *cookie;
-enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, NOT_FOUND, BAD_INDEX };
+enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, SHORT_PROOF, NOT_FOUND, BAD_INDEX };
 
 static enum accessReply request(const char *host,int port,bool tls,const char *why,
                                 AccessRequestCallback *cb,void *context) {
@@ -67,12 +70,28 @@ static int read_http(HTTPConnection *c,void *p,unsigned n) {
     return (int)n;
 }
 static void storage_path(char *out,size_t cap,const char *path) {
-    assert(!strncmp(path,"Cartridges/",11) && !strcmp(path+11,game));
+    assert((!strncmp(path,"Cartridges/",11) && !strcmp(path+11,game)) ||
+           (!strncmp(path,"Evidence/",9) && !strcmp(path+9,game)) || !strcmp(path,"Evidence"));
     int n=snprintf(out,cap,"%s/%s",storage,path);
     assert(n>0 && (size_t)n<cap);
 }
-static int stat_file(const char *path,FileStat *stat) {
-    (void)stat;
+static int mkdir_file(const char *path) {
+    assert(!strcmp(path,"Evidence"));
+    if (!storage) return 0;
+    char name[4096];
+    storage_path(name,sizeof name,path);
+    return mkdir(name,0700);
+}
+static int stat_file(const char *path,FileStat *out) {
+    if (!strcmp(path,"Evidence")) {
+        if (!storage) return -1;
+        char name[4096];
+        storage_path(name,sizeof name,path);
+        struct stat st;
+        if (stat(name,&st)) return -1;
+        out->isdir=S_ISDIR(st.st_mode);
+        return 0;
+    }
     if (storage) {
         char name[4096];
         storage_path(name,sizeof name,path);
@@ -85,8 +104,12 @@ static int stat_file(const char *path,FileStat *stat) {
     return has_file ? 0 : -1;
 }
 static SDFile *open_file(const char *path, FileOptions option) {
-    assert(!handle && !strcmp(path,"Cartridges/.crankhub.part"));
-    if (option==kFileWrite) stored=0;
+    proof=!strcmp(path,"Evidence/.index.part");
+    assert(!handle && (proof || !strcmp(path,"Cartridges/.crankhub.part")));
+    if (proof) {
+        if (option==kFileWrite) index_size=0;
+        else assert(option==kFileReadData);
+    } else if (option==kFileWrite) stored=0;
     else assert(option==kFileReadData);
     cursor=0;
     handle=1;
@@ -94,6 +117,13 @@ static SDFile *open_file(const char *path, FileOptions option) {
 }
 static int write_file(SDFile *f,const void *p,unsigned n) {
     assert(f==&handle && handle && n<=PACKAGE_LIMIT);
+    if (proof) {
+        assert(n<=FEED_MAX);
+        if (mode==SHORT_PROOF) n--;
+        memcpy(index_bytes,p,n);
+        index_size=n;
+        return (int)n;
+    }
     if (mode==WRITE_FAIL) n--;
     memcpy(disk,p,n);
     stored=n;
@@ -102,18 +132,31 @@ static int write_file(SDFile *f,const void *p,unsigned n) {
 static int read_file(SDFile *f,void *p,unsigned n) {
     assert(f==&handle && handle);
     if (mode==READ_FAIL) return -1;
-    if (n>stored-cursor) n=stored-cursor;
+    unsigned limit=proof ? index_size : stored;
+    if (n>limit-cursor) n=limit-cursor;
     if (n>137) n=137;
-    memcpy(p,disk+cursor,n);
+    memcpy(p,(proof ? index_bytes : disk)+cursor,n);
     cursor+=n;
     return (int)n;
 }
+static int flush_file(SDFile *f) { assert(f && handle); return 0; }
 static int close_file(SDFile *f) { assert(f && handle); handle=0; return 0; }
 static int remove_file(const char *name,int recursive) {
+    if (!strcmp(name,"Evidence/.index.part")) return 0;
     assert(!recursive && !strcmp(name,"Cartridges/.crankhub.part"));
     cleanup++; return 0;
 }
 static int move_file(const char *src,const char *dest) {
+    if (!strcmp(src,"Evidence/.index.part")) {
+        assert(!handle && !has_file && !strncmp(dest,"Evidence/",9) && !strcmp(dest+9,game));
+        if (storage) {
+            char name[4096];
+            storage_path(name,sizeof name,dest);
+            FILE *f=fopen(name,"wbx");
+            assert(f && fwrite(index_bytes,1,index_size,f)==index_size && !fclose(f));
+        }
+        return 0;
+    }
     assert(!handle && !has_file && !strcmp(src,"Cartridges/.crankhub.part"));
     if (storage) {
         // Publish only the mock disk bytes after the real installer readback.
@@ -148,14 +191,38 @@ int main(int argc,char **argv) {
         .setKeepAlive=keep,.setRequestCompleteCallback=set_complete,.setConnectionClosedCallback=set_closed,
         .get=get,.getResponseStatus=status,.getError=error,.getBytesAvailable=available,.read=read_http,.close=close_http};
     struct playdate_network network={.http=&http};
-    struct playdate_file file={.stat=stat_file,.open=open_file,.close=close_file,.write=write_file,
+    struct playdate_file file={.stat=stat_file,.mkdir=mkdir_file,.flush=flush_file,.open=open_file,.close=close_file,.write=write_file,
         .read=read_file,.unlink=remove_file,.rename=move_file};
     PlaydateAPI api={.network=&network,.file=&file};
     Input a={.a=1},b={.b=1},down={.vertical=1},idle={0};
-    if (argc==3 && !strcmp(argv[1],"--install")) {
+    if (argc==3 && !strcmp(argv[1],"--verify")) {
         storage=argv[2];
         for (int i=0;i<2;i++) {
             game=i ? "ricochet-1.crank" : "moonrush-1.crank";
+            char path[4096];
+            snprintf(path,sizeof path,"%s/Evidence/%s",storage,game);
+            FILE *f=fopen(path,"rb");
+            Feed feed;
+            assert(f && feed_parse(&feed,wire,fread(wire,1,sizeof wire,f)) && feed.official);
+            assert(!fclose(f));
+            snprintf(path,sizeof path,"%s/Cartridges/%s",storage,game);
+            f=fopen(path,"rb");
+            assert(f);
+            size_t n=fread(disk,1,sizeof disk,f);
+            assert(!fclose(f));
+            int verified=0;
+            for (int j=0;j<feed.count;j++)
+                if (!strcmp(feed.items[j].name,game)) verified=feed_check(&feed.items[j],disk,n);
+            assert(verified);
+        }
+        puts("Both retained official indexes and installed packages verified offline");
+        return 0;
+    }
+    if (argc==3 && (!strcmp(argv[1],"--install") || !strcmp(argv[1],"--short-proof"))) {
+        storage=argv[2];
+        for (int i=0;i<2;i++) {
+            game=i ? "ricochet-1.crank" : "moonrush-1.crank";
+            if (i && !strcmp(argv[1],"--short-proof")) mode=SHORT_PROOF;
             downloads_open(&api,&arcade,wire);
             cycle(a);
             for (int j=0;j<10;j++) cycle(idle);
@@ -163,6 +230,11 @@ int main(int argc,char **argv) {
             assert(!strcmp(downloads_name(),game));
             cycle(a);
             for (int j=0;j<25;j++) if (cycle(idle)) break;
+            if (mode==SHORT_PROOF) {
+                assert(!handle && !active && commits==1 && done==1 && cleanup==1);
+                downloads_close();
+                return 0;
+            }
             assert(!handle && !active && commits==i+1 && done==i+1);
             downloads_close();
             printf("Installed %s (%u bytes) through mock HTTP\n",game,stored);
@@ -203,7 +275,7 @@ int main(int argc,char **argv) {
         assert(!handle && !active && commits==previous+(mode==NORMAL && !has_file));
         downloads_close();
     }
-    assert(done==2 && commits==2 && cleanup==3);
+    assert(done==2 && commits==2 && cleanup==4);
     downloads_open(&api,&arcade,wire);
     mode=STALL;
     cycle(a); cycle(idle); assert(active);

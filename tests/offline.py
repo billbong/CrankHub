@@ -8,7 +8,22 @@ with TemporaryDirectory() as storage:
     carts = Path(storage) / "Cartridges"
     carts.mkdir()
     run(["build/download-test", "--install", storage], check=True)
+    run(["build/download-test", "--verify", storage], check=True)
     if sorted(p.name for p in carts.iterdir()) != ["moonrush-1.crank", "ricochet-1.crank"]:
         raise RuntimeError("Unexpected installation contents")
     run([root / "build/module", "--offline", root / "device/CrankHub.pdx/pdex.so"],
         cwd=storage, check=True)
+    installed = (carts / "moonrush-1.crank").read_bytes()
+    # Legacy installations still play with no evidence directory.
+    (Path(storage) / "Evidence").rename(Path(storage) / "held")
+    run([root / "build/module", "--offline", root / "device/CrankHub.pdx/pdex.so"],
+        cwd=storage, check=True)
+
+with TemporaryDirectory() as storage:
+    carts = Path(storage) / "Cartridges"
+    carts.mkdir()
+    run(["build/download-test", "--short-proof", storage], check=True)
+    for folder in (carts, Path(storage) / "Evidence"):
+        assert [p.name for p in folder.iterdir()] == ["moonrush-1.crank"]
+    assert (Path(storage) / "Evidence/moonrush-1.crank").read_bytes() == (root / "feed/index.txt").read_bytes()
+    assert (carts / "moonrush-1.crank").read_bytes() == installed

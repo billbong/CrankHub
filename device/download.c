@@ -21,6 +21,8 @@ static struct {
     const char *reason;
     char host[40], path[128];
     Feed feed;
+    uint8_t evidence[FEED_MAX];
+    unsigned evidence_size;
     HTTPConnection *conn;
 } d;
 static unsigned ip[4]={192,168,1,10};
@@ -118,31 +120,40 @@ static int installed(const Listing *entry) {
     return 0;
 }
 
-// Downloaded bytes never enter Lua here. Publish only after close and readback.
-static int install(const Listing *item) {
-    char path[64];
-    snprintf(path,sizeof path,"Cartridges/%s",item->name);
-    FileStat stat;
-    if (d.file->stat(path,&stat)==0) return 0;
-    SDFile *f=d.file->open(TEMP_FILE,kFileWrite);
+#define TEMP_PROOF "Evidence/.index.part"
+
+// Reuse the transfer buffer for readback. The signed index stays independent.
+static int stage(const char *path,const uint8_t *bytes,unsigned size) {
+    SDFile *f=d.file->open(path,kFileWrite);
     if (!f) return 0;
-    int ok=d.file->write(f,d.wire,item->size)==(int)item->size;
-    if (d.file->close(f)!=0) ok=0;
-    if (ok) {
-        f=d.file->open(TEMP_FILE,kFileReadData);
-        if (!f) ok=0;
-        else {
-            unsigned n=0;
-            while (n<=item->size) {
-                int got=d.file->read(f,d.wire+n,item->size+1-n);
-                if (got<0) ok=0;
-                if (got<=0) break;
-                n+=(unsigned)got;
-            }
-            if (d.file->close(f)!=0 || !feed_check(item,d.wire,n)) ok=0;
-        }
+    int ok=d.file->write(f,bytes,size)==(int)size && d.file->flush(f)>=0;
+    if (d.file->close(f)!=0 || !ok) return 0;
+    f=d.file->open(path,kFileReadData);
+    if (!f) return 0;
+    unsigned n=0;
+    while (n<=size) {
+        int got=d.file->read(f,d.wire+n,size+1-n);
+        if (got<0) ok=0;
+        if (got<=0) break;
+        n+=(unsigned)got;
     }
-    if (ok && d.file->stat(path,&stat)!=0 && d.file->rename(TEMP_FILE,path)==0) return 1;
+    return d.file->close(f)==0 && ok && n==size;
+}
+
+// The cartridge rename makes the installation visible. An interrupted
+// commit can leave evidence alone, which cannot authorize a game or save.
+static int install(const Listing *item) {
+    char path[64],proof[64];
+    snprintf(path,sizeof path,"Cartridges/%s",item->name);
+    snprintf(proof,sizeof proof,"Evidence/%s",item->name);
+    FileStat st;
+    if (d.file->stat(path,&st)==0) return 0;
+    if (d.file->stat("Evidence",&st)==0 ? !st.isdir : d.file->mkdir("Evidence")!=0) return 0;
+    if (stage(TEMP_FILE,d.wire,item->size) && feed_check(item,d.wire,item->size) &&
+        stage(TEMP_PROOF,d.evidence,d.evidence_size) &&
+        !memcmp(d.wire,d.evidence,d.evidence_size) && d.file->stat(path,&st)!=0 &&
+        d.file->rename(TEMP_PROOF,proof)==0 && d.file->rename(TEMP_FILE,path)==0) return 1;
+    d.file->unlink(TEMP_PROOF,0);
     d.file->unlink(TEMP_FILE,0);
     return 0;
 }
@@ -172,6 +183,8 @@ static int poll_http(unsigned now) {
             fail("CATALOG NOT VERIFIED");
             return 0;
         }
+        memcpy(d.evidence,d.wire,d.used);
+        d.evidence_size=d.used;
         d.row=0;
         for (int i=0;i<d.feed.count;i++) if (!installed(&d.feed.items[i])) { d.row=i; break; }
         d.step=d.feed.official ? LIST : VERIFY_KEY;
