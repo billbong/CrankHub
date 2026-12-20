@@ -195,3 +195,9 @@ check-saves:
 	@mkdir -p build
 	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/save.c src/save.c $(FEED_SRC) -o build/save-test
 	PYTHONPATH=scripts python3 tests/save_fixture.py
+
+.PHONY: check-save-pd
+check-save-pd:
+	@mkdir -p build
+	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) -DTEST_PD_SAVE tests/save.c device/save_pd.c src/save.c $(FEED_SRC) -o build/save-pd-test
+	PYTHONPATH=scripts python3 tests/save_fixture.py --playdate

@@ -99,12 +99,26 @@ static int activate(Save *slots,size_t count,const Build *next,enum Attempt atte
     return 1;
 }
 
+static int shorten,interrupt;
+#ifdef TEST_PD_SAVE
+#include "save_pd_mock.h"
+#endif
+
 static int reopen(Build *out,const char *name) {
+#ifdef TEST_PD_SAVE
+    char path[96];
+    uint8_t bytes[PACKAGE_LIMIT];
+    snprintf(path,sizeof path,"Cartridges/%s",name);
+    size_t n=load(path,bytes,sizeof bytes);
+    return load("approved",approved,sizeof approved)==sizeof approved &&
+           pd_save_identity(out,approved,name,bytes,n);
+#else
     char proof[96],game[96];
     snprintf(proof,sizeof proof,"Evidence/%s",name);
     snprintf(game,sizeof game,"Cartridges/%s",name);
     return load("approved",approved,sizeof approved)==sizeof approved &&
            verify(out,proof,game);
+#endif
 }
 
 static void offline(int allowed) {
@@ -126,6 +140,7 @@ static void offline(int allowed) {
     assert(slots[0].best==37 && visible(slots,2,&other)==slots+1 && slots[1].best==200);
 }
 
+#ifndef TEST_PD_SAVE
 // POSIX adapter for disposable host storage only.
 static SaveResult read_record(const char *path,uint8_t *bytes,size_t size) {
     FILE *f=fopen(path,"rb");
@@ -134,7 +149,7 @@ static SaveResult read_record(const char *path,uint8_t *bytes,size_t size) {
     return fclose(f)==0 && exact ? SAVE_OK : SAVE_ERROR;
 }
 
-static int shorten,interrupt;
+
 static int stage_record(const char *path,const uint8_t *bytes,size_t size) {
     FILE *f=fopen(path,"wb");
     if (!f) return 0;
@@ -149,6 +164,9 @@ static int replace_record(const char *stage,const char *path) {
 }
 
 static const SaveFiles files={read_record,stage_record,replace_record};
+#else
+static SaveFiles files;
+#endif
 
 static void persistent(const char *mode) {
     Build old={0},next={0},other={0};
@@ -165,6 +183,24 @@ static void persistent(const char *mode) {
         assert(!save_score(&files,&old,0,1));
         return;
     }
+#ifdef TEST_PD_SAVE
+    if (!strcmp(mode,"--no-proof")) {
+        assert(!reopen(&next,"beacon-2.crank") && !save_advance(&files,&next));
+        assert(save_load(&files,&old,&best)==SAVE_OK && best==37);
+        return;
+    }
+    if (!strcmp(mode,"--io-errors")) {
+        fail_stat=1;
+        assert(!save_score(&files,&old,0,1));
+        fail_stat=0;
+        fail_flush=1;
+        assert(!save_score(&files,&old,100,0));
+        fail_flush=0;
+        fail_rename=1;
+        assert(!save_score(&files,&old,100,0));
+        return;
+    }
+#endif
     assert(reopen(&next,"beacon-2.crank"));
     if (!strcmp(mode,"--reloaded")) {
         assert(save_load(&files,&next,&best)==SAVE_OK && best==37);
@@ -183,6 +219,11 @@ static void persistent(const char *mode) {
 
 int main(int argc,char **argv) {
     if (argc==2) {
+#ifdef TEST_PD_SAVE
+        const SaveFiles *adapter=pd_save_files(&mock);
+        assert(adapter);
+        files=*adapter;
+#endif
         if (!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--denied"))
             offline(!strcmp(argv[1],"--offline"));
         else persistent(argv[1]);

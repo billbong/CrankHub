@@ -1,5 +1,6 @@
 """Generate disposable publisher evidence for the host-only continuity check."""
 import json
+import sys
 from pathlib import Path
 from shutil import copytree
 from subprocess import run
@@ -64,7 +65,8 @@ def install(storage, binary):
 
 
 with TemporaryDirectory() as tmp:
-    binary = Path("build/save-test").resolve()
+    pd = sys.argv[1:] == ["--playdate"]
+    binary = Path("build/save-pd-test" if pd else "build/save-test").resolve()
     other_signer, other_build = install(Path(tmp), binary)
     # Source packages and signing fixtures are gone before every offline run.
     device = Path(tmp) / "device"
@@ -81,7 +83,8 @@ with TemporaryDirectory() as tmp:
     print("Fresh processes: Beacon revisions linked, Relay separate, missing/wrong proof denied, restored proof accepted")
 
     saves = device / "Saves"
-    saves.mkdir()
+    if not pd:
+        saves.mkdir()
 
     def records():
         return {p.name: p.read_bytes() for p in saves.glob("*.sav")}
@@ -89,6 +92,13 @@ with TemporaryDirectory() as tmp:
     run([binary, "--seed"], cwd=device, check=True)
     before = records()
     assert len(before) == 2 and all(len(data) == 160 for data in before.values())
+    if pd:
+        proof.unlink()
+        run([binary, "--no-proof"], cwd=device, check=True)
+        proof.write_bytes(original)
+        run([binary, "--io-errors"], cwd=device, check=True)
+        assert records() == before
+        print("SDK mock: missing proof, stat, flush and rename failures preserved active files")
     beacon = next(saves.glob("*-beacon.sav"))
     damaged = bytearray(before[beacon.name])
     damaged[152] ^= 1

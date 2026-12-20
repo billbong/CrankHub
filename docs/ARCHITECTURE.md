@@ -67,6 +67,8 @@ A future central service needs continuing key custody, freshness, update and rec
 
 **Internal storage trial** · [SaveFiles](../src/save.h) requires serialized writes and atomic replacement in one directory. One filename uses the full approved publisher hex and validated game ID. A 160-byte record holds CHS and schema byte 1, publisher (64), ID (16), revision (4), verified package digest (64), best score (4) and CRC-32 (4). Integers are little endian. CRC detects damage only. Approval and package verification precede access. Only confirmed absence allows explicit creation. Never read pending.tmp as active. The Linux fixture flushes and syncs staging before readback and rename. This tests process interruption, not power-loss durability or Playdate rename semantics.
 
+**Playdate adapter trial** · The optional [SDK adapter](../device/save_pd.h) reads only game data via kFileReadData. It accepts an independent approved publisher and checks retained `Evidence/<package>` against the launch bytes via the existing feed and package checks. A failed stat alone cannot authorize creation. Staging requires full write, flush, close and exact readback. SDK 3.1.2 documents overwrite on rename but makes no atomicity promise during power loss. The adapter never unlinks the old file. Keep it outside normal play until coordinated installation and recovery are tested.
+
 **Commit boundary** · Stage the new binding with validated progress privately, verify readback and publish them together. A failed or cancelled update must leave the prior record accessible and unchanged. Before shipping, test durable recovery on restart, full storage, power cuts, reinstall and explicit deletion. A host memory transaction alone cannot prove those properties.
 
 ## References
