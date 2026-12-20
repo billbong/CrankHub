@@ -14,7 +14,7 @@ UINCDIR = $(MONO) $(MONO)/optional build $(CORE) $(LUA_SRC)
 ULIBS = -lm
 LUA_CORE := lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject \
             lopcodes lparser lstate lstring ltable ltm lundump lvm lzio
-SRC = main.c download.c $(CORE)/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c \
+SRC = main.c download.c save_pd.c $(CORE)/save.c $(CORE)/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c \
       $(CORE)/package.c $(CORE)/session.c $(CORE)/arcade.c $(CORE)/ink.c $(CORE)/cart.c \
       $(CORE)/tide.c $(CORE)/tide_draw.c $(CORE)/arena.c $(CORE)/arena_vm.c $(CORE)/world.c $(CORE)/vm.c $(CORE)/lua_move.c \
       $(addprefix $(LUA_SRC)/,$(addsuffix .c,$(LUA_CORE)))

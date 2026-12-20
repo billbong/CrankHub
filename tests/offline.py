@@ -13,11 +13,21 @@ with TemporaryDirectory() as storage:
         raise RuntimeError("Unexpected installation contents")
     run([root / "build/module", "--offline", root / "device/CrankHub.pdx/pdex.so"],
         cwd=storage, check=True)
+    def scores():
+        return {p.name: p.read_bytes() for p in (Path(storage) / "Saves").glob("*.sav")}
+
+    before = scores()
+    assert len(before) == 2
+    run([root / "build/module", "--records", root / "device/CrankHub.pdx/pdex.so"],
+        cwd=storage, check=True)
+    assert scores() == before
+    print("Docked BEST after restart: Ricochet 100, Moonrush 10")
     installed = (carts / "moonrush-1.crank").read_bytes()
     # Legacy installations still play with no evidence directory.
     (Path(storage) / "Evidence").rename(Path(storage) / "held")
     run([root / "build/module", "--offline", root / "device/CrankHub.pdx/pdex.so"],
         cwd=storage, check=True)
+    assert scores() == before
 
 with TemporaryDirectory() as storage:
     carts = Path(storage) / "Cartridges"

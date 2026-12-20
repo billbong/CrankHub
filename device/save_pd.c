@@ -60,16 +60,17 @@ const SaveFiles *pd_save_files(const struct playdate_file *api) {
     return disk->mkdir("Saves")==0 ? &files : NULL;
 }
 
-int pd_save_identity(SaveBuild *out,const uint8_t approved[64],const char *name,
+static int identity(SaveBuild *out,const uint8_t approved[64],const char *name,
                      const uint8_t *package,size_t size) {
     char path[sizeof("Evidence/")+NAME_BYTES]="Evidence/";
     uint8_t wire[FEED_MAX];
     Feed feed;
     memset(out,0,sizeof *out);
-    if (!disk || !approved || !package || !package_name(name)) return 0;
+    if (!disk || !package || !package_name(name)) return 0;
     strcat(path,name);
     int n=read_data(path,wire,sizeof wire);
-    if (n<=0 || !feed_parse(&feed,wire,n) || memcmp(approved,wire,64)) return 0;
+    if (n<=0 || !feed_parse(&feed,wire,n) ||
+        (approved ? memcmp(approved,wire,64) : !feed.official)) return 0;
     for (int i=0;i<feed.count;i++) {
         Listing *entry=&feed.items[i];
         Package pkg;
@@ -82,4 +83,16 @@ int pd_save_identity(SaveBuild *out,const uint8_t approved[64],const char *name,
         return 1;
     }
     return 0;
+}
+
+int pd_save_identity(SaveBuild *out,const uint8_t approved[64],const char *name,
+                     const uint8_t *package,size_t size) {
+    return approved && identity(out,approved,name,package,size);
+}
+
+const SaveFiles *pd_save_official(const struct playdate_file *api,SaveBuild *out,
+                                  const char *name,const uint8_t *package,size_t size) {
+    disk=api;
+    if (!api->stat || !identity(out,NULL,name,package,size)) return NULL;
+    return pd_save_files(api);
 }

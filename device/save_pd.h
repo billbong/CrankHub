@@ -9,4 +9,7 @@
 const SaveFiles *pd_save_files(const struct playdate_file *api);
 int pd_save_identity(SaveBuild *out,const uint8_t approved[64],const char *name,
                      const uint8_t *package,size_t size);
+// Normal launcher accepts only the existing pinned publisher.
+const SaveFiles *pd_save_official(const struct playdate_file *api,SaveBuild *out,
+                                  const char *name,const uint8_t *package,size_t size);
 #endif

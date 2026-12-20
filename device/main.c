@@ -3,6 +3,8 @@
 #include "run.h"
 #include "arcade.h"
 #include "session.h"
+#include "save_pd.h"
+#include "ink.h"
 #include "pursuit.h"
 #include <stdlib.h>
 #include <string.h>
@@ -137,7 +139,7 @@ static void report(uint8_t *pixels, unsigned count, unsigned steps) {
     if (lua->live) pd->system->error("Lua allocation imbalance");
 }
 
-static void progress(uint8_t *pixels) {
+static void bench_progress(uint8_t *pixels) {
     unsigned part = index_now < MODES ? WARMUP + SAMPLES : ARENA_WARMUP + ARENA_SAMPLES;
     unsigned filled = 50u * (index_now * part + tick) / (CASES * part);
     memset(pixels, 0xff, STRIDE * 32);
@@ -207,7 +209,7 @@ static int benchmark_update(PDButtons pushed) {
             summary();
         }
     }
-    if (index_now < CASES) progress(pixels);
+    if (index_now < CASES) bench_progress(pixels);
     pd->graphics->markUpdatedRows(0, HEIGHT - 1);
     return 1;
 }
@@ -271,12 +273,46 @@ static void discover(void) {
     }
 }
 
+static struct {
+    const SaveFiles *files;
+    SaveBuild build;
+    unsigned best,peak;
+    int create,pending;
+} progress;
+
+// Bind only after Lua has initialized and rendered a successful first frame.
+static void bind_progress(void) {
+    progress.pending=0;
+    int index=arcade.selected-GAME_COUNT;
+    const SaveFiles *fs=pd_save_official(pd->file,&progress.build,
+        paths[index]+sizeof "Cartridges/"-1,bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4);
+    if (!fs) return;
+    SaveResult result=save_load(fs,&progress.build,&progress.best);
+    if (result==SAVE_ERROR) {
+        // The store rejects damaged records, conflicting builds and downgrades.
+        if (!save_advance(fs,&progress.build) ||
+            save_load(fs,&progress.build,&progress.best)!=SAVE_OK) return;
+    }
+    progress.files=fs;
+    progress.create=result==SAVE_MISSING;
+}
+
+static void checkpoint(void) {
+    if (!progress.files || progress.peak<=progress.best) return;
+    if (save_score(progress.files,&progress.build,progress.peak,progress.create)) {
+        progress.best=progress.peak;
+        progress.create=0;
+    } else pd->system->logToConsole("Could not save best score");
+}
+
 static int launch(unsigned seed) {
+    memset(&progress,0,sizeof progress);
     int index=arcade.selected-GAME_COUNT;
     if (index<0) return session_start(&session,(GameId)arcade.selected,seed);
     if (index>=arcade.count || !read_package(paths[index])
         || loaded.cover.checksum!=arcade.covers[index].checksum) return 0;
-    return session_package(&session,&loaded,seed);
+    progress.pending=session_package(&session,&loaded,seed);
+    return progress.pending;
 }
 
 static void stop_audio(void) {
@@ -314,6 +350,7 @@ static void leave(int error) {
         int cartridge=session.package!=NULL;
         if (cartridge) memory_sample("exit");
 #endif
+        if (!error) checkpoint();
         if (!session_close(&session)) pd->system->error("Lua allocation imbalance");
 #ifdef HUB_LUA_MEMORY
         else if (cartridge) pd->system->logToConsole("cart-lua closed live_bytes=0");
@@ -400,8 +437,20 @@ static int update(void *ud) {
     }
     if (view==GAME) {
         Cue sound;
+        Scene previous=session.phase;
         if (!session_frame(&session,in,pixels,&sound)) leave(1);
-        else play(sound);
+        else {
+            play(sound);
+            if (progress.pending) bind_progress();
+            if (progress.files) {
+                if ((unsigned)session.score>progress.peak) progress.peak=session.score;
+                if (previous==SAIL && session.phase!=SAIL) checkpoint();
+                if (session.phase==SAIL && in.docked) {
+                    text(166,133,"BEST",1,1);
+                    number(198,133,progress.best,6,1,1);
+                }
+            }
+        }
 #ifdef HUB_LUA_MEMORY
         if (session.package && !scored && session.score>0) {
             memory_sample("active");

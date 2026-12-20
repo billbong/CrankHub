@@ -16,7 +16,7 @@ imagePath=launcher
 # Keep the same relative paths to src, scripts, games and third_party as device/.
 with TemporaryDirectory(dir=root, prefix="lua-memory-") as tmp:
     work = Path(tmp)
-    for name in ("Makefile", "main.c", "download.c", "download.h"):
+    for name in ("Makefile", "main.c", "download.c", "download.h", "save_pd.h", "save_pd.c"):
         copy(device / name, work)
     source = work / "Source"
     source.mkdir()

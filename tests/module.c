@@ -9,6 +9,9 @@
 #include <assert.h>
 #include <dlfcn.h>
 #include <dirent.h>
+#include <unistd.h>
+static int shorten,interrupt;
+#include "save_pd_mock.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -904,10 +907,31 @@ static int blacktide_replay(PlaydateAPI api,const char *direct) {
     return 0;
 }
 
-static int offline_replay(PlaydateAPI api,const char *module) {
+static SDFile *offline_open(const char *name,FileOptions mode) {
+    if (!strncmp(name,"Saves/",6)) assert(access("Evidence",F_OK)==0);
+    if (!strncmp(name,"Cartridges/",11)) return open_file(name,mode);
+    return pd_open(name,mode);
+}
+static int offline_read(SDFile *f,void *bytes,unsigned n) {
+    return f==usb ? read_game(f,bytes,n) : pd_read(f,bytes,n);
+}
+static int offline_close(SDFile *f) {
+    return f==usb ? close_file(f) : pd_close(f);
+}
+static int offline_list(const char *path,void (*visit)(const char *,void *),void *ud,int hidden) {
+    return !strcmp(path,"Saves") ? pd_list(path,visit,ud,hidden) : list_games(path,visit,ud,hidden);
+}
+
+static int offline_replay(PlaydateAPI api,const char *module,int records) {
     struct playdate_http http={.requestAccess=offline_request,.newConnection=offline_connect};
     struct playdate_network network={.http=&http};
     api.network=&network;
+    struct playdate_file disk=mock;
+    disk.open=offline_open;
+    disk.read=offline_read;
+    disk.close=offline_close;
+    disk.listfiles=offline_list;
+    api.file=&disk;
     offline=mounted=1;
     now=0;
     void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
@@ -919,6 +943,13 @@ static int offline_replay(PlaydateAPI api,const char *module) {
     tap(kButtonLeft);
     tap(kButtonA);
     assert(live && opened==3);
+    if (records) {
+        docked=1;
+        tap(0);
+        expect_prompt(198,133,"000100",1);
+        docked=0;
+        tap(0);
+    }
     expect_prompt(148,130,"A LAUNCH",2);
     tap(0);
     tap(kButtonA);
@@ -934,6 +965,11 @@ static int offline_replay(PlaydateAPI api,const char *module) {
     expect_prompt(10,36,"RUSH",3);
     for (int tick=1;tick<=58;tick++) tap(tick==20 ? kButtonA : 0);
     expect_prompt(318,26,"000010",2);
+    if (records) {
+        docked=1;
+        tap(0);
+        expect_prompt(198,133,"000010",1);
+    }
     tap(kButtonB);
     event(&api,kEventTerminate,0);
     assert(!live && !handles);
@@ -967,7 +1003,8 @@ int main(int argc,char **argv) {
         return local_replay(api,argv[3],preview);
     }
     if (argc==3 && !strcmp(argv[1],"--blacktide")) return blacktide_replay(api,argv[2]);
-    if (argc==3 && !strcmp(argv[1],"--offline")) return offline_replay(api,argv[2]);
+    if (argc==3 && (!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--records")))
+        return offline_replay(api,argv[2],!strcmp(argv[1],"--records"));
     if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay"))) {
         int (*steps)(void)=!strcmp(argv[1],"--relay") ? relay_steps : vertical_steps;
         axis_path=argv[2];
