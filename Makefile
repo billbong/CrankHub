@@ -180,3 +180,9 @@ backend-sizes: build/bench
 .PHONY: check-blacktide
 check-blacktide: device module-runner build/waves.inc build/moon.inc
 	@MAKEFLAGS=-s python3 scripts/blacktide.py
+
+.PHONY: check-saves
+check-saves:
+	@mkdir -p build
+	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/save.c $(FEED_SRC) -o build/save-test
+	PYTHONPATH=scripts python3 tests/save_fixture.py

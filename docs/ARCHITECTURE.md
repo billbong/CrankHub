@@ -55,18 +55,17 @@ The owner selected [a signed GitHub catalog branch and a private Docker mirror](
 
 A future central service needs continuing key custody, freshness, update and recovery policies, save isolation and real-device interruption tests. Keep downloads separate from activation. A signature identifies the publisher and cannot guarantee safe behavior. Do not add general native plugin loading or arbitrary network calls to games.
 
-## Open question for cartridge saves
+## Cartridge save continuity
 
-[Retention is settled](VISION.md). Which cartridge may reopen a retained save within this hub installation? Build 8 has no game saves. Its [signed catalog](../src/feed.c) binds a filename and SHA-512 digest to an Ed25519 key. The [installer](../device/download.c) keeps only the package. Equal IDs and revisions occupy the same filename, so a second download cannot replace it. Different revisions can coexist. Neither the [package CRC](../src/package.c) nor the game ID proves who signed it.
+**Owner decision** · CrankHub carries progress forward automatically to the newest successfully activated revision of a verified game. One game has one active save. The hub owns compatibility checks and migration. Games do not implement migration scripts. Uninstall keeps progress. Only a separate explicit deletion action may remove it.
 
-**Recommended first step** · Let C key each save by the full SHA-512 of the validated package bytes at launch. Keep paths outside Lua. Old downloads and trusted USB copies work offline without changing the format. Byte-identical reinstalls recover progress even across sources. This deliberately treats identical bytes as one game regardless of signer. Any changed package, including a new revision or cover, starts separately and leaves the original save intact. No automatic transfer.
+**Recommended binding** · Use the full approved publisher public key and the validated package ID as the stable identity. Revision and signed package digest identify the active build. A filename, ID, CRC or short publisher fingerprint alone is insufficient. [Feed verification](../src/feed.c) already binds the listing to the signer and checks the exact package. The [installer](../device/download.c) currently retains only the package. For offline launches retain the approved binding and signed evidence in hub-owned storage and reverify the installed bytes. Signature validity alone does not grant publisher approval.
 
-**Alternatives**
+**Safe boundaries** · Missing proof (including legacy or USB-only installs), a changed publisher or unapproved rotation, and different bytes at the same revision cannot inherit the save. Require verified recovery or a separate owner-approved transfer policy. Block downgrades from reading or writing newer progress. Never silently reset or fork a save.
 
-- **Per installation** · Assign a fresh local token to each install, including first discovery of legacy games. Bind it to the package digest. Even identical reinstalls through the hub start fresh, leaving retained saves disconnected. USB replacement with identical bytes between scans is indistinguishable.
-- **Verified updates** · Retain the signed index and publisher approval, recheck the package offline and share only for the same full public key, game ID and explicitly compatible save format. A different key, including key rotation, stays separate. Legacy and USB packages stay in a separate digest namespace. Missing or invalid proof cannot unlock publisher saves. This requires new metadata, a compatibility rule and stable signing keys beyond today's disposable demo key.
+**Recommended data model** · Keep canonical typed progress with a hub schema version independent of game revision. Start with a bounded best score with stable meaning. Add conversions only for explicitly understood field semantics. Unknown schemas and incompatible game data block activation and preserve the prior game and save. Arbitrary Lua state cannot be translated automatically. This proposal defines no new cartridge or disk format.
 
-**Tests before shipping** · Alternate two games across restart. Reinstall identical bytes, then vary content with the same ID and revision, revision alone, and signer alone. Check the selected policy for each case, including missing proof. Simulate interrupted writes and full storage. Verify both prior saves byte for byte after failures and uninstall. Only the separate deletion action may remove the selected save.
+**Commit boundary** · Stage the new binding with validated progress privately, verify readback and publish them together. A failed or cancelled update must leave the prior record accessible and unchanged. Before shipping, test durable recovery on restart, full storage, power cuts, reinstall and explicit deletion. A host memory transaction alone cannot prove those properties.
 
 ## References
 
