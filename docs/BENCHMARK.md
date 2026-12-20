@@ -189,3 +189,27 @@ Linux x86-64, GCC 14.2.0, Lua 5.4.8, runtime unchanged from aae5eff. Each row re
 | Test-only full GC at each serve | 13894 | 13894 / 11608 / 11608 | 11544 / 11544 / 11544 | 11608 | 14374 |
 
 The first forced collection released 2350 bytes after startup. Later collections each released 64 bytes. The test allows first-serve warmup and requires the third post-collection balance to be no greater than the second. No sustained growth appeared at these checkpoints. The normal trace leaves Lua's collector alone and does not count its cycles. This short trace cannot establish long-term device memory usage or justify a runtime GC policy change.
+
+## Optional hub Lua memory trace
+
+With the [Linux SDK setup](../device/README.md#linux-x86-64-build), run from the repository root:
+
+```sh
+make -o download-test smoke
+make lua-memory-pdx
+# Substitute the unique directory printed by the second command.
+./build/module --lua-memory build/lua-memory-XXXXXX/LuaMemory.pdx/pdex.so
+```
+
+The second command builds in a temporary sibling of device/ with HUB_LUA_MEMORY enabled for ARM and Linux. It retains a separate Lua Memory Test PDX (0.0.1 build 1, invalid.example.crankhub.luamemory.test). Production metadata and SDK build directories are untouched by this command. The first command prepares the regular host runner and trusted local cartridges, excluding download tests.
+
+SDK 3.1.2 documents system->logToConsole in *Inside Playdate with C* and USB device console output under print() in *Inside Playdate*. No documented C system counter for total heap use was identified. The trace reports requested embedded Lua bytes for external cartridges only. Logging can perturb timing. Do not benchmark FPS with this build.
+
+### Future hardware procedure
+
+1. Record the commit, SDK, Playdate model and OS. Copy only the diagnostic PDX to Games via Data Disk. Eject, launch once and quit. In Data Disk mode create Data/invalid.example.crankhub.luamemory.test/Cartridges/ if needed and copy the freshly built build/ricochet-1.crank. Eject safely.
+2. Keep USB connected outside Data Disk mode. Open the SDK Simulator console and capture device output (blue) from before launch. Start Lua Memory Test on the handheld. Filter for `cart-lua`. Idle means no cartridge VM at initialization.
+3. Select Ricochet, start it, undock and serve with A. Wait for the first 100 points, then press B to return before game over. Repeat three times. Keep the raw lines in order. Missing lines are incomplete evidence.
+4. Entry follows successful package initialization. Active marks the first positive score of that launch. Exit samples just before teardown. Closed reports zero only after session_close confirms the allocator balance before reset. The lifetime peak resets on full retry. Leaving before scoring omits active.
+
+Linux mock on the da46b56 runtime plus the probe, Lua 5.4.8, SDK 3.1.2: Ricochet reported 13894 live and 14374 peak bytes at entry, active and exit. Close passed with zero. No device capture yet. These values exclude SDK allocations, allocator overhead, native buffers, stack, static BSS and total device RAM.

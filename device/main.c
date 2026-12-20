@@ -297,11 +297,27 @@ static void start_audio(void) {
     if (synth) pd->sound->synth->setWaveform(synth,kWaveformTriangle);
 }
 
+#ifdef HUB_LUA_MEMORY
+// Only external cartridges use this counter. No polling or logging in normal builds.
+static int scored;
+static void memory_sample(const char *phase) {
+    pd->system->logToConsole("cart-lua %s %s live_bytes=%u peak_bytes=%u",phase,
+        session.package->cover.id,(unsigned)session.game.lua.live,(unsigned)session.game.lua.peak);
+}
+#endif
+
 static void leave(int error) {
     if (view==SHOP) downloads_close();
     if (view==BENCH && tick && index_now<CASES) lua_end(active_lua());
     if (view==GAME) {
+#ifdef HUB_LUA_MEMORY
+        int cartridge=session.package!=NULL;
+        if (cartridge) memory_sample("exit");
+#endif
         if (!session_close(&session)) pd->system->error("Lua allocation imbalance");
+#ifdef HUB_LUA_MEMORY
+        else if (cartridge) pd->system->logToConsole("cart-lua closed live_bytes=0");
+#endif
         pd->system->setCrankSoundsDisabled(crank_sounds);
     }
     stop_audio();
@@ -357,6 +373,10 @@ static int update(void *ud) {
             crank_sounds=pd->system->setCrankSoundsDisabled(1);
             if (!launch(in.ms)) leave(1);
             else start_audio();
+#ifdef HUB_LUA_MEMORY
+            scored=0;
+            if (view==GAME && session.package) memory_sample("entry");
+#endif
         } else if (arcade.mute) stop_audio();
         else if (arcade.click) {
             start_audio();
@@ -382,6 +402,12 @@ static int update(void *ud) {
         Cue sound;
         if (!session_frame(&session,in,pixels,&sound)) leave(1);
         else play(sound);
+#ifdef HUB_LUA_MEMORY
+        if (session.package && !scored && session.score>0) {
+            memory_sample("active");
+            scored=1;
+        }
+#endif
     }
     if (view==HUB) arcade_draw(&arcade,pixels);
     pd->graphics->markUpdatedRows(0,HEIGHT-1);
@@ -401,6 +427,9 @@ int eventHandler(PlaydateAPI *api, PDSystemEvent event, uint32_t arg) {
         if (!font) pd->system->error("Font load failed: %s",err);
         pd->display->setRefreshRate(50);
         pd->system->setUpdateCallback(update,NULL);
+#ifdef HUB_LUA_MEMORY
+        pd->system->logToConsole("cart-lua idle no-session");
+#endif
     } else if (event==kEventResume || event==kEventUnlock) {
         session_resume(&session);
         arcade.tracking=0;

@@ -159,3 +159,7 @@ check-local-game: module-runner
 .PHONY: check-local-dpad
 check-local-dpad: device module-runner
 	python3 tests/direct/local.py --dpad
+
+.PHONY: lua-memory-pdx
+lua-memory-pdx:
+	@MAKEFLAGS=-s python3 scripts/lua_memory.py
