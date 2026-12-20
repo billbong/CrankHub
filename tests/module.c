@@ -1013,6 +1013,12 @@ int main(int argc,char **argv) {
     }
     if (argc==3 && !strcmp(argv[1],"--blacktide")) return blacktide_replay(api,argv[2]);
     if (argc==4 && !strcmp(argv[1],"--revision")) {
+        shorten=!strcmp(argv[3],"short-save");
+        fail_rename=!strcmp(argv[3],"failed-rename");
+        if (shorten || fail_rename) {
+            revision=2;
+            return offline_replay(api,argv[2],0);
+        }
         revision=!strcmp(argv[3],"updated") ? 2 : 1;
         return offline_replay(api,argv[2],strcmp(argv[3],"first")!=0);
     }

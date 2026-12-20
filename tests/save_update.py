@@ -76,7 +76,17 @@ with TemporaryDirectory() as tmp:
     assert snapshot() == before
     install(2)
     assert save.read_bytes() == before[save.relative_to(storage)]
+    installed = snapshot()
+    pending = Path("Saves/pending.tmp")
+    assert pending not in installed
+    for fault, length in (("short-save", 159), ("failed-rename", 160)):
+        play(fault)
+        failed = snapshot()
+        assert len(failed.pop(pending)) == length
+        assert failed == installed, "Failed activation changed committed data"
+        print(f"{fault}: original save and both installed revisions unchanged")
     play("updated")
+    assert not (storage / pending).exists()
     assert list((storage / "Saves").glob("*.sav")) == [save]
     assert int.from_bytes(save.read_bytes()[84:88], "little") == 2
     after = snapshot()
