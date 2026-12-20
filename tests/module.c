@@ -79,7 +79,7 @@ static void expect_digit(int x, int value) {
 }
 
 static FILE *usb;
-static int offline;
+static int offline,revision;
 static const char *axis_path, *axis_name;
 enum { RICOCHET_ONLY=2, MOONRUSH_ONLY };
 static int mounted, broken, opened, handles;
@@ -119,7 +119,8 @@ static SDFile *open_file(const char *file, FileOptions option) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
         if (offline) {
-            assert(!strcmp(file,"Cartridges/moonrush-1.crank") ||
+            assert((revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
+                   !strcmp(file,"Cartridges/moonrush-1.crank") ||
                    !strcmp(file,"Cartridges/ricochet-1.crank"));
             usb=fopen(file,"rb");
         } else if (axis_path) {
@@ -939,10 +940,11 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
     assert(event);
     event(&api,kEventInit,0);
-    assert(callback && opened==2 && !handles && !live);
+    int count=revision ? revision : 2;
+    assert(callback && opened==count && !handles && !live);
     tap(kButtonLeft);
     tap(kButtonA);
-    assert(live && opened==3);
+    assert(live && opened==count+1);
     if (records) {
         docked=1;
         tap(0);
@@ -957,6 +959,13 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     expect_prompt(319,2,"000100",2);
     tap(kButtonB);
     assert(!live);
+    if (revision) {
+        event(&api,kEventTerminate,0);
+        assert(!handles);
+        dlclose(lib);
+        printf("Offline menu: Ricochet %d scored 100, prior BEST checked=%d\n",revision,records);
+        return 0;
+    }
     tap(kButtonLeft);
     degrees=101;
     now=980;
@@ -1003,6 +1012,10 @@ int main(int argc,char **argv) {
         return local_replay(api,argv[3],preview);
     }
     if (argc==3 && !strcmp(argv[1],"--blacktide")) return blacktide_replay(api,argv[2]);
+    if (argc==4 && !strcmp(argv[1],"--revision")) {
+        revision=!strcmp(argv[3],"updated") ? 2 : 1;
+        return offline_replay(api,argv[2],strcmp(argv[3],"first")!=0);
+    }
     if (argc==3 && (!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--records")))
         return offline_replay(api,argv[2],!strcmp(argv[1],"--records"));
     if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay"))) {

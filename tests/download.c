@@ -195,6 +195,21 @@ int main(int argc,char **argv) {
         .read=read_file,.unlink=remove_file,.rename=move_file};
     PlaydateAPI api={.network=&network,.file=&file};
     Input a={.a=1},b={.b=1},down={.vertical=1},idle={0};
+    if (argc==4 && (!strcmp(argv[1],"--revision") || !strcmp(argv[1],"--failed-update"))) {
+        storage=argv[2];
+        game=argv[3];
+        mode=!strcmp(argv[1],"--failed-update") ? SHORT_PROOF : NORMAL;
+        downloads_open(&api,&arcade,wire);
+        cycle(a);
+        for (int j=0;j<10;j++) cycle(idle);
+        assert(!strcmp(downloads_name(),game));
+        cycle(a);
+        for (int j=0;j<25;j++) if (cycle(idle)) break;
+        assert(!handle && !active && opens==2 && commits==(mode==NORMAL) && done==commits);
+        assert(cleanup==(mode==SHORT_PROOF));
+        downloads_close();
+        return 0;
+    }
     if (argc==3 && !strcmp(argv[1],"--verify")) {
         storage=argv[2];
         for (int i=0;i<2;i++) {

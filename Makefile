@@ -201,3 +201,7 @@ check-save-pd:
 	@mkdir -p build
 	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) -DTEST_PD_SAVE tests/save.c device/save_pd.c src/save.c $(FEED_SRC) -o build/save-pd-test
 	PYTHONPATH=scripts python3 tests/save_fixture.py --playdate
+
+.PHONY: check-save-update
+check-save-update: module-runner
+	PYTHONPATH=scripts python3 tests/save_update.py
