@@ -7,6 +7,7 @@
 #include "pursuit.h"
 #include <assert.h>
 #include <dlfcn.h>
+#include <dirent.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +75,7 @@ static void expect_digit(int x, int value) {
 }
 
 static FILE *usb;
+static int offline;
 static const char *axis_path, *axis_name;
 enum { RICOCHET_ONLY=2, MOONRUSH_ONLY };
 static int mounted, broken, opened, handles;
@@ -83,7 +85,13 @@ static int folder(const char *name) {
 }
 static int list_games(const char *path,void (*found)(const char *,void *),void *ud,int hidden) {
     assert(!strcmp(path,"Cartridges") && !hidden);
-    if (axis_path) found(axis_name,ud);
+    if (offline) {
+        DIR *dir=opendir(path);
+        assert(dir);
+        struct dirent *entry;
+        while ((entry=readdir(dir))) if (entry->d_name[0]!='.') found(entry->d_name,ud);
+        assert(!closedir(dir));
+    } else if (axis_path) found(axis_name,ud);
     else if (mounted==RICOCHET_ONLY) found("ricochet-1.crank",ud);
     else if (mounted==MOONRUSH_ONLY) found("moonrush-1.crank",ud);
     else if (mounted) {
@@ -106,7 +114,11 @@ static SDFile *open_file(const char *file, FileOptions option) {
     if (option==kFileReadData) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
-        if (axis_path) {
+        if (offline) {
+            assert(!strcmp(file,"Cartridges/moonrush-1.crank") ||
+                   !strcmp(file,"Cartridges/ricochet-1.crank"));
+            usb=fopen(file,"rb");
+        } else if (axis_path) {
             assert(!strncmp(file,"Cartridges/",11) && !strcmp(file+11,axis_name));
             usb=fopen(axis_path,"rb");
         } else if (mounted==MOONRUSH_ONLY) {
@@ -769,6 +781,57 @@ static int moonrush_start(PlaydateAPI api,const char *module,int direct) {
     return 0;
 }
 
+static enum accessReply offline_request(const char *host,int port,bool tls,const char *why,
+                                        AccessRequestCallback *cb,void *context) {
+    (void)host; (void)port; (void)tls; (void)why; (void)cb; (void)context;
+    fail("Unexpected offline network permission request");
+    return kAccessDeny;
+}
+
+static HTTPConnection *offline_connect(const char *host,int port,bool tls) {
+    (void)host; (void)port; (void)tls;
+    fail("Unexpected offline connection");
+    return NULL;
+}
+
+static int offline_replay(PlaydateAPI api,const char *module) {
+    struct playdate_http http={.requestAccess=offline_request,.newConnection=offline_connect};
+    struct playdate_network network={.http=&http};
+    api.network=&network;
+    offline=mounted=1;
+    now=0;
+    void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
+    assert(lib);
+    int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
+    assert(event);
+    event(&api,kEventInit,0);
+    assert(callback && opened==2 && !handles && !live);
+    tap(kButtonLeft);
+    tap(kButtonA);
+    assert(live && opened==3);
+    expect_prompt(148,130,"A LAUNCH",2);
+    tap(0);
+    tap(kButtonA);
+    for (int tick=0;tick<35;tick++) tap(0);
+    expect_prompt(319,2,"000100",2);
+    tap(kButtonB);
+    assert(!live);
+    tap(kButtonLeft);
+    degrees=101;
+    now=980;
+    tap(kButtonA);
+    assert(live && opened==4);
+    expect_prompt(10,36,"RUSH",3);
+    for (int tick=1;tick<=58;tick++) tap(tick==20 ? kButtonA : 0);
+    expect_prompt(318,26,"000010",2);
+    tap(kButtonB);
+    event(&api,kEventTerminate,0);
+    assert(!live && !handles);
+    dlclose(lib);
+    puts("Fresh offline hub: Ricochet 100, Moonrush 10, no HTTP access");
+    return 0;
+}
+
 int main(int argc,char **argv) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
         .getReduceFlashing=reduce_flashing, .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
@@ -784,6 +847,7 @@ int main(int argc,char **argv) {
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};
+    if (argc==3 && !strcmp(argv[1],"--offline")) return offline_replay(api,argv[2]);
     if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay"))) {
         int (*steps)(void)=!strcmp(argv[1],"--relay") ? relay_steps : vertical_steps;
         axis_path=argv[2];

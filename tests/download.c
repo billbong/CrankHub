@@ -7,6 +7,8 @@ static Arcade arcade;
 static uint8_t pixels[PIXELS_BYTES],wire[WIRE_MAX+1],payload[WIRE_MAX+1],disk[PACKAGE_LIMIT+1];
 static uint8_t rejected[PIXELS_BYTES];
 static int custom;
+static const char *storage;
+static const char *game = "ricochet-1.crank";
 static int handle,active,done,opens,commits,cleanup,local,mode,has_file;
 static unsigned size,cursor,stored,now;
 static HTTPConnectionCallback *complete;
@@ -40,7 +42,9 @@ static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_
     assert(!strncmp(path,prefix,strlen(prefix)));
     const char *name=path+strlen(prefix);
     int index=!strcmp(name,"index.txt");
-    assert(index || !strcmp(name,"ricochet-1.crank.txt"));
+    char expected[64];
+    snprintf(expected,sizeof expected,"%s.txt",game);
+    assert(index || !strcmp(name,expected));
     char filename[90];
     snprintf(filename,sizeof filename,"feed/%s",name);
     FILE *f=fopen(custom && index ? "build/custom-index.txt" : filename,"rb");
@@ -62,8 +66,21 @@ static int read_http(HTTPConnection *c,void *p,unsigned n) {
     memcpy(p,payload+cursor,n); cursor+=n;
     return (int)n;
 }
+static void storage_path(char *out,size_t cap,const char *path) {
+    assert(!strncmp(path,"Cartridges/",11) && !strcmp(path+11,game));
+    int n=snprintf(out,cap,"%s/%s",storage,path);
+    assert(n>0 && (size_t)n<cap);
+}
 static int stat_file(const char *path,FileStat *stat) {
     (void)stat;
+    if (storage) {
+        char name[4096];
+        storage_path(name,sizeof name,path);
+        FILE *f=fopen(name,"rb");
+        if (!f) return -1;
+        fclose(f);
+        return 0;
+    }
     assert(!strcmp(path,"Cartridges/ricochet-1.crank"));
     return has_file ? 0 : -1;
 }
@@ -98,7 +115,14 @@ static int remove_file(const char *name,int recursive) {
 }
 static int move_file(const char *src,const char *dest) {
     assert(!handle && !has_file && !strcmp(src,"Cartridges/.crankhub.part"));
-    assert(!strcmp(dest,"Cartridges/ricochet-1.crank"));
+    if (storage) {
+        // Publish only the mock disk bytes after the real installer readback.
+        char name[4096];
+        storage_path(name,sizeof name,dest);
+        FILE *f=fopen(name,"wbx");
+        assert(f && stored && fwrite(disk,1,stored,f)==stored);
+        assert(!fclose(f));
+    } else assert(!strcmp(dest,"Cartridges/ricochet-1.crank"));
     if (mode==NO_RENAME) return -1;
     commits++;
     return 0;
@@ -118,7 +142,7 @@ static void snapshot(const char *name) {
     for (int y=0;y<240;y++) for (int x=0;x<50;x++) fputc(~pixels[y*STRIDE+x]&255,f);
     fclose(f);
 }
-int main(void) {
+int main(int argc,char **argv) {
     struct playdate_http http={.requestAccess=request,.newConnection=connection,.release=release,
         .setConnectTimeout=setting,.setReadTimeout=setting,.setReadBufferSize=setting,
         .setKeepAlive=keep,.setRequestCompleteCallback=set_complete,.setConnectionClosedCallback=set_closed,
@@ -128,6 +152,25 @@ int main(void) {
         .read=read_file,.unlink=remove_file,.rename=move_file};
     PlaydateAPI api={.network=&network,.file=&file};
     Input a={.a=1},b={.b=1},down={.vertical=1},idle={0};
+    if (argc==3 && !strcmp(argv[1],"--install")) {
+        storage=argv[2];
+        for (int i=0;i<2;i++) {
+            game=i ? "ricochet-1.crank" : "moonrush-1.crank";
+            downloads_open(&api,&arcade,wire);
+            cycle(a);
+            for (int j=0;j<10;j++) cycle(idle);
+            if (i) { cycle(down); cycle(down); }
+            assert(!strcmp(downloads_name(),game));
+            cycle(a);
+            for (int j=0;j<25;j++) if (cycle(idle)) break;
+            assert(!handle && !active && commits==i+1 && done==i+1);
+            downloads_close();
+            printf("Installed %s (%u bytes) through mock HTTP\n",game,stored);
+        }
+        assert(opens==4);
+        return 0;
+    }
+    assert(argc==1);
     for (int test=0;test<=BAD_INDEX+2;test++) {
         mode=test<=BAD_INDEX ? test : NORMAL;
         local=test==BAD_INDEX+1;

@@ -168,3 +168,7 @@ lua-memory-pdx:
 check-relay: device module-runner
 	$(MAKE) local-game GAME=relay
 	./build/module --relay build/local/relay/relay-1.crank build/local/relay/Relay.pdx/pdex.so
+
+.PHONY: check-offline
+check-offline: device download-test module-runner
+	python3 tests/offline.py
