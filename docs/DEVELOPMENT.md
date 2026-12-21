@@ -4,7 +4,7 @@ All commands run from the repository root. Start with `make help`. For game code
 
 ## Setup
 
-**Host only** · Use GNU Make, a C11 compiler, Python 3.10+, pkg-config and Lua 5.4 development files. On Debian install `build-essential python3 pkg-config liblua5.4-dev`. Run `make test`. No SDK, key or network connection is needed for this suite.
+**Host only** · Use GNU Make, a C11 compiler, Python 3.10+, pkg-config and Lua 5.4 development files. On Debian install `git build-essential python3 pkg-config liblua5.4-dev`. Run `make test`. No SDK, key or network connection is needed for this suite.
 
 **Playdate on Linux x86-64** · Add curl, CA certificates, tar, gzip, GNU coreutils, ARM GCC and newlib. Debian packages include `gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-dev libnewlib-arm-none-eabi`. Use paths without spaces. After accepting the [Panic SDK license](https://play.date/dev/sdk-license/), run in Bash
 
@@ -38,11 +38,13 @@ The [root Makefile](../Makefile) owns builds. [Host tests](../tests/host.mk), [S
 
 ## Catalog
 
-The Hub explicitly requests the [GitHub snapshot](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/dev-1.txt) over HTTPS or the same files on a private IPv4 LAN. Development uses a compile-time SHA-512 digest. No signing step is needed. A listing change requires a matching Hub build. See [trust boundaries](ARCHITECTURE.md#downloads-and-installation) and the [production decision](ROADMAP.md#decisions-before-release).
+The Hub fetches [live.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/live.txt) on each explicit GitHub request. The [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) is authoritative. GitHub caches can delay visibility. Keep write access restricted to trusted publishers. See [installation and save safety](ARCHITECTURE.md#downloads-and-installation).
 
-1. Review the project and revision. Update `PROJECTS` in [cartridge.py](../scripts/cartridge.py) and the expected catalog tests. Keep at most six entries. For a changed listing, use a new snapshot filename in [feed.py](../scripts/feed.py), [feed.h](../src/feed.h), mirror health check and tests. Preserve prior digests for offline evidence and keep the save namespace stable.
-2. Run `python3 scripts/feed.py --write`. Review the generated digest, snapshot and payloads together. `make test` checks reproducibility. Run the package, library and Docker checks above.
-3. Publish only new public text files in `feed/` on the separate [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed). Preserve prior snapshots, index.txt and payloads for existing clients. Compare raw public downloads byte for byte with local files. Run `python3 tests/games/sungrid.py PATH_TO_FETCHED_FEED` after `make check-sungrid`. Publish the matching Hub after verification.
+1. Review and test a self-contained [game](GAME_DEVELOPMENT.md). Use a new ID or increase its revision. Check the target Hub supports its Lua API.
+2. Run `make publish-game GAME=sungrid` with Git push access to the intended origin. This publishes immediately. The [command](../scripts/publish_game.py) checks startup, reads the latest branch and pushes the listing and payload together. It preserves older files and other games. Identical runs do nothing. A conflicting push requires a retry. The catalog holds up to six games.
+3. Reopen Downloads → GitHub, install, launch, quit and restart offline. Commit the game source separately. No Hub rebuild, manual checksum, key or change to PROJECTS is needed.
+
+The main branch feed and PROJECTS are local replay and LAN fixtures. Keep existing fixtures reproducible. Older Hubs still request `index.txt` or `dev-1.txt`. Preserve both and every published payload.
 
 **Private mirror** · Use the matching release checkout with Docker Compose v2. Set `CRANK_BIND` to the host’s LAN IPv4 address, then run `docker compose up -d --build --wait`. Without it, Compose binds all IPv4 interfaces. Use a trusted network and keep port 8080 private. In Downloads choose Docker, select an octet with Left or Right and adjust it with the crank or Up and Down. A connects. Stop with `docker compose down`. A mismatched snapshot is refused.
 

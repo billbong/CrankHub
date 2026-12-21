@@ -101,7 +101,7 @@ def publish(meta):
              "Press A at the cabinet, undock the crank and select a lamp with the crank or D-pad. A flips a cross. Light all nine lamps on five grids. "
              "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
              f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/DEVELOPMENT.md#catalog). "
-             "GitHub reads the build-pinned [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. This development snapshot includes Skywire, Ricochet and Sungrid. A changed listing requires a matching Hub build. "
+             "Reopen GitHub to refresh the [catalog](https://github.com/billbong/CrankHub/tree/catalog/feed). Compatible games and revisions can now arrive without another Hub sideload. GitHub caches can delay updates. "
              "Downloads shows GET, UPDATE, INSTALLED or OLDER and the offered revision. Press A to install a separate copy. Earlier versions stay in the library. If a game transfer is interrupted and RETRY appears, press A to restart that revision or B to return to the library. Press B in the library to check game storage and occupied slots in Options. Hardware testing is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")

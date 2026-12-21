@@ -74,5 +74,5 @@ save-pd-fixture:
 	$(CC) -DTEST_CATALOGS -I"$(FIXTURES)" -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) -DTEST_PD_SAVE tests/saves/save.c device/save_pd.c src/save.c $(FEED_SRC) -o build/save-pd-test
 
 .PHONY: check-save-update
-check-save-update: module-runner
+check-save-update: module-runner device download-test
 	PYTHONPATH=scripts python3 tests/saves/save_update.py

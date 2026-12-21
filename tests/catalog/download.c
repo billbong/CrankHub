@@ -168,7 +168,7 @@ static void expect_problem(const char *reason) {
     centered(84,reason,2,1);
     assert(!memcmp(reference+84*STRIDE,pixels+84*STRIDE,14*STRIDE));
 }
-// Pinned Ricochet 10 versus local revisions. No test may fetch a payload.
+// Published Ricochet 10 versus local revisions. No test may fetch a payload.
 static void compare_rows(PlaydateAPI *api) {
     Input a={.a=1},idle={0};
     const char *labels[]={"GET","UPDATE","OLDER","INSTALLED","UPDATE","UPDATE"};
@@ -255,7 +255,7 @@ int main(int argc,char **argv) {
             snprintf(path,sizeof path,"%s/Evidence/%s",storage,game);
             FILE *f=fopen(path,"rb");
             Feed feed;
-            assert(f && feed_parse(&feed,wire,fread(wire,1,sizeof wire,f)));
+            assert(f && feed_evidence(&feed,wire,fread(wire,1,sizeof wire,f)));
             assert(!fclose(f));
             snprintf(path,sizeof path,"%s/Cartridges/%s",storage,game);
             f=fopen(path,"rb");
@@ -334,7 +334,7 @@ int main(int argc,char **argv) {
     mode=STALL;
     cycle(a); cycle(idle); assert(active);
     assert(cycle(b)==-1 && !active);
-    // LAN and GitHub must reject the same changed bytes.
+    // LAN and GitHub must reject damaged lists.
     local=1;
     mode=BAD_INDEX;
     downloads_open(&api,&arcade,wire);

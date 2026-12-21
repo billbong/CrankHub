@@ -1,8 +1,7 @@
-"""Install build-pinned Ricochet and Relay revisions in a disposable SDK mock."""
+"""Install live Ricochet and Relay revisions in a disposable SDK mock."""
 import json
-import os
 from pathlib import Path
-from shutil import copy, copytree, ignore_patterns
+from shutil import copytree
 from subprocess import run
 from tempfile import TemporaryDirectory
 
@@ -13,20 +12,10 @@ import feed
 root = Path.cwd()
 with TemporaryDirectory() as tmp:
     work = Path(tmp)
-    for name in ("games", "third_party", "scripts"):
-        (work / name).symlink_to(root / name)
-    src = copytree("src", work / "src", ignore=ignore_patterns("feed_pins.inc"))
-    device = work / "device"
-    (device / "Source").mkdir(parents=True)
-    for pattern in ("*.c", "*.h", "Makefile"):
-        for path in Path("device").glob(pattern):
-            copy(path, device)
-    copy("device/Source/pdxinfo", device / "Source")
+    device = root / "device"
     project = copytree("games/ricochet", work / "ricochet")
-    pins = []
     def fixture(folder, name, data):
-        index, files = feed.render([(Path(name), data)])
-        pins.append(feed.pin(index))
+        index, files = feed.live([(Path(name), data)])
         files[feed.INDEX] = index
         folder.mkdir(parents=True)
         for filename, payload in files.items():
@@ -55,16 +44,7 @@ with TemporaryDirectory() as tmp:
         name, data = cartridge.build(project, allow_shared=False)
         fixture(work / f"relay-{rev}" / "feed", name, data)
 
-    (src / "feed_pins.inc").write_text("".join(pins))
-    run(["make", "-s", "-C", device, "build/pdex.so"], check=True)
-    mono = Path("third_party/monocypher")
-    installer = work / "installer"
-    run(["cc", "-std=c11", "-O2", "-DTARGET_EXTENSION=1", "-DTARGET_SIMULATOR=1",
-         "-Idevice", "-I" + str(src), "-I" + str(mono), "-I" + str(mono / "optional"),
-         "-I" + str(Path(os.environ["PLAYDATE_SDK_PATH"]) / "C_API"),
-         "tests/catalog/download.c", "device/download.c", src / "ink.c", src / "package.c",
-         src / "feed.c", mono / "monocypher.c", mono / "optional/monocypher-ed25519.c",
-         "-lm", "-o", installer], check=True)
+    installer = root / "build/download-test"
     storage = work / "storage"
     (storage / "Cartridges").mkdir(parents=True)
 
@@ -73,7 +53,7 @@ with TemporaryDirectory() as tmp:
             cwd=work / str(rev), check=True)
 
     def play(stage):
-        run([root / "build/module", "--revision", device / "build/pdex.so", stage],
+        run([root / "build/module", "--revision", device / "CrankHub.pdx/pdex.so", stage],
             cwd=storage, check=True)
 
     def snapshot(directory=None):
@@ -85,21 +65,21 @@ with TemporaryDirectory() as tmp:
     before = snapshot()
     save, = (storage / "Saves").glob("*.sav")
     # Start at the packaged Hub library. Only the mock HTTP transport
-    # supplies the pinned test feed. Writes use real files.
+    # supplies the live test feed. Writes use real files.
     menu = copytree(storage, work / "menu")
     def catalog(case, rev):
-        run([root / "build/module", "--catalog", device / "build/pdex.so",
+        run([root / "build/module", "--catalog", device / "CrankHub.pdx/pdex.so",
              work / str(rev) / "feed", case], cwd=menu, check=True)
 
     for case in ("cancel", "exit", "back"):
         catalog(case, 2)
         assert snapshot(menu) == before
-        run([root / "build/module", "--revision", device / "build/pdex.so", "recovered"],
+        run([root / "build/module", "--revision", device / "CrankHub.pdx/pdex.so", "recovered"],
             cwd=menu, check=True)
         assert snapshot(menu) == before
     catalog("retry", 2)
     retried = snapshot(menu)
-    run([root / "build/module", "--revision", device / "build/pdex.so", "updated"],
+    run([root / "build/module", "--revision", device / "CrankHub.pdx/pdex.so", "updated"],
         cwd=menu, check=True)
     assert snapshot(menu) == retried
     print("Partial game: cancel, terminate, disconnect, timeout, explicit retry and offline BEST 100 passed")
@@ -118,7 +98,7 @@ with TemporaryDirectory() as tmp:
     assert snapshot(menu) == newer
     run([installer, "--compare", menu, packages[10]], cwd=work / "10", check=True)
     assert snapshot(menu) == newer
-    print("Hub Up -> pinned update -> Ricochet 2 BEST 100, installed and older rows passed")
+    print("Hub Up -> live update -> Ricochet 2 BEST 100, installed and older rows passed")
 
     for action in ("--slots", "--short-game", "--failed-update"):
         install(2, action)
@@ -186,7 +166,7 @@ with TemporaryDirectory() as tmp:
     # Work on the actual save made above. Each invocation starts a fresh
     # offline Hub process and enters the game through the library.
     def launch(case):
-        run([root / "build/module", "--recovery", device / "build/pdex.so", case],
+        run([root / "build/module", "--recovery", device / "CrankHub.pdx/pdex.so", case],
             cwd=storage, check=True)
 
     valid = save.read_bytes()
@@ -243,7 +223,7 @@ with TemporaryDirectory() as tmp:
         run([installer, "--revision", storage, name], cwd=folder.parent, check=True)
 
         def relay(stage, directory=storage, *fault):
-            run([root / "build/module", "--relay-save", device / "build/pdex.so",
+            run([root / "build/module", "--relay-save", device / "CrankHub.pdx/pdex.so",
                  str(rev), stage, *fault], cwd=directory, check=True)
             record, = (directory / "Saves").glob("*.sav")
             saved = record.read_bytes()
@@ -297,7 +277,7 @@ with TemporaryDirectory() as tmp:
                 usb_name, usb_data = cartridge.build(project, allow_shared=False)
                 (full / "Cartridges" / usb_name).write_bytes(usb_data)
             all_six = snapshot(full)
-            run([root / "build/module", "--manage", device / "build/pdex.so", "middle"],
+            run([root / "build/module", "--manage", device / "CrankHub.pdx/pdex.so", "middle"],
                 cwd=full, check=True)
             expected = all_six.copy()
             expected[Path("held-package")] = expected.pop(Path("Cartridges") / name)
@@ -308,7 +288,7 @@ with TemporaryDirectory() as tmp:
             print("Full library: removed Relay 3, selected 4 and restored all six revisions")
 
             for keep_proof in (True, False):
-                run([root / "build/module", "--manage", device / "build/pdex.so", "relay"],
+                run([root / "build/module", "--manage", device / "CrankHub.pdx/pdex.so", "relay"],
                     cwd=storage, check=True)
                 held = storage / "held-package"
                 assert held.read_bytes() == before[Path("Cartridges") / name]

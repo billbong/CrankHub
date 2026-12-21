@@ -1,12 +1,12 @@
-"""Build the immutable development catalog and its Hub SHA-512 pin."""
-import argparse
+"""Reproduce local test feeds. Publication reads the current catalog branch."""
 import base64
 import hashlib
 from pathlib import Path
 
 from cartridge import HEADER, products
 
-INDEX = "dev-1.txt"
+INDEX = "live.txt"
+LAN = "dev-1.txt"
 # Preserve the existing save path prefix as an opaque namespace.
 NAMESPACE = b"5fcd3034e9781f5fef76587aaefdfa6b114c294741f32ea168631308700b2a4c"
 
@@ -24,6 +24,15 @@ def render(packages, namespace=NAMESPACE):
     return b"".join(lines), payloads
 
 
+def live(packages):
+    body, files = render(packages)
+    body = body.replace(b"CRANKDEV1", b"CRANKDEV2", 1)
+    index = body + hashlib.sha512(body).hexdigest().encode() + b"\n"
+    if len(index) > 1400:
+        raise ValueError("Catalog exceeds Hub limit")
+    return index, files
+
+
 def pin(index):
     if len(index) > 1400:
         raise ValueError("Catalog exceeds Hub limit")
@@ -31,21 +40,13 @@ def pin(index):
 
 
 if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--write", action="store_true", help="refresh the development snapshot")
-    args = cli.parse_args()
-    index, files = render(products())
-    files[INDEX] = index
-    outputs = {Path("feed") / name: data for name, data in files.items()}
-    outputs[Path("src/feed_pins.inc")] = pin(index).encode()
-    if args.write:
-        for name, data in files.items():
-            dest = Path("feed") / name
-            if dest.exists() and dest.read_bytes() != data:
-                raise ValueError(f"{dest} changed. Use a fresh snapshot or game revision.")
-    for path, data in outputs.items():
-        if args.write:
-            path.write_bytes(data)
-        elif path.read_bytes() != data:
-            raise ValueError(f"{path} differs from the development snapshot")
-    print(INDEX, hashlib.sha512(index).hexdigest())
+    packages = list(products())
+    index, files = render(packages)
+    files[LAN] = index
+    files[INDEX] = live(packages)[0]
+    for name, data in files.items():
+        if (Path("feed") / name).read_bytes() != data:
+            raise ValueError(f"{name} differs from the local test fixture")
+    if Path("src/feed_pins.inc").read_bytes() != pin(index).encode():
+        raise ValueError("LAN snapshot mismatch")
+    print("Checked local catalog fixtures")

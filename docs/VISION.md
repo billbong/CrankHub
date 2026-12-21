@@ -1,6 +1,6 @@
 # CrankHub vision
 
-Install one arcade on Playdate. Discover a game, download it once, turn off Wi-Fi and play it anywhere. A future dynamic catalog should deliver compatible games without another Hub sideload.
+Install one arcade on Playdate. Discover a game, download it once, turn off Wi-Fi and play it anywhere. The GitHub catalog delivers compatible games without another Hub sideload.
 
 ## Product principles
 

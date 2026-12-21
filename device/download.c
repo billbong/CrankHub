@@ -99,7 +99,7 @@ static void begin(int package,unsigned now) {
         snprintf(d.host,sizeof d.host,"%u.%u.%u.%u",ip[0],ip[1],ip[2],ip[3]);
     } else strcpy(d.host,REMOTE);
     snprintf(d.path,sizeof d.path,"%s%s%s",d.local ? "/feed/" : REMOTE_PATH,
-             package ? downloads_name() : FEED_INDEX,package ? ".txt" : "");
+             package ? downloads_name() : (d.local ? LAN_INDEX : FEED_INDEX),package ? ".txt" : "");
     d.step=ASK;
     generation++;
     enum accessReply reply=d.http->requestAccess(d.host,d.local ? 8080 : 443,!d.local,
@@ -229,7 +229,7 @@ static int fits(const Listing *item,int staging) {
     return !b.error;
 }
 
-// Reuse the transfer buffer for readback. The pinned index stays independent.
+// Reuse the transfer buffer for readback. The catalog receipt stays independent.
 static int stage(const char *path,const uint8_t *bytes,unsigned size) {
     SDFile *f=d.file->open(path,kFileWrite);
     if (!f) return 0;
@@ -287,7 +287,7 @@ static int poll_http(unsigned now) {
     downloads_close();
     if (d.status!=200 || !d.used || (d.package && d.used<d.limit)) { interrupted("INCOMPLETE RESPONSE"); return 0; }
     if (!d.package) {
-        if (!feed_parse(&d.feed,d.wire,d.used)) {
+        if (!(d.local ? feed_parse : feed_github)(&d.feed,d.wire,d.used)) {
             fail("CATALOG NOT VERIFIED");
             return 0;
         }

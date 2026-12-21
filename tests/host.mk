@@ -15,6 +15,7 @@ test: check-docs timing-fixture cartridges $(HOST_BINS)
 	python3 tests/bench/check.py ./build/bench
 	PYTHONPATH=scripts python3 tests/release/release_test.py
 	PYTHONPATH=scripts python3 tests/catalog/cartridge_test.py
+	PYTHONPATH=scripts python3 tests/catalog/publish.py
 
 sanitize: timing-fixture cartridges build/sanitize build/tide-sanitize build/hub-sanitize build/feed-sanitize
 	python3 tests/bench/check.py ./build/sanitize

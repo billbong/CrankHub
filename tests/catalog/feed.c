@@ -19,14 +19,18 @@ int main(void) {
     assert(!feed_parse(&feed,buf,n) && feed_evidence(&feed,buf,n));
     buf[65]^=1;
     assert(!feed_evidence(&feed,buf,n));
+    n=read_file("feed/" LAN_INDEX,buf);
+    assert(feed_parse(&feed,buf,n) && feed_evidence(&feed,buf,n));
+    assert(!feed_github(&feed,buf,n));
     n=read_file("feed/" FEED_INDEX,buf);
-    for (size_t i=0;i<n;i+=11) assert(!feed_parse(&feed,buf,i));
+    assert(!feed_parse(&feed,buf,n) && feed_evidence(&feed,buf,n));
+    for (size_t i=0;i<n;i+=11) assert(!feed_github(&feed,buf,i));
     for (size_t i=0;i<n;i+=13) {
         buf[i]^=1;
-        assert(!feed_parse(&feed,buf,n));
+        assert(!feed_github(&feed,buf,n) && !feed_evidence(&feed,buf,n));
         buf[i]^=1;
     }
-    assert(feed_parse(&feed,buf,n) && feed.count==3);
+    assert(feed_github(&feed,buf,n) && feed.count==3);
     for (int i=0;i<feed.count;i++) {
         Listing *entry=&feed.items[i];
         char file[80];
@@ -39,5 +43,5 @@ int main(void) {
         orig[137]^=1;
         assert(!feed_check(entry,orig,entry->size));
     }
-    puts("Pinned development catalog, tamper rejection and package matching passed");
+    puts("Live and LAN catalogs, tamper rejection and package matching passed");
 }

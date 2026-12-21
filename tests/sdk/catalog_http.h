@@ -35,7 +35,7 @@ static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_
     const char *prefix=local ? "/feed/" : "/billbong/CrankHub/catalog/feed/";
     assert(!strncmp(path,prefix,strlen(prefix)));
     const char *name=path+strlen(prefix);
-    int index=!strcmp(name,FEED_INDEX);
+    int index=!strcmp(name,local ? LAN_INDEX : FEED_INDEX);
     char expected[64];
     snprintf(expected,sizeof expected,"%s.txt",game);
     assert(index || !strcmp(name,expected));

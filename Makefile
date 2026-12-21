@@ -6,6 +6,7 @@ help:
 	@echo "  make test sanitize           Host regression suite and sanitizers"
 	@echo "  make check-docs              Check local links and entry points"
 	@echo "  make check-game GAME=relay   Validate a trusted Lua game"
+	@echo "  make publish-game GAME=id    Publish a reviewed game to origin/catalog"
 	@echo "  make local-game GAME=relay   Build a cartridge and test PDX (SDK)"
 	@echo "  make package                 Build and smoke-test the Hub ZIP (SDK)"
 	@echo "  make check-library           Downloads, offline play and saves (SDK)"
@@ -83,3 +84,8 @@ game-zips: $(EMBEDDED)
 game-candidate: export GAME ?=
 game-candidate: $(EMBEDDED)
 	python3 scripts/game_candidate.py "$$GAME"
+
+.PHONY: publish-game
+publish-game: export GAME ?=
+publish-game: build/test-hub
+	python3 scripts/publish_game.py "$$GAME"

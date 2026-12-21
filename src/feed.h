@@ -13,7 +13,9 @@ typedef struct {
     int count;
 } Feed;
 
-#define FEED_INDEX "dev-1.txt"
+#define LAN_INDEX "dev-1.txt"
+#define FEED_INDEX "live.txt"
+int feed_github(Feed *out,const uint8_t *wire,size_t size);
 int feed_evidence(Feed *out,const uint8_t *wire,size_t size);
 int feed_parse(Feed *out,const uint8_t *wire,size_t size);
 int feed_unpack(const Listing *entry,uint8_t *wire,size_t length);

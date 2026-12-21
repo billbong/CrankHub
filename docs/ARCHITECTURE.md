@@ -25,7 +25,7 @@ C owns timing, rendering, sound, storage and hot loops. Expose bounded operation
 
 Only an explicit request in the Hub may contact GitHub or the private LAN mirror. The [downloader](../device/download.c) asks for access, requires HTTP 200 and reads at most 2,048 bytes per frame. On interruption it detaches callbacks, closes the connection and waits for input. A retries a selected game from byte zero after rechecking capacity. B cancels before further reads.
 
-The [feed parser](../src/feed.c) compares the full manifest SHA-512 with a digest compiled into the Hub. Its 64-character prefix identifies the save namespace. Each row pins a filename, title, size and digest. The payload is single-line base64 with a final LF. A shared buffer holds the transfer or active package. Browsing uses static metadata. Launch rechecks the chosen file before executing Lua. Local storage assumes a trusted writer.
+GitHub HTTPS supplies a fresh [catalog](../src/feed.c) per request. Branch writers control the games. The generated list checksum detects truncation and accidental damage. It cannot authenticate a publisher. The fixed prefix identifies the existing save namespace. The plain HTTP LAN mirror accepts only its compiled snapshot. Each row pins a filename, title, size and digest. The payload is single-line base64 with a final LF. A shared buffer holds the transfer or active package. Browsing uses static metadata. Launch rechecks the chosen file before executing Lua. Local storage assumes a trusted writer.
 
 Both sources enforce six external slots and **32 MiB of logical disk usage** including installed cartridges, nested assets and temporary downloads. Exclude saves, backups and committed evidence. Report usage only on entry to Options. Check projected peak bytes before transfer and again before writing, including stale parts that coexist until overwritten. Never reserve space or evict games. Physical free space remains a separate constraint.
 
@@ -33,7 +33,7 @@ Stage both files and check readback. Rename the index to `Evidence/<package>` be
 
 ## Save safety
 
-[The adapter](../device/save_pd.c) verifies the retained index and exact launched bytes before [the save layer](../src/save.c) can access protected progress. The two original public snapshots from catalog commits `611f659` and `18ef37c` are accepted as offline evidence only. Preserve the existing namespace. A filename or CRC alone cannot establish identity.
+[The adapter](../device/save_pd.c) verifies the retained index and exact launched bytes before [the save layer](../src/save.c) can access protected progress. The 0.17 LAN snapshot remains valid. The two original public snapshots from catalog commits `611f659` and `18ef37c` are accepted as offline evidence only. Preserve the existing namespace. A filename or CRC alone cannot establish identity.
 
 - One active record per namespace and game ID. Carry valid progress forward on the first successful activation of a compatible newer revision. Block downgrades and conflicting builds. Uninstall preserves progress. Deletion requires separate explicit action. Standalone storage is independent.
 - A 160-byte CHS record holds schema, identity, revision, package digest, progress and CRC. Schema 1 stores a score. Schema 2 adds a monotonic 12-bit unlock above the low 20 score bits. Never infer arbitrary Lua state.

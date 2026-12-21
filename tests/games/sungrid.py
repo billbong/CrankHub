@@ -1,4 +1,4 @@
-"""Replay a pinned feed snapshot and exercise Sungrid in a fresh offline Hub."""
+"""Replay the live catalog and exercise Sungrid in a fresh offline Hub."""
 from hashlib import sha512
 from pathlib import Path
 from subprocess import run
@@ -14,7 +14,7 @@ hub = root / "device/CrankHub.pdx/pdex.so"
 module = root / "build/module"
 name = "sungrid-1.crank"
 package = (root / "build/local/sungrid" / name).read_bytes()
-index = (feed / "dev-1.txt").read_bytes()
+index = (feed / "live.txt").read_bytes()
 row = f"{name}|SUNGRID|{len(package)}|{sha512(package).hexdigest()}\n".encode()
 
 with TemporaryDirectory() as tmp:
@@ -28,7 +28,7 @@ with TemporaryDirectory() as tmp:
     assert row in index
     invalid = storage / "invalid"
     invalid.mkdir()
-    (invalid / "dev-1.txt").write_bytes(index.replace(row, b""))
+    (invalid / "live.txt").write_bytes(index.replace(row, b""))
     replay("--catalog", invalid, "modified")
     assert not list(carts.iterdir()) and not (storage / "Evidence").exists()
 

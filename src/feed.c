@@ -2,7 +2,7 @@
 #include "monocypher-ed25519.h"
 #include <string.h>
 
-// Exact catalog snapshots accepted by this build, independent of transport.
+// Frozen LAN snapshot and older installation receipts.
 static const uint8_t catalogs[][64]={
 #ifdef TEST_CATALOGS
 #include "test_catalogs.inc"
@@ -42,15 +42,31 @@ static int field(char *dst,size_t cap,const uint8_t **start,const uint8_t *end) 
     return 1;
 }
 
-static int parse(Feed *out,const uint8_t *wire,size_t size,int evidence) {
+enum Source { LAN, GITHUB, RECEIPT };
+
+// HTTPS authenticates the GitHub origin. The final checksum detects incomplete
+// responses and damaged offline receipts. The namespace survives catalog edits.
+static int parse(Feed *out,const uint8_t *wire,size_t size,enum Source source) {
     memset(out,0,sizeof *out);
     if (size<=75 || size>FEED_MAX || memchr(wire,0,size) || wire[64]!='\n') return 0;
-    uint8_t hash[64];
+    static const char header[] =
+        "5fcd3034e9781f5fef76587aaefdfa6b114c294741f32ea168631308700b2a4c\nCRANKDEV2\n";
+    uint8_t hash[64],expected[64];
+    int live=!memcmp(wire,header,sizeof header-1);
+    if (source==GITHUB && !live) return 0;
+    if (live) {
+        if (source==LAN || size<=sizeof header-1+129 || wire[size-1]!='\n') return 0;
+        size-=129;
+        if (!unhex(expected,wire+size,64)) return 0;
+    }
     crypto_sha512(hash,wire,size);
     const uint8_t *p=NULL,*end=wire+size;
-    for (size_t i=0;i<sizeof catalogs/sizeof *catalogs;i++)
+    if (live) {
+        if (memcmp(hash,expected,64)) return 0;
+        p=wire+sizeof header-1;
+    } else for (size_t i=0;i<sizeof catalogs/sizeof *catalogs;i++)
         if (!memcmp(hash,catalogs[i],64) && !memcmp(wire+65,"CRANKDEV1\n",10)) p=wire+75;
-    if (evidence && size>204)
+    if (source==RECEIPT && !live && size>204)
         for (size_t i=0;i<sizeof legacy/sizeof *legacy;i++)
             if (!memcmp(hash,legacy[i],64)) p=wire+204;
     if (!p) return 0;
@@ -75,11 +91,15 @@ static int parse(Feed *out,const uint8_t *wire,size_t size,int evidence) {
 }
 
 int feed_parse(Feed *out,const uint8_t *wire,size_t size) {
-    return parse(out,wire,size,0);
+    return parse(out,wire,size,LAN);
+}
+
+int feed_github(Feed *out,const uint8_t *wire,size_t size) {
+    return parse(out,wire,size,GITHUB);
 }
 
 int feed_evidence(Feed *out,const uint8_t *wire,size_t size) {
-    return parse(out,wire,size,1);
+    return parse(out,wire,size,RECEIPT);
 }
 
 int feed_check(const Listing *entry,const uint8_t *data,size_t length) {
