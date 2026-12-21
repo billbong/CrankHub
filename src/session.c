@@ -6,7 +6,7 @@
 // The address of a live session must remain stable for Lua's allocator.
 int session_close(Session *s) {
     if (!s->active) return 1;
-    LuaMove *rt=s->id==BLACKTIDE ? &s->game.tide.script : &s->game.lua;
+    LuaRuntime *rt=s->id==BLACKTIDE ? &s->game.tide.script : &s->game.lua;
     lua_end(rt);
     int clean=rt->live==0;
     memset(s,0,sizeof *s);

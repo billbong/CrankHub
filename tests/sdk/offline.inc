@@ -1,0 +1,381 @@
+static enum accessReply offline_request(const char *host,int port,bool tls,const char *why,
+                                        AccessRequestCallback *cb,void *context) {
+    (void)host; (void)port; (void)tls; (void)why; (void)cb; (void)context;
+    fail("Unexpected offline network permission request");
+    return kAccessDeny;
+}
+
+static HTTPConnection *offline_connect(const char *host,int port,bool tls) {
+    (void)host; (void)port; (void)tls;
+    fail("Unexpected offline connection");
+    return NULL;
+}
+
+static int save_reads,renames;
+static int fault(const char *name) {
+    return recovery && !strcmp(recovery,name);
+}
+
+static int offline_rename(const char *from,const char *to) {
+    renames++;
+    if ((fault("reset-fail") && !strstr(to,".bak")) || (fault("exit-retry") && renames==1)) return -1;
+    return pd_rename(from,to);
+}
+
+static SDFile *offline_open(const char *name,FileOptions mode) {
+    if (!strncmp(name,"Saves/",6)) assert(access("Evidence",F_OK)==0);
+    if (catalog_case && (!strcmp(name,"Cartridges/.crankhub.part") || !strcmp(name,"Evidence/.index.part")))
+        return fopen(name,mode==kFileWrite ? "wbx" : "rb");
+    if (!strncmp(name,"Cartridges/",11)) return open_file(name,mode);
+    if (mode==kFileReadData && strstr(name,".sav") && !strstr(name,".bak")) {
+        save_reads++;
+        if (fault("read-error") || (fault("late-read") && save_reads==3)) return NULL;
+    }
+    if (fault("backup-read") && strstr(name,".bak")) return NULL;
+    return pd_open(name,mode);
+}
+static int offline_read(SDFile *f,void *bytes,unsigned n) {
+    if (f==usb) return read_game(f,bytes,n);
+    int count=pd_read(f,bytes,n);
+    // One successful-looking read returns a bad CRC from a healthy file.
+    if (fault("unstable") && save_reads==1 && count>0 && ftell(f)==160)
+        ((uint8_t *)bytes)[count-1]^=1;
+    return count;
+}
+static int offline_close(SDFile *f) {
+    return f==usb ? close_file(f) : pd_close(f);
+}
+static int offline_list(const char *path,void (*visit)(const char *,void *),void *ud,int hidden) {
+    if (!strcmp(path,"Saves")) return pd_list(path,visit,ud,hidden);
+    if (!hidden) return list_games(path,visit,ud,hidden);
+    if (!strcmp(path,"Cartridges")) usage_scans++;
+    DIR *dir=opendir(path);
+    if (!dir) return -1;
+    struct dirent *entry;
+    while ((entry=readdir(dir))) {
+        if (strcmp(entry->d_name,".") && strcmp(entry->d_name,"..")) visit(entry->d_name,ud);
+    }
+    return closedir(dir);
+}
+
+// In disposable libraries keep the removed bytes available for comparison.
+static int removals;
+static int offline_unlink(const char *path,int recursive) {
+    assert(manage_case && !recursive && !handles && !removals);
+    assert(!strcmp(path,relay_stage ? "Cartridges/relay-3.crank" :
+                        revision==1 ? "Cartridges/ricochet-1.crank" : "Cartridges/skywire-1.crank"));
+    removals++;
+    if (!strcmp(manage_case,"denied")) return -1;
+    assert(access("held-package",F_OK)!=0);
+    return rename(path,"held-package");
+}
+
+static void manage_replay(int count) {
+    const char *title=relay_stage ? "RELAY" : count==1 ? "RICOCHET" : "SKYWIRE";
+    if (count==6) for (int i=0;i<3;i++) tap(kButtonLeft);
+    tap(kButtonDown);
+    expect_prompt(-1,12,"REMOVE CARTRIDGE",2);
+    expect_prompt(158,51,title,3);
+    expect_prompt(181,82,title,1);
+    expect_prompt(215,99,relay_stage ? "0003" : "0001",1);
+    expect_prompt(-1,127,"SAVES AND BACKUPS STAY",2);
+    tap(kButtonA); // Default KEEP
+    expect_prompt(241,12,"DOWN INFO",1);
+    tap(kButtonDown);
+    tap(kButtonRight);
+    tap(kButtonB);
+    expect_prompt(241,12,"DOWN INFO",1);
+    assert(!removals && opened==count);
+    if (!strcmp(manage_case,"cancel")) return;
+    tap(kButtonDown);
+    tap(kButtonRight);
+    broken=!strcmp(manage_case,"unreadable") ? 2 : 0;
+    tap(kButtonA);
+    int rejected=broken || !strcmp(manage_case,"changed");
+    assert(removals==!rejected);
+    if (rejected || !strcmp(manage_case,"denied")) {
+        expect_prompt(142,110,"REMOVAL FAILED",2);
+        tap(kButtonB);
+        expect_prompt(241,12,"DOWN INFO",1);
+        return;
+    }
+    assert(opened==2*count); // Recheck followed by discovery of count - 1 files.
+    if (count==1) {
+        expect_prompt(241,12,"LIBRARY",1);
+        return;
+    }
+    tap(kButtonDown);
+    expect_prompt(158,51,relay_stage ? "RELAY" : "RICOCHET",3);
+    expect_prompt(215,99,count==6 ? "0004" : relay_stage ? "0002" : "0001",1);
+    tap(kButtonB);
+    if (!relay_stage) {
+        tap(kButtonA);
+        assert(live);
+        expect_prompt(148,130,"A LAUNCH",2);
+        docked=1;
+        tap(0);
+        expect_prompt(198,133,"000100",1);
+        tap(kButtonB);
+    }
+}
+
+static int offline_replay(PlaydateAPI api,const char *module,int records) {
+    struct playdate_http http={.requestAccess=offline_request,.newConnection=offline_connect};
+    struct playdate_network network={.http=catalog_case ? &catalog_http : &http};
+    api.network=&network;
+    struct playdate_file disk=mock;
+    disk.open=offline_open;
+    if (manage_case) disk.unlink=offline_unlink;
+    disk.rename=offline_rename;
+    disk.read=offline_read;
+    disk.close=offline_close;
+    disk.listfiles=offline_list;
+    api.file=&disk;
+    offline=mounted=1;
+    now=0;
+    void *lib=dlopen(module,RTLD_NOW|RTLD_LOCAL);
+    assert(lib);
+    int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
+    assert(event);
+    event(&api,kEventInit,0);
+    if (sungrid_offline) {
+        assert(opened==1);
+        tap(kButtonLeft);
+        tap(kButtonA);
+        assert(live && sungrid_steps());
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles && !opens);
+        dlclose(lib);
+        return 0;
+    }
+    if (usage_line || catalog_case) {
+        if (usage_line) {
+            for (int i=1;i<=2;i++) {
+                tap(kButtonB);
+                for (int j=0;j<10;j++) tap(0);
+                expect_prompt(-1,195,usage_line,1);
+                assert(usage_scans==i && !opens);
+                tap(kButtonB);
+            }
+        } else {
+            tap(kButtonUp);
+            assert(!opens);
+            tap(kButtonA);
+            for (int i=0;i<20;i++) tap(0);
+            assert(opens==1 && !active);
+            if (!strcmp(catalog_case,"modified")) {
+                expect_prompt(-1,84,"CATALOG NOT VERIFIED",2);
+                tap(kButtonB);
+                assert(opens==1 && !active);
+            } else if (!strcmp(catalog_case,"public")) {
+                int sun=!strcmp(game,"sungrid-1.crank");
+                tap(kButtonDown); // Skywire -> Ricochet
+                if (sun) tap(kButtonDown);
+                tap(kButtonA);
+                for (int i=0;i<50;i++) tap(0);
+                assert(opens==2 && !active && opened==1);
+                tap(kButtonA);
+                assert(live);
+                if (sun) expect_prompt(14,14,"SUNGRID",3);
+                else expect_prompt(148,130,"A LAUNCH",2);
+                tap(kButtonB);
+            }
+            int retry=!strcmp(catalog_case,"retry");
+            int update=!strcmp(catalog_case,"update");
+            if (!strcmp(catalog_case,"cancel") || !strcmp(catalog_case,"exit") ||
+                !strcmp(catalog_case,"back") || retry) {
+                expect_prompt(-1,201,"LOCAL R0001   KEEPS OLD VERSION / USES ONE SLOT",1);
+                mode=PARTIAL;
+                tap(kButtonA);
+                tap(0);
+                tap(0);
+                assert(active && opens==2 && cursor>0 && cursor<size && http_closed);
+                if (!strcmp(catalog_case,"exit")) {
+                    event(&api,kEventTerminate,0);
+                    assert(!active && !live && !handles);
+                    dlclose(lib);
+                    return 0;
+                }
+                if (strcmp(catalog_case,"cancel")) {
+                    http_closed((HTTPConnection *)&active);
+                    for (int i=0;i<60;i++) tap(0);
+                    assert(!active && opens==2);
+                    expect_prompt(-1,71,"RICOCHET R0002",2);
+                    expect_prompt(-1,110,"INCOMPLETE RESPONSE",2);
+                    expect_prompt(-1,224,"A  RETRY    B  LIBRARY",1);
+                }
+                if (retry) {
+                    tap(kButtonA);
+                    tap(0);
+                    assert(active && opens==3 && cursor==0);
+                    tap(0);
+                    now+=46000;
+                    tap(0);
+                    expect_prompt(-1,110,"REQUEST TIMED OUT",2);
+                    assert(!active && opens==3);
+                    mode=NORMAL;
+                } else {
+                    tap(kButtonB);
+                    assert(!active && opens==2);
+                    tap(kButtonLeft);
+                    tap(kButtonDown);
+                    expect_prompt(215,99,"0001",1);
+                }
+            }
+            if (update || retry) {
+                if (retry) expect_prompt(-1,153,"RETRY FROM THE START",1);
+                else expect_prompt(-1,201,"LOCAL R0001   KEEPS OLD VERSION / USES ONE SLOT",1);
+                tap(kButtonA);
+                for (int i=0;i<30;i++) tap(0);
+                assert(opens==(retry ? 4 : 2) && !active);
+                tap(kButtonDown);
+                expect_prompt(215,99,"0002",1);
+                tap(kButtonB);
+                tap(kButtonA);
+                expect_prompt(148,130,"A LAUNCH",2);
+                docked=1;
+                tap(0);
+                expect_prompt(198,133,"000100",1);
+                tap(kButtonB);
+            } else if (!strcmp(catalog_case,"installed")) {
+                expect_prompt(-1,201,"LOCAL R0002   IN LIBRARY",1);
+                tap(kButtonA);
+                tap(0);
+                assert(opens==1 && !active);
+            } else if (!strcmp(catalog_case,"older")) {
+                expect_prompt(-1,201,"LOCAL R0002   OLDER / NEWER SAVES UNAVAILABLE",1);
+                tap(kButtonB);
+                assert(opens==1);
+            }
+        }
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles);
+        dlclose(lib);
+        return 0;
+    }
+    int count=revision ? revision : 2;
+    assert(callback && opened==count && !handles && !live);
+    tap(kButtonLeft);
+    if (manage_case) {
+        // Waking the device must disarm a pending removal.
+        tap(kButtonDown);
+        tap(kButtonRight);
+        event(&api,kEventResume,0);
+        tap(kButtonA);
+        assert(!removals);
+        expect_prompt(241,12,"DOWN INFO",1);
+        manage_replay(count);
+        event(&api,kEventTerminate,0);
+        assert(!handles && !live);
+        dlclose(lib);
+        return 0;
+    }
+    if (!revision) tap(kButtonLeft); // Ricochet sorts before Skywire.
+    tap(kButtonA);
+    assert(live && opened==count+1);
+    if (recovery && !fault("exit-retry")) {
+        if (fault("reset") || fault("empty")) {
+            if (fault("reset")) expect_prompt(-1,185,"BACKUP KEPT   NEW SAVE",2);
+            docked=1;
+            tap(0);
+            expect_prompt(198,133,"000000",1);
+        } else {
+            expect_prompt(105,185,"SAVE UNAVAILABLE",2);
+        }
+        tap(kButtonB);
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles);
+        dlclose(lib);
+        return 0;
+    }
+    if (shorten || fail_rename) expect_prompt(105,185,"SAVE UNAVAILABLE",2);
+    if (records) {
+        docked=1;
+        tap(0);
+        expect_prompt(198,133,relay_stage && !strcmp(relay_stage,"restored") ? "000200" : "000100",1);
+        docked=0;
+        tap(0);
+    }
+    if (relay_stage) {
+        int resumed=!strcmp(relay_stage,"wake");
+        int retry=resumed || !strcmp(relay_stage,"retry");
+        int win=retry || !strcmp(relay_stage,"full") || !strcmp(relay_stage,"win");
+        int resume=win || !strcmp(relay_stage,"resume");
+        int base=!strcmp(relay_stage,"base") || !strcmp(relay_stage,"restored");
+        shorten=!strcmp(relay_stage,"short");
+        tap(0);
+        if (base) expect_prompt(12,215,"UP TO RESUME AT BASE",1);
+        else if (resume) expect_prompt(12,215,"UP TO RESUME AT SHIP",1);
+        else expect_prompt(12,215,"CRANK TO ARC   HOLD   A TO LOCK",1);
+        held=kButtonUp;
+        tap(kButtonUp);
+        held=0;
+        expect_prompt(334,12,"000",3);
+        degrees=base ? 356 : resume ? 225 : 90;
+        for (int tick=0;tick<20;tick++) tap(0);
+        expect_prompt(308,158,"A LOCK",2);
+        tap(kButtonA);
+        if (base) expect_prompt(201,111,"000100",2);
+        else expect_prompt(334,12,"100",3);
+        if (win) {
+            degrees=356;
+            for (int tick=0;tick<20;tick++) tap(0);
+            expect_prompt(308,158,"A LOCK",2);
+            assert(!space_errors);
+            tap(kButtonA);
+            expect_prompt(201,111,"000200",2);
+            if (full_at) {
+                assert(space_errors==1);
+                expect_prompt(105,185,"SAVE UNAVAILABLE",2);
+                if (retry) full_at=SPACE_OK;
+                if (resumed) {
+                    int previous=renames;
+                    event(&api,kEventResume,0);
+                    assert(renames==previous+1);
+                }
+            }
+        }
+        tap(kButtonB);
+        if (win) assert(space_errors==(retry ? 1 : full_at ? 2 : 0));
+        if (shorten || full_at) expect_prompt(105,185,"SAVE UNAVAILABLE",2);
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles);
+        dlclose(lib);
+        printf("Relay %d %s: locked %s via menu\n",revision,relay_stage,base ? "BASE" : resume ? "SHIP" : "BUOY");
+        return 0;
+    }
+    expect_prompt(148,130,"A LAUNCH",2);
+    tap(0);
+    tap(kButtonA);
+    for (int tick=0;tick<35;tick++) tap(0);
+    expect_prompt(319,2,"000100",2);
+    tap(kButtonB);
+    assert(!live);
+    if (revision) {
+        event(&api,kEventTerminate,0);
+        assert(!handles);
+        dlclose(lib);
+        if (fault("exit-retry")) assert(renames==2);
+        printf("Offline menu: Ricochet %d scored 100, prior BEST checked=%d\n",revision,records);
+        return 0;
+    }
+    tap(kButtonRight);
+    degrees=0;
+    now=980;
+    tap(kButtonA);
+    assert(live && opened==4);
+    // Shield the first gate from outside its target for exactly 20 points.
+    for (int tick=1;tick<=102;tick++) tap(tick==90 ? kButtonA : 0);
+    expect_prompt(333,6,"000020",1);
+    if (records) {
+        docked=1;
+        tap(0);
+        expect_prompt(198,133,"000020",1);
+    }
+    tap(kButtonB);
+    event(&api,kEventTerminate,0);
+    assert(!live && !handles);
+    dlclose(lib);
+    puts("Fresh offline hub: Ricochet 100, Skywire 20, no HTTP access");
+    return 0;
+}

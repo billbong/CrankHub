@@ -1,6 +1,6 @@
 #ifndef HUB_ARCADE_H
 #define HUB_ARCADE_H
-#include "world.h"
+#include "screen.h"
 
 #include "input.h"
 #include "package.h"

@@ -1,0 +1,18 @@
+#ifndef CRANK_LUA_RUNTIME_H
+#define CRANK_LUA_RUNTIME_H
+#include <stdint.h>
+#include <stddef.h>
+typedef struct {
+    void *state;
+    size_t live, peak, limit;
+    unsigned work;
+    const uint8_t *stamp;
+    int drawing,updating;
+    unsigned milestone;
+} LuaRuntime;
+
+void *lua_track(void *ud,void *ptr,size_t old,size_t size);
+void lua_end(LuaRuntime *rt);
+// For trusted, NUL-terminated built-in scripts. Cartridges use cart_open.
+int lua_load_builtin(LuaRuntime *rt, const char *source, const char *name);
+#endif

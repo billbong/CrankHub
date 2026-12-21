@@ -19,7 +19,7 @@ if __name__ == "__main__":
     games = parser.parse_args().games
     run("make", "smoke")
     if games == ["ricochet", "skywire"]:
-        with _build_project(root / "tests/tempo") as (_, package, pdx):
+        with _build_project(root / "tests/games/tempo") as (_, package, pdx):
             assert package.read_bytes() == (root / "build" / package.name).read_bytes()
             run("./build/module", "--tempo", pdx / "pdex.so")
     for game in games:

@@ -16,7 +16,8 @@ LUA_CORE := lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject \
             lopcodes lparser lstate lstring ltable ltm lundump lvm lzio
 SRC = main.c download.c save_pd.c $(CORE)/save.c $(CORE)/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c \
       $(CORE)/package.c $(CORE)/session.c $(CORE)/arcade.c $(CORE)/ink.c $(CORE)/cart.c \
-      $(CORE)/tide.c $(CORE)/tide_draw.c $(CORE)/arena.c $(CORE)/arena_vm.c $(CORE)/world.c $(CORE)/vm.c $(CORE)/lua_move.c \
+      $(CORE)/tide.c $(CORE)/tide_draw.c $(CORE)/tide_waves.c $(CORE)/lua_runtime.c \
+      $(addprefix $(CORE)/bench/,arena.c arena_vm.c world.c vm.c lua_move.c) \
       $(addprefix $(LUA_SRC)/,$(addsuffix .c,$(LUA_CORE)))
 include $(SDK)/C_API/buildsupport/common.mk
 # The benchmark uses a fixed hash seed, no wall clock, POSIX I/O or C++ unwinding.
@@ -37,13 +38,13 @@ build/main.o build/download.o build/pdex.$(DYLIB_EXT): Source/pdxinfo
 build/waves.inc: ../games/blacktide/waves.lua ../scripts/embed-lua.py
 	mkdir -p build
 	python3 ../scripts/embed-lua.py $< $@
-build/$(CORE)/lua_move.o build/pdex.$(DYLIB_EXT): build/waves.inc
+build/$(CORE)/tide_waves.o build/pdex.$(DYLIB_EXT): build/waves.inc
 
 build/moon.inc: ../games/moonshift/main.lua ../scripts/embed-lua.py
 	mkdir -p build
 	python3 ../scripts/embed-lua.py $< $@ --bytes
 build/$(CORE)/cart.o build/pdex.$(DYLIB_EXT): build/moon.inc
-build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h) download.h $(CORE)/feed_pins.inc
+build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h $(CORE)/bench/*.h) download.h $(CORE)/feed_pins.inc
 build/download.o build/save_pd.o build/$(CORE)/feed.o: $(CORE)/feed.h $(CORE)/feed_pins.inc
 
 # Render launch assets on the build host, then compile them with pdc.

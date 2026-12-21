@@ -1,0 +1,63 @@
+# Development
+
+All commands run from the repository root. Start with `make help`. For game code use the [author guide](GAME_DEVELOPMENT.md).
+
+## Setup
+
+**Host only** · Use GNU Make, a C11 compiler, Python 3.10+, pkg-config and Lua 5.4 development files. On Debian install `build-essential python3 pkg-config liblua5.4-dev`. Run `make test`. No SDK, key or network connection is needed for this suite.
+
+**Playdate on Linux x86-64** · Add curl, CA certificates, tar, gzip, GNU coreutils, ARM GCC and newlib. Debian packages include `gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-dev libnewlib-arm-none-eabi`. Use paths without spaces. After accepting the [Panic SDK license](https://play.date/dev/sdk-license/), run in Bash
+
+```sh
+export PLAYDATE_SDK_LICENSE_ACCEPTED=yes
+source scripts/setup-linux.sh
+make test sanitize
+make -j2 package
+```
+
+[Setup](../scripts/setup-linux.sh) verifies new downloads, builds Lua 5.4.8 and exports paths for this shell. It reuses Playdate SDK 3.1.2 and Lua from `../crankhub-deps` or `CRANKHUB_DEPS`. Source it in each new shell. In the existing Cloud workspace, if ARM GCC is absent from PATH and a local toolchain exists, first run `export PATH="$PWD/../crankhub-arm/root/usr/bin:$PATH"`.
+
+After switching toolchains or flags, use a fresh checkout or clean generated outputs with `make clean` and `make -C device clean`. The first removes the entire root build directory, including local previews.
+
+## Checks
+
+| Change | Command | Coverage |
+| --- | --- | --- |
+| Documentation | `make check-docs` | Internal links, anchors and agent entry points |
+| Shared C or Lua | `make test sanitize` | Host games, replay parity, package integrity, ASan and UBSan |
+| Device or SDK glue | `make smoke` | ARM build, Linux SDK module, download and report checks |
+| Catalog, storage or saves | `make check-library` | Offline reopening, Sungrid, record migration, failure handling and retry |
+| Game behavior | [Targeted replays](GAME_DEVELOPMENT.md#replay) | Input, frames, score and audio across hosts |
+| Distribution | `make package`, `make game-zips` | Hub ZIP and separate showcase test ZIPs |
+| LAN server | `make docker-test` | Loopback mirror on port 8080, file equality, denied source access and teardown |
+| Measurement | [Benchmark skill](../.agents/skills/crankhub-benchmark/SKILL.md) | Replays, hardware CSV, timing and memory |
+
+Use `make check-offline`, `make check-sungrid`, `make check-saves`, `make check-save-pd` or `make check-save-update` to isolate a library failure. The first two use the packaged Linux Hub. SDK callbacks simulate network and storage faults. A fresh process checks offline startup. Physical power loss and device speed require separate observations.
+
+The [root Makefile](../Makefile) owns builds. [Host tests](../tests/host.mk), [SDK tests](../tests/sdk/targets.mk) and [diagnostics](../tests/bench/targets.mk) own their targets. The SDK runner includes private fixtures for the mock, showcase games, local projects and offline sessions. Keep replay state isolated per process.
+
+## Catalog
+
+The Hub explicitly requests the [GitHub snapshot](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/dev-1.txt) over HTTPS or the same files on a private IPv4 LAN. Development uses a compile-time SHA-512 digest. No signing step is needed. A listing change requires a matching Hub build. See [trust boundaries](ARCHITECTURE.md#downloads-and-installation) and the [production decision](ROADMAP.md#decisions-before-release).
+
+1. Review the project and revision. Update `PROJECTS` in [cartridge.py](../scripts/cartridge.py) and the expected catalog tests. Keep at most six entries. For a changed listing, use a new snapshot filename in [feed.py](../scripts/feed.py), [feed.h](../src/feed.h), mirror health check and tests. Preserve prior digests for offline evidence and keep the save namespace stable.
+2. Run `python3 scripts/feed.py --write`. Review the generated digest, snapshot and payloads together. `make test` checks reproducibility. Run the package, library and Docker checks above.
+3. Publish only new public text files in `feed/` on the separate [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed). Preserve prior snapshots, index.txt and payloads for existing clients. Compare raw public downloads byte for byte with local files. Run `python3 tests/games/sungrid.py PATH_TO_FETCHED_FEED` after `make check-sungrid`. Publish the matching Hub after verification.
+
+**Private mirror** · Use the matching release checkout with Docker Compose v2. Set `CRANK_BIND` to the host’s LAN IPv4 address, then run `docker compose up -d --build --wait`. Without it, Compose binds all IPv4 interfaces. Use a trusted network and keep port 8080 private. In Downloads choose Docker, select an octet with Left or Right and adjust it with the crank or Up and Down. A connects. Stop with `docker compose down`. A mismatched snapshot is refused.
+
+## Publication
+
+Push verified changes to main. Publish every finished runnable Hub milestone. Documentation and behavior-preserving maintenance need no release. Hardware tests are optional. Fix known blockers and failed automated checks before shipping.
+
+**Hub** · Keep author Bill B. and bundle ID `com.bruu.crankhub`. Run `python3 scripts/release.py patch` once per distribution, or use `minor` or `major` as appropriate. Advance SemVer and increment buildNumber by exactly one. Refresh links and release notes. Test the user path, build `build/CrankHub-VERSION.zip` and inspect its contents. Commit [pdxinfo](../device/Source/pdxinfo) with the release. Run `python3 scripts/release.py check` with full Git history after committing.
+
+A main push changing pdxinfo triggers the [release workflow](../.github/workflows/release.yml). It builds, tests, publishes the version tag and verifies the upload. Check the run and existing tags before retrying. Never overwrite a release. Download the public ZIP, verify it with [release.verify](../scripts/release.py) and link it directly. Only the device ZIP is attached. Playdate account upload belongs to the player.
+
+**Standalone games** · Keep independent SemVer, build numbers and `com.bruu.<game>` identities. Update [candidate metadata](../scripts/game_candidate.py) for the next distribution. From a clean checkout run `make game-candidate GAME=skywire` or use `ricochet`. Verify the ARM package, metadata, license and embedded cartridge. Publish versioned ZIPs and checksums in [pdx-releases](../pdx-releases/), without game tags or GitHub Releases. Verify the downloads. Never publish local test identities.
+
+Keep SDKs, secrets, generated files and machine paths out of Git. The reviewed public catalog, compiled digest source and published standalone ZIPs are exceptions for distribution. Preserve the [Lua license](../device/Source/LUA-LICENSE.txt) and [Monocypher license](../third_party/monocypher/LICENCE.md).
+
+## Optional device check
+
+Follow the [player instructions](../README.md#start-playing). Install a new game, earn a record, quit and reopen after a power cycle with Wi-Fi off. Check the record while docked. Note build, device revision, OS, source, first error and any result screen. Keep personal addresses and photos private.

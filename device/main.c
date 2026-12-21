@@ -1,11 +1,11 @@
 #include "pd_api.h"
 #include "download.h"
-#include "run.h"
+#include "bench/run.h"
 #include "arcade.h"
 #include "session.h"
 #include "save_pd.h"
 #include "ink.h"
-#include "pursuit.h"
+#include "bench/pursuit.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -40,7 +40,7 @@ static const char *key(int i) {
     return i < MODES ? name((Mode)i) : ai_name((Backend)(i - MODES));
 }
 
-static LuaMove *active_lua(void) {
+static LuaRuntime *active_lua(void) {
     return index_now < MODES ? &run.motion.lua : &run.ai.lua;
 }
 
@@ -132,7 +132,7 @@ static void report(uint8_t *pixels, unsigned count, unsigned steps) {
         qsort(v, n, sizeof *v, compare);
         r->metric[m] = (Stats){v[n/2-1], v[n*95/100-1], v[n*99/100-1], v[n-1]};
     }
-    LuaMove *lua = active_lua();
+    LuaRuntime *lua = active_lua();
     r->peak = (unsigned)lua->peak;
     pd->system->logToConsole("CrankHub %s hash=%08x", key(index_now), (unsigned)r->hash);
     lua_end(lua);

@@ -20,10 +20,10 @@ static void timeout(lua_State *L,lua_Debug *ar) {
     stop(L);
 }
 
-static LuaMove *charge(lua_State *L,unsigned cost) {
+static LuaRuntime *charge(lua_State *L,unsigned cost) {
     void *ud;
     lua_getallocf(L,&ud);
-    LuaMove *rt=ud;
+    LuaRuntime *rt=ud;
     if (!rt->drawing || cost>rt->work) stop(L);
     rt->work-=cost;
     return rt;
@@ -111,7 +111,7 @@ static const char *source(lua_State *L,void *data,size_t *len) {
 static int l_milestone(lua_State *L) {
     void *ud;
     lua_getallocf(L,&ud);
-    LuaMove *rt=ud;
+    LuaRuntime *rt=ud;
     if (!rt->updating) stop(L);
     if (lua_gettop(L)) {
         if (lua_gettop(L)!=1 || !lua_isinteger(L,1)) stop(L);
@@ -137,8 +137,8 @@ static int init(lua_State *L) {
     return 2;
 }
 
-int cart_open(LuaMove *rt,const char *src,size_t bytes,unsigned seed) {
-    *rt=(LuaMove){.limit=CART_HEAP};
+int cart_open(LuaRuntime *rt,const char *src,size_t bytes,unsigned seed) {
+    *rt=(LuaRuntime){.limit=CART_HEAP};
     if (!src || bytes==0 || bytes>SOURCE_LIMIT) return 0;
     lua_State *L=rt->state=lua_newstate(lua_track,rt);
     if (!L) return 0;
@@ -155,17 +155,17 @@ int cart_open(LuaMove *rt,const char *src,size_t bytes,unsigned seed) {
     return 1;
 }
 
-int cart_package(LuaMove *rt,const Package *p,unsigned seed) {
+int cart_package(LuaRuntime *rt,const Package *p,unsigned seed) {
     if (!cart_open(rt,p->source,p->length,seed)) return 0;
     rt->stamp=p->cover.stamp;
     return 1;
 }
 
-int moon_open(LuaMove *rt,unsigned seed) {
+int moon_open(LuaRuntime *rt,unsigned seed) {
     return cart_open(rt,moon,sizeof moon,seed);
 }
 
-int cart_tick(LuaMove *rt,float angle,int a,int dx,int dy,int *result,int *cue,int *score) {
+int cart_tick(LuaRuntime *rt,float angle,int a,int dx,int dy,int *result,int *cue,int *score) {
     lua_State *L=rt->state;
     lua_pushvalue(L,1);
     lua_pushnumber(L,angle);
@@ -187,7 +187,7 @@ int cart_tick(LuaMove *rt,float angle,int a,int dx,int dy,int *result,int *cue,i
     return 1;
 }
 
-int cart_draw(LuaMove *rt,uint8_t *pixels) {
+int cart_draw(LuaRuntime *rt,uint8_t *pixels) {
     lua_State *L=rt->state;
     canvas(pixels,0);
     lua_pushvalue(L,2);

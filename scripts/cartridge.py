@@ -46,12 +46,22 @@ def products():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("project", type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("project", type=Path, nargs="?")
+    source.add_argument("--catalog", action="store_true", help="build all catalog games")
     parser.add_argument("--out", type=Path, default=Path("build"))
     parser.add_argument("--check", action="store_true", help="run the host engine before replacing output")
     args = parser.parse_args()
-    name, data = build(args.project)
     args.out.mkdir(exist_ok=True, parents=True)
+    if args.catalog:
+        if args.check:
+            parser.error("--check expects a single project")
+        for path, data in products():
+            target = args.out / path.name
+            target.write_bytes(data)
+            print(target)
+        raise SystemExit
+    name, data = build(args.project)
     if args.check:
         with tempfile.TemporaryDirectory(dir=args.out) as staging:
             candidate = Path(staging) / name

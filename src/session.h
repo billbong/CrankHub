@@ -17,7 +17,7 @@ typedef struct {
     Scene phase;
     unsigned scene_ms;
     FrameClock clock;
-    union { Tide tide; LuaMove lua; } game;
+    union { Tide tide; LuaRuntime lua; } game;
 } Session;
 
 int session_start(Session *s, GameId id, unsigned seed);

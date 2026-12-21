@@ -1,6 +1,6 @@
 #ifndef HUB_INK_H
 #define HUB_INK_H
-#include "world.h"
+#include "screen.h"
 void canvas(uint8_t *pixels, int white);
 void dot(int x, int y, int on);
 void box(int x, int y, int w, int h, int on);
