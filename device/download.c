@@ -8,6 +8,11 @@
 #define TEMP_FILE "Cartridges/.crankhub.part"
 
 typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, VERIFY_KEY, LIST, PROBLEM } Step;
+typedef struct {
+    unsigned offered,latest;
+    int present;
+} Offer;
+
 static struct {
     const struct playdate_http *http;
     const struct playdate_file *file;
@@ -21,6 +26,7 @@ static struct {
     const char *reason;
     char host[40], path[128];
     Feed feed;
+    Offer offers[SLOT_LIMIT];
     uint8_t evidence[FEED_MAX];
     unsigned evidence_size;
     HTTPConnection *conn;
@@ -110,14 +116,26 @@ static void connect_http(unsigned now) {
     if (d.http->get(d.conn,d.path,NULL,0)!=NET_OK) fail("REQUEST FAILED");
 }
 
-static int installed(const Listing *entry) {
+// The feed parser has already checked the canonical id-revision.crank
+// spelling. This comparison describes local files, never publisher trust.
+static Offer compare_offer(const Listing *entry) {
+    const char *dash=strchr(entry->name,'-');
+    size_t len=(size_t)(dash-entry->name);
+    Offer o={0};
+    for (const char *p=dash+1;*p!='.';p++) o.offered=o.offered*10+(*p-'0');
     for (int i=0;i<d.arcade->count;i++) {
         const Cover *c=&d.arcade->covers[i];
-        char file[NAME_BYTES];
-        snprintf(file,sizeof file,"%s-%u.crank",c->id,c->revision);
-        if (!strcmp(entry->name,file)) return 1;
+        if (strlen(c->id)!=len || memcmp(entry->name,c->id,len)) continue;
+        if (c->revision==o.offered) o.present=1;
+        if (c->revision>o.latest) o.latest=c->revision;
     }
-    return 0;
+    return o;
+}
+
+static const char *offer_label(Offer o) {
+    if (o.present) return "INSTALLED";
+    if (!o.latest) return "GET";
+    return o.offered>o.latest ? "UPDATE" : "OLDER";
 }
 
 #define TEMP_PROOF "Evidence/.index.part"
@@ -126,6 +144,7 @@ static int installed(const Listing *entry) {
 // Staging overwrites each part in place and rename adds no second payload.
 enum { CONTENT_LIMIT=32*1024*1024 };
 typedef struct {
+    const struct playdate_file *file;
     char path[256];
     unsigned remaining,part,proof,depth;
     const char *error;
@@ -150,10 +169,10 @@ static void count_file(const char *name,void *context) {
     memcpy(b->path+prefix+1,name,n);
     b->path[prefix+1+n]=0;
     FileStat st;
-    if (d.file->stat(b->path,&st)!=0) b->error=scan_error;
+    if (b->file->stat(b->path,&st)!=0) b->error=scan_error;
     else if (st.isdir) {
         b->depth++;
-        if (b->depth>8 || d.file->listfiles(b->path,count_file,b,1)!=0) b->error=scan_error;
+        if (b->depth>8 || b->file->listfiles(b->path,count_file,b,1)!=0) b->error=scan_error;
         b->depth--;
     } else if (!strcmp(b->path,TEMP_FILE)) b->part=st.size;
     else if (st.size>b->remaining) b->error=limit_error;
@@ -165,16 +184,37 @@ static void count_proof(const char *name,void *context) {
     Budget *b=context;
     if (strcmp(name,".index.part")) return;
     FileStat st;
-    if (d.file->stat(TEMP_PROOF,&st)!=0 || st.isdir) b->error=scan_error;
+    if (b->file->stat(TEMP_PROOF,&st)!=0 || st.isdir) b->error=scan_error;
     else b->proof=st.size;
 }
 
-static int fits(const Listing *item,int staging) {
-    Budget b={.path="Cartridges",.remaining=CONTENT_LIMIT};
+static void inventory(Budget *b,const struct playdate_file *file,int staging) {
+    *b=(Budget){.file=file,.path="Cartridges",.remaining=CONTENT_LIMIT};
     FileStat st;
-    if (d.file->listfiles(b.path,count_file,&b,1)!=0) b.error=scan_error;
-    if (!b.error && (staging || d.file->stat("Evidence",&st)==0) &&
-        d.file->listfiles("Evidence",count_proof,&b,1)!=0) b.error=scan_error;
+    if (!file || !file->stat || !file->listfiles ||
+        file->listfiles(b->path,count_file,b,1)!=0) b->error=scan_error;
+    if (!b->error && (staging || file->stat("Evidence",&st)==0) &&
+        file->listfiles("Evidence",count_proof,b,1)!=0) b->error=scan_error;
+}
+
+void downloads_usage(const struct playdate_file *file,Arcade *arcade) {
+    Budget b;
+    inventory(&b,file,0);
+    char amount[20];
+    if (b.error==scan_error) strcpy(amount,"UNKNOWN");
+    else if (b.error || b.part>b.remaining || b.proof>b.remaining-b.part) strcpy(amount,">32 MIB");
+    else {
+        unsigned used=CONTENT_LIMIT-b.remaining+b.part+b.proof;
+        if (used && used<1024) strcpy(amount,"<1 KIB");
+        else snprintf(amount,sizeof amount,"%u KIB",used/1024);
+    }
+    snprintf(arcade->usage,sizeof arcade->usage,"GAMES %s / 32 MIB    SLOTS %d / %d",
+             amount,arcade->count,SLOT_LIMIT);
+}
+
+static int fits(const Listing *item,int staging) {
+    Budget b;
+    inventory(&b,d.file,staging);
     // First the cartridge is staged alongside any old proof, then the proof
     // is rewritten. Compare by subtraction even for oversized USB files.
     unsigned peak=b.part>item->size ? b.part : item->size;
@@ -249,7 +289,10 @@ static int poll_http(unsigned now) {
         memcpy(d.evidence,d.wire,d.used);
         d.evidence_size=d.used;
         d.row=0;
-        for (int i=0;i<d.feed.count;i++) if (!installed(&d.feed.items[i])) { d.row=i; break; }
+        for (int i=d.feed.count-1;i>=0;i--) {
+            Offer o=d.offers[i]=compare_offer(&d.feed.items[i]);
+            if (!o.present && o.offered>o.latest) d.row=i;
+        }
         d.step=d.feed.official ? LIST : VERIFY_KEY;
     } else {
         const Listing *item=&d.feed.items[d.row];
@@ -308,12 +351,25 @@ static void draw(uint8_t *pixels) {
         break;
     case LIST:
         for (int i=0;i<d.feed.count;i++) {
-            int y=48+i*27,active=i==d.row;
-            const Listing *item=&d.feed.items[i];
-            menu_row(y,item->title,active);
-            text(260,y+10,installed(item) ? "INSTALLED" : "GET",1,!active);
+            int y=47+i*25,active=i==d.row;
+            Offer o=d.offers[i];
+            box(40,y,320,23,active);
+            text(53,y+4,d.feed.items[i].title,2,!active);
+            text(190,y+8,"R",1,!active);
+            number(196,y+8,o.offered,4,1,!active);
+            text(260,y+8,offer_label(o),1,!active);
         }
-        footer="UP / DOWN    A  INSTALL    B  BACK";
+        {
+            Offer o=d.offers[d.row];
+            if (o.latest) {
+                char detail[56];
+                const char *hint=o.present ? "IN LIBRARY" : o.offered<o.latest ?
+                    "OLDER / NEWER SAVES UNAVAILABLE" : "KEEPS OLD VERSION / USES ONE SLOT";
+                snprintf(detail,sizeof detail,"LOCAL R%04u   %s",o.latest,hint);
+                centered(201,detail,1,1);
+            } else centered(201,"NEW GAME / USES ONE SLOT",1,1);
+            footer=o.present ? "UP / DOWN    B  BACK" : "UP / DOWN    A  INSTALL    B  BACK";
+        }
         break;
     default:
         centered(75,d.step==ASK ? "ALLOW ACCESS" : d.package ? "GETTING GAME" : "GETTING CATALOG",2,1);
@@ -362,7 +418,7 @@ int downloads_frame(Input in,uint8_t *pixels) {
     case VERIFY_KEY: if (in.a) d.step=LIST; break;
     case LIST:
         d.row=(d.row+d.feed.count+in.vertical)%d.feed.count;
-        if (in.a && !installed(&d.feed.items[d.row])) {
+        if (in.a && !d.offers[d.row].present) {
             if (d.arcade->count>=SLOT_LIMIT) fail(slots_error);
             else if (d.arcade->skipped) fail("CHECK SKIPPED CARTRIDGES");
             else if (fits(&d.feed.items[d.row],0)) begin(1,in.ms);

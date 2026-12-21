@@ -16,6 +16,7 @@ static int shorten,interrupt;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "catalog_http.h"
 
 static PDCallbackFunction *callback;
 static uint8_t pixels[PIXELS_BYTES];
@@ -79,7 +80,8 @@ static void expect_digit(int x, int value) {
 }
 
 static FILE *usb;
-static int offline,revision;
+static int offline,revision,usage_scans;
+static const char *usage_line,*catalog_case;
 static const char *relay_stage,*recovery,*manage_case;
 static const char *axis_path, *axis_name;
 enum { RICOCHET_ONLY=2, TEMPO_ONLY };
@@ -925,6 +927,8 @@ static int offline_rename(const char *from,const char *to) {
 
 static SDFile *offline_open(const char *name,FileOptions mode) {
     if (!strncmp(name,"Saves/",6)) assert(access("Evidence",F_OK)==0);
+    if (catalog_case && (!strcmp(name,"Cartridges/.crankhub.part") || !strcmp(name,"Evidence/.index.part")))
+        return fopen(name,mode==kFileWrite ? "wbx" : "rb");
     if (!strncmp(name,"Cartridges/",11)) return open_file(name,mode);
     if (mode==kFileReadData && strstr(name,".sav") && !strstr(name,".bak")) {
         save_reads++;
@@ -945,7 +949,16 @@ static int offline_close(SDFile *f) {
     return f==usb ? close_file(f) : pd_close(f);
 }
 static int offline_list(const char *path,void (*visit)(const char *,void *),void *ud,int hidden) {
-    return !strcmp(path,"Saves") ? pd_list(path,visit,ud,hidden) : list_games(path,visit,ud,hidden);
+    if (!strcmp(path,"Saves")) return pd_list(path,visit,ud,hidden);
+    if (!hidden) return list_games(path,visit,ud,hidden);
+    if (!strcmp(path,"Cartridges")) usage_scans++;
+    DIR *dir=opendir(path);
+    if (!dir) return -1;
+    struct dirent *entry;
+    while ((entry=readdir(dir))) {
+        if (strcmp(entry->d_name,".") && strcmp(entry->d_name,"..")) visit(entry->d_name,ud);
+    }
+    return closedir(dir);
 }
 
 // In disposable libraries keep the removed bytes available for comparison.
@@ -1011,7 +1024,7 @@ static void manage_replay(int count) {
 
 static int offline_replay(PlaydateAPI api,const char *module,int records) {
     struct playdate_http http={.requestAccess=offline_request,.newConnection=offline_connect};
-    struct playdate_network network={.http=&http};
+    struct playdate_network network={.http=catalog_case ? &catalog_http : &http};
     api.network=&network;
     struct playdate_file disk=mock;
     disk.open=offline_open;
@@ -1028,6 +1041,51 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
     assert(event);
     event(&api,kEventInit,0);
+    if (usage_line || catalog_case) {
+        if (usage_line) {
+            for (int i=1;i<=2;i++) {
+                tap(kButtonB);
+                for (int j=0;j<10;j++) tap(0);
+                expect_prompt(-1,195,usage_line,1);
+                assert(usage_scans==i && !opens);
+                tap(kButtonB);
+            }
+        } else {
+            tap(kButtonUp);
+            assert(!opens);
+            tap(kButtonA);
+            for (int i=0;i<20;i++) tap(0);
+            assert(opens==1 && !active);
+            if (!strcmp(catalog_case,"update")) {
+                expect_prompt(-1,201,"LOCAL R0001   KEEPS OLD VERSION / USES ONE SLOT",1);
+                tap(kButtonA);
+                for (int i=0;i<30;i++) tap(0);
+                assert(opens==2 && !active);
+                tap(kButtonDown);
+                expect_prompt(215,99,"0002",1);
+                tap(kButtonB);
+                tap(kButtonA);
+                expect_prompt(148,130,"A LAUNCH",2);
+                docked=1;
+                tap(0);
+                expect_prompt(198,133,"000100",1);
+                tap(kButtonB);
+            } else if (!strcmp(catalog_case,"installed")) {
+                expect_prompt(-1,201,"LOCAL R0002   IN LIBRARY",1);
+                tap(kButtonA);
+                tap(0);
+                assert(opens==1 && !active);
+            } else {
+                expect_prompt(-1,201,"LOCAL R0002   OLDER / NEWER SAVES UNAVAILABLE",1);
+                tap(kButtonB);
+                assert(opens==1);
+            }
+        }
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles);
+        dlclose(lib);
+        return 0;
+    }
     int count=revision ? revision : 2;
     assert(callback && opened==count && !handles && !live);
     tap(kButtonLeft);
@@ -1192,6 +1250,17 @@ int main(int argc,char **argv) {
         }
 
         return offline_replay(api,argv[2],revision>1 && strcmp(relay_stage,"legacy"));
+    }
+    if (argc==4 && !strcmp(argv[1],"--usage")) {
+        usage_line=argv[3];
+        return offline_replay(api,argv[2],0);
+    }
+    if (argc==5 && !strcmp(argv[1],"--catalog")) {
+        feed_dir=argv[3];
+        catalog_case=argv[4];
+        game="ricochet-2.crank";
+        revision=2;
+        return offline_replay(api,argv[2],0);
     }
     if (argc==4 && !strcmp(argv[1],"--manage")) {
         manage_case=argv[3];

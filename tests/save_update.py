@@ -28,7 +28,7 @@ with TemporaryDirectory() as tmp:
     feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", key)
     packages = {}
     sizes = {}
-    for rev in (1, 2):
+    for rev in (1, 2, 10):
         manifest = project / "game.json"
         meta = json.loads(manifest.read_text())
         meta["revision"] = rev
@@ -73,6 +73,28 @@ with TemporaryDirectory() as tmp:
     play("first")
     before = snapshot()
     save, = (storage / "Saves").glob("*.sav")
+    # Start at the packaged Hub library. Only the mock HTTP transport
+    # supplies the local publisher's signed feed. Writes use real files.
+    menu = copytree(storage, work / "menu")
+    def catalog(case, rev):
+        run([root / "build/module", "--catalog", device / "build/pdex.so",
+             work / str(rev) / "feed", case], cwd=menu, check=True)
+
+    catalog("update", 2)
+    both = snapshot(menu)
+    assert both[Path("Cartridges") / packages[1]] == before[Path("Cartridges") / packages[1]]
+    assert int.from_bytes(both[save.relative_to(storage)][84:88], "little") == 2
+    catalog("installed", 2)
+    catalog("installed", 1)  # Exact filename wins even with a later version.
+    assert snapshot(menu) == both
+    (menu / "Cartridges" / packages[1]).rename(work / "held-first")
+    newer = snapshot(menu)
+    catalog("older", 1)
+    assert snapshot(menu) == newer
+    run([installer, "--compare", menu, packages[10]], cwd=work / "10", check=True)
+    assert snapshot(menu) == newer
+    print("Hub Up -> signed update -> Ricochet 2 BEST 100, installed and older rows passed")
+
     for action in ("--slots", "--short-game", "--failed-update"):
         install(2, action)
         assert snapshot() == before

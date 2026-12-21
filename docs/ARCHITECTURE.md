@@ -61,6 +61,8 @@ A future central service needs continuing key custody, freshness, update and rec
 
 The installer checks before requesting the game and again before writing. A stale package part is replaced in place, then the old proof part is replaced. Check the current pair, the incoming package alongside the previous proof part and the final staged pair. Compare by subtraction to avoid unsigned overflow. Directory traversal uses one 256-byte path and at most eight nested asset directories. Refuse an incomplete inventory. Assumes trusted USB storage and no concurrent writer. Physical disk space can still run out.
 
+**Owner decision · build 17** · Show compact storage usage in Options only. The UI takes one snapshot on each entry using the downloader inventory. The current usage includes both existing partial files. Download checks still rescan and evaluate projected peak usage separately. No capacity is reserved. Comparison of signed catalog filenames with discovered cabinets conveys revision information only and grants no publisher trust.
+
 ## Library removal
 
 Build 16 keeps the existing per-revision cabinets. Only an explicit confirmation in the [library](HUB.md#removing-a-cartridge) requests removal. The platform reopens the indexed path, parses the package again and compares the ID, revision and checksum to the displayed cabinet. This assumes trusted local storage with no concurrent writer. One nonrecursive SDK unlink targets only that .crank file. The library rescans after success. No asset directory, evidence file, save or backup is touched. A retained index alone grants no progress access. This also avoids a second file mutation that could fail independently. Reinstalling through Downloads stages fresh evidence.

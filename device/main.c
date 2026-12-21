@@ -426,7 +426,9 @@ static int update(void *ud) {
         .a=!!(pushed & kButtonA), .b=!!(pushed & kButtonB)
     };
     if (view==HUB) {
+        Page previous_page=arcade.page;
         Action action=browse(&arcade,in);
+        if (arcade.page==OPTIONS && previous_page!=OPTIONS) downloads_usage(pd->file,&arcade);
         if (action==REMOVE_CART) remove_cartridge();
         if (action==DOWNLOAD) {
             stop_audio();
@@ -498,7 +500,7 @@ static int update(void *ud) {
 #endif
     }
     if (view==HUB) arcade_draw(&arcade,pixels);
-    if (progress.warning && (view==GAME || view==HUB)) {
+    if (progress.warning && (view==GAME || (view==HUB && arcade.page!=OPTIONS))) {
         progress.warning--;
         box(98,181,204,22,0);
         text(105,185,"SAVE UNAVAILABLE",2,1);

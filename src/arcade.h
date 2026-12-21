@@ -10,6 +10,7 @@ typedef struct {
     Page page;
     int selected, count, skipped;
     Cover covers[SLOT_LIMIT];
+    char usage[48]; // Refreshed once on entering Options.
     unsigned animation, boot;
     int offset, option, mute, still, click, tracking;
     float last_angle, turn;

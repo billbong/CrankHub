@@ -8,6 +8,13 @@ root = Path.cwd()
 with TemporaryDirectory() as storage:
     carts = Path(storage) / "Cartridges"
     carts.mkdir()
+
+    def usage(amount, count):
+        line = f"GAMES {amount} / 32 MIB    SLOTS {count} / 6"
+        run([root / "build/module", "--usage", root / "device/CrankHub.pdx/pdex.so", line],
+            cwd=storage, check=True)
+
+    usage("0 KIB", 0)
     run(["build/download-test", "--install", storage], check=True)
     run(["build/download-test", "--verify", storage], check=True)
     if sorted(p.name for p in carts.iterdir()) != ["ricochet-1.crank", "skywire-1.crank"]:
@@ -24,6 +31,34 @@ with TemporaryDirectory() as storage:
     assert scores() == before
     print("Docked BEST after restart: Ricochet 100, Skywire 20")
     installed = (carts / "skywire-1.crank").read_bytes()
+    # Reopen Options twice per process. Include nested assets and both
+    # partials while ignoring large backups and committed proof metadata.
+    used = sum(p.stat().st_size for p in carts.iterdir())
+    usage(f"{used // 1024} KIB", 2)
+    assets = carts / "assets"
+    assets.mkdir()
+    part = carts / ".crankhub.part"
+    proof = Path(storage) / "Evidence/.index.part"
+    part.write_bytes(bytes(1024))
+    proof.write_bytes(bytes(1024))
+    with (Path(storage) / "Saves/test.bak").open("wb") as f:
+        f.truncate(1024 * 1024)
+    with (assets / ".sample").open("wb") as f:
+        f.truncate(1024)
+    usage(f"{used // 1024 + 3} KIB", 2)
+    with (assets / ".sample").open("wb") as f:
+        f.truncate(32 * 1024 * 1024 - used - 2048)
+    usage("32768 KIB", 2)
+    with (assets / ".sample").open("ab") as f:
+        f.write(b"x")
+    usage(">32 MIB", 2)
+    assets.rename(Path(storage) / "held-assets")
+    part.rename(Path(storage) / "held-part")
+    proof.rename(Path(storage) / "held-proof")
+    (carts / "missing.asset").symlink_to("absent")
+    usage("UNKNOWN", 2)
+    (carts / "missing.asset").rename(Path(storage) / "held-link")
+    print("Options: empty, nested assets, temporary files, backups, exact limit, overflow and failed scan passed")
     # Test confirmation and failure paths against both installed games.
     def manage(case):
         run([root / "build/module", "--manage", root / "device/CrankHub.pdx/pdex.so", case],
@@ -42,6 +77,7 @@ with TemporaryDirectory() as storage:
         manage(case)
         assert files() == original, case
     manage("remove")
+    usage(f"{(used - len(installed)) // 1024} KIB", 1)
     held = Path(storage) / "held-package"
     expected = original.copy()
     expected[Path("held-package")] = expected.pop(Path("Cartridges/skywire-1.crank"))

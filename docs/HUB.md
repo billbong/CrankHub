@@ -1,16 +1,20 @@
 # CrankHub · pocket arcade
 
-CrankHub 0.14.0 is a pocket arcade for Playdate. The owner wants a playful miniature operating system. Pip, a small wind-up cabinet with a blinking face, is its mascot. The logo, launcher card, icon, launch image and skippable boot animation share the same drawing code. See [arcade.c](../src/arcade.c) and the [launcher builder](../scripts/launcher.py).
+CrankHub 0.15.0 is a pocket arcade for Playdate. The owner wants a playful miniature operating system. Pip, a small wind-up cabinet with a blinking face, is its mascot. The logo, launcher card, icon, launch image and skippable boot animation share the same drawing code. See [arcade.c](../src/arcade.c) and the [launcher builder](../scripts/launcher.py).
 
 ## Controls
 
 | Where | Interaction |
 | --- | --- |
 | Library | Turn the crank roughly 65 degrees or press Left or Right to switch cabinets. A plays. B opens options. Up opens [Downloads](NETWORK.md). Down opens cartridge details on an external cabinet. |
-| Options | Up or Down selects an item. A toggles sound or menu motion, opens Downloads or starts the benchmarks. B returns. Settings last until the app exits. |
+| Options | Up or Down selects an item. A toggles sound or menu motion, opens Downloads or starts the benchmarks. B returns. The storage line shows game space used and occupied external slots. Settings last until the app exits. |
 | [Blacktide](../games/blacktide/README.md) | D-pad moves, crank aims, cannon fires automatically. Press Left or Right to refit. |
 | [Moonshift](../games/moonshift/README.md) | Crank moves the catcher. A widens the shield briefly. |
 | Any game | Dock to pause. Undock to resume. A retries after a run. B closes the game and restores its cabinet. |
+
+## Checking space and updates
+
+Press **B** from the library to check game storage and slots. Per the owner decision this compact readout belongs only in Options. It refreshes on entry and requires no connection. See [download space](NETWORK.md#download-space) for what counts. Press **B** to return and **Up** to open Downloads. Review the catalog revision against the highest local revision before pressing **A** to install.
 
 ## Removing a cartridge
 

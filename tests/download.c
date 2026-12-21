@@ -5,72 +5,17 @@
 #include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
+#include "catalog_http.h"
 
 static Arcade arcade;
-static uint8_t pixels[PIXELS_BYTES],wire[WIRE_MAX+1],payload[WIRE_MAX+1],disk[PACKAGE_LIMIT+1];
+static uint8_t pixels[PIXELS_BYTES],wire[WIRE_MAX+1],disk[PACKAGE_LIMIT+1];
 static uint8_t rejected[PIXELS_BYTES];
-static int custom,proof;
+static int proof;
 static uint8_t index_bytes[FEED_MAX];
 static unsigned index_size;
 static const char *storage;
-static const char *game = "ricochet-1.crank";
-static int handle,active,done,opens,commits,cleanup,local,mode,has_file;
-static unsigned size,cursor,stored,now;
-static HTTPConnectionCallback *complete;
-static AccessRequestCallback *grant;
-static void *cookie;
-enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, SHORT_PROOF, NOT_FOUND, BAD_INDEX };
-
-static enum accessReply request(const char *host,int port,bool tls,const char *why,
-                                AccessRequestCallback *cb,void *context) {
-    assert(!strcmp(host,local ? "192.168.1.10" : "raw.githubusercontent.com"));
-    assert(port==(local ? 8080 : 443) && tls==!local && why);
-    grant=cb;
-    cookie=context;
-    return mode==ASK ? kAccessAsk : mode==DENY ? kAccessDeny : kAccessAllow;
-}
-static HTTPConnection *connection(const char *host,int port,bool tls) {
-    (void)host; (void)port; (void)tls;
-    assert(!active);
-    active=1; opens++;
-    return (HTTPConnection *)&active;
-}
-static void release(HTTPConnection *c) { assert(c && active); active=0; }
-static void close_http(HTTPConnection *c) { assert(c && active); }
-static void setting(HTTPConnection *c,int n) { assert(c && n>0); }
-static void keep(HTTPConnection *c,bool yes) { assert(c && !yes); }
-static void set_complete(HTTPConnection *c,HTTPConnectionCallback *cb) { assert(c); complete=cb; }
-static void set_closed(HTTPConnection *c,HTTPConnectionCallback *cb) { (void)c; (void)cb; }
-static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_t n) {
-    assert(c && !n && !headers);
-    const char *prefix=local ? "/feed/" : "/billbong/CrankHub/catalog/feed/";
-    assert(!strncmp(path,prefix,strlen(prefix)));
-    const char *name=path+strlen(prefix);
-    int index=!strcmp(name,"index.txt");
-    char expected[64];
-    snprintf(expected,sizeof expected,"%s.txt",game);
-    assert(index || !strcmp(name,expected));
-    char filename[90];
-    snprintf(filename,sizeof filename,"feed/%s",name);
-    FILE *f=fopen(custom && index ? "build/custom-index.txt" : filename,"rb");
-    assert(f);
-    size=(unsigned)fread(payload,1,sizeof payload,f);
-    assert(feof(f) && fclose(f)==0);
-    if ((mode==DAMAGE && !index) || (mode==BAD_INDEX && index)) payload[210]^=1;
-    if (mode==TRUNCATE && !index) size--;
-    cursor=0;
-    if (mode!=STALL) complete(c);
-    return NET_OK;
-}
-static int status(HTTPConnection *c) { assert(c); return mode==NOT_FOUND ? 404 : 200; }
-static PDNetErr error(HTTPConnection *c) { assert(c); return NET_OK; }
-static size_t available(HTTPConnection *c) { assert(c); return mode==STALL ? 0 : size-cursor; }
-static int read_http(HTTPConnection *c,void *p,unsigned n) {
-    assert(c && n<=size-cursor);
-    if (n>241) n=241;
-    memcpy(p,payload+cursor,n); cursor+=n;
-    return (int)n;
-}
+static int handle,done,commits,cleanup,has_file;
+static unsigned stored,now;
 static void storage_path(char *out,size_t cap,const char *path) {
     assert((!strncmp(path,"Cartridges/",11) && !strcmp(path+11,game)) ||
            (!strncmp(path,"Evidence/",9) && !strcmp(path+9,game)) ||
@@ -223,12 +168,42 @@ static void expect_problem(const char *reason) {
     centered(84,reason,2,1);
     assert(!memcmp(reference+84*STRIDE,pixels+84*STRIDE,14*STRIDE));
 }
+// Signed Ricochet 10 versus local revisions. No test may fetch a payload.
+static void compare_rows(PlaydateAPI *api) {
+    Input a={.a=1},idle={0};
+    const char *labels[]={"GET","UPDATE","OLDER","INSTALLED","UPDATE","UPDATE"};
+    for (int i=0;i<6;i++) {
+        arcade=(Arcade){.count=2};
+        arcade.covers[0]=(Cover){.id="ricochetx",.revision=11};
+        arcade.covers[1]=(Cover){.id="rico",.revision=1};
+        if (i) arcade.covers[1]=(Cover){.id="ricochet",.revision=9};
+        if (i==2 || i==3) arcade.covers[0]=(Cover){.id="ricochet",.revision=11};
+        if (i==3) arcade.covers[1].revision=10;
+        if (i==4) arcade.skipped=1;
+        if (i==5) arcade.count=SLOT_LIMIT;
+        downloads_open(api,&arcade,wire);
+        cycle(a);
+        for (int j=0;j<20;j++) cycle(idle);
+        assert(opens==i+1 && !active);
+        uint8_t ref[PIXELS_BYTES];
+        canvas(ref,1);
+        text(190,55,"R0010",1,0);
+        text(260,55,labels[i],1,0);
+        for (int y=55;y<62;y++) assert(!memcmp(ref+y*STRIDE+23,pixels+y*STRIDE+23,20));
+        if (i>=3) {
+            cycle(a);
+            cycle(idle);
+            if (i==4) expect_problem("CHECK SKIPPED CARTRIDGES");
+            if (i==5) expect_problem("ALL 6 GAME SLOTS FULL");
+        }
+        assert(opens==i+1 && !active && !stages && !commits);
+        downloads_close();
+    }
+    puts("Catalog GET, UPDATE, OLDER, INSTALLED, skipped and full library passed");
+}
+
 int main(int argc,char **argv) {
-    struct playdate_http http={.requestAccess=request,.newConnection=connection,.release=release,
-        .setConnectTimeout=setting,.setReadTimeout=setting,.setReadBufferSize=setting,
-        .setKeepAlive=keep,.setRequestCompleteCallback=set_complete,.setConnectionClosedCallback=set_closed,
-        .get=get,.getResponseStatus=status,.getError=error,.getBytesAvailable=available,.read=read_http,.close=close_http};
-    struct playdate_network network={.http=&http};
+    struct playdate_network network={.http=&catalog_http};
     struct playdate_file file={.listfiles=list_files,.stat=stat_file,.mkdir=mkdir_file,.flush=flush_file,.open=open_file,.close=close_file,.write=write_file,
         .read=read_file,.unlink=remove_file,.rename=move_file};
     PlaydateAPI api={.network=&network,.file=&file};
@@ -236,6 +211,7 @@ int main(int argc,char **argv) {
     if (argc==4) {
         storage=argv[2];
         game=argv[3];
+        if (!strcmp(argv[1],"--compare")) { compare_rows(&api); return 0; }
         int quota=!strcmp(argv[1],"--quota"),slots=!strcmp(argv[1],"--slots");
         grow=!strcmp(argv[1],"--grow");
         stat_error=!strcmp(argv[1],"--bad-stat");
