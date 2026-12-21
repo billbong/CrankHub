@@ -1056,11 +1056,54 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             tap(kButtonA);
             for (int i=0;i<20;i++) tap(0);
             assert(opens==1 && !active);
-            if (!strcmp(catalog_case,"update")) {
+            int retry=!strcmp(catalog_case,"retry");
+            int update=!strcmp(catalog_case,"update");
+            if (!strcmp(catalog_case,"cancel") || !strcmp(catalog_case,"exit") ||
+                !strcmp(catalog_case,"back") || retry) {
                 expect_prompt(-1,201,"LOCAL R0001   KEEPS OLD VERSION / USES ONE SLOT",1);
+                mode=PARTIAL;
+                tap(kButtonA);
+                tap(0);
+                tap(0);
+                assert(active && opens==2 && cursor>0 && cursor<size && http_closed);
+                if (!strcmp(catalog_case,"exit")) {
+                    event(&api,kEventTerminate,0);
+                    assert(!active && !live && !handles);
+                    dlclose(lib);
+                    return 0;
+                }
+                if (strcmp(catalog_case,"cancel")) {
+                    http_closed((HTTPConnection *)&active);
+                    for (int i=0;i<60;i++) tap(0);
+                    assert(!active && opens==2);
+                    expect_prompt(-1,71,"RICOCHET R0002",2);
+                    expect_prompt(-1,110,"INCOMPLETE RESPONSE",2);
+                    expect_prompt(-1,224,"A  RETRY    B  LIBRARY",1);
+                }
+                if (retry) {
+                    tap(kButtonA);
+                    tap(0);
+                    assert(active && opens==3 && cursor==0);
+                    tap(0);
+                    now+=46000;
+                    tap(0);
+                    expect_prompt(-1,110,"REQUEST TIMED OUT",2);
+                    assert(!active && opens==3);
+                    mode=NORMAL;
+                } else {
+                    tap(kButtonB);
+                    assert(!active && opens==2);
+                    tap(kButtonLeft);
+                    tap(kButtonDown);
+                    expect_prompt(215,99,"0001",1);
+                }
+            }
+            if (update || retry) {
+                if (retry) expect_prompt(-1,153,"RETRY FROM THE START",1);
+                else expect_prompt(-1,201,"LOCAL R0001   KEEPS OLD VERSION / USES ONE SLOT",1);
                 tap(kButtonA);
                 for (int i=0;i<30;i++) tap(0);
-                assert(opens==2 && !active);
+                assert(opens==(retry ? 4 : 2) && !active);
                 tap(kButtonDown);
                 expect_prompt(215,99,"0002",1);
                 tap(kButtonB);
@@ -1075,7 +1118,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                 tap(kButtonA);
                 tap(0);
                 assert(opens==1 && !active);
-            } else {
+            } else if (!strcmp(catalog_case,"older")) {
                 expect_prompt(-1,201,"LOCAL R0002   OLDER / NEWER SAVES UNAVAILABLE",1);
                 tap(kButtonB);
                 assert(opens==1);

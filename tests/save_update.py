@@ -80,7 +80,21 @@ with TemporaryDirectory() as tmp:
         run([root / "build/module", "--catalog", device / "build/pdex.so",
              work / str(rev) / "feed", case], cwd=menu, check=True)
 
+    for case in ("cancel", "exit", "back"):
+        catalog(case, 2)
+        assert snapshot(menu) == before
+        run([root / "build/module", "--revision", device / "build/pdex.so", "recovered"],
+            cwd=menu, check=True)
+        assert snapshot(menu) == before
+    catalog("retry", 2)
+    retried = snapshot(menu)
+    run([root / "build/module", "--revision", device / "build/pdex.so", "updated"],
+        cwd=menu, check=True)
+    assert snapshot(menu) == retried
+    print("Partial game: cancel, terminate, disconnect, timeout, explicit retry and offline BEST 100 passed")
+    menu = copytree(storage, work / "uninterrupted")
     catalog("update", 2)
+    assert snapshot(menu) == retried
     both = snapshot(menu)
     assert both[Path("Cartridges") / packages[1]] == before[Path("Cartridges") / packages[1]]
     assert int.from_bytes(both[save.relative_to(storage)][84:88], "little") == 2
@@ -132,6 +146,7 @@ with TemporaryDirectory() as tmp:
     partial.rename(work / "held-package")
     install(2, "--bad-stat")
     install(2, "--grow")
+    install(2, "--retry-grow")
     play("recovered")
     install(2)
     assert backup.read_bytes() == before[save.relative_to(storage)]

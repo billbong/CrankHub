@@ -102,7 +102,7 @@ def publish(meta):
              "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
              f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/NETWORK.md). "
              "GitHub reads the signed [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. New games can arrive without a new hub release. Skywire and Ricochet are available there. "
-             "Downloads shows GET, UPDATE, INSTALLED or OLDER and the offered revision. Press A to install a separate copy. Earlier versions stay in the library. Press B in the library to check game storage and occupied slots in Options. Hardware testing is pending.\n\n"
+             "Downloads shows GET, UPDATE, INSTALLED or OLDER and the offered revision. Press A to install a separate copy. Earlier versions stay in the library. If a game transfer is interrupted and RETRY appears, press A to restart that revision or B to return to the library. Press B in the library to check game storage and occupied slots in Options. Hardware testing is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

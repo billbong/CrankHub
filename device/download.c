@@ -7,7 +7,7 @@
 #define REMOTE_PATH "/billbong/CrankHub/catalog/feed/"
 #define TEMP_FILE "Cartridges/.crankhub.part"
 
-typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, VERIFY_KEY, LIST, PROBLEM } Step;
+typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, VERIFY_KEY, LIST, RETRY, PROBLEM } Step;
 typedef struct {
     unsigned offered,latest;
     int present;
@@ -65,6 +65,11 @@ static void fail(const char *reason) {
     d.reason=reason;
 }
 
+static void interrupted(const char *reason) {
+    fail(reason);
+    if (d.package) d.step=RETRY;
+}
+
 static void access_reply(bool allowed,void *context) {
     if ((uintptr_t)context!=generation || d.step!=ASK) return;
     if (allowed) d.step=CONNECT;
@@ -104,7 +109,7 @@ static void begin(int package,unsigned now) {
 
 static void connect_http(unsigned now) {
     d.conn=d.http->newConnection(d.host,d.local ? 8080 : 443,!d.local);
-    if (!d.conn) { fail("CANNOT CONNECT"); return; }
+    if (!d.conn) { interrupted("CANNOT CONNECT"); return; }
     d.http->setConnectTimeout(d.conn,22000);
     d.http->setReadTimeout(d.conn,8000);
     d.http->setReadBufferSize(d.conn,32768);
@@ -113,7 +118,7 @@ static void connect_http(unsigned now) {
     d.http->setConnectionClosedCallback(d.conn,finished);
     d.step=TRANSFER;
     d.began=now;
-    if (d.http->get(d.conn,d.path,NULL,0)!=NET_OK) fail("REQUEST FAILED");
+    if (d.http->get(d.conn,d.path,NULL,0)!=NET_OK) interrupted("REQUEST FAILED");
 }
 
 // The feed parser has already checked the canonical id-revision.crank
@@ -262,10 +267,10 @@ static int install(const Listing *item) {
 }
 
 static int poll_http(unsigned now) {
-    if (now-d.began>45000) { fail("REQUEST TIMED OUT"); return 0; }
+    if (now-d.began>45000) { interrupted("REQUEST TIMED OUT"); return 0; }
     HTTPConnection *c=d.conn;
     PDNetErr err=d.http->getError(c);
-    if (err!=NET_OK && err!=NET_CONNECTION_CLOSED && err!=NET_BUSY && err!=NET_READ_BUSY) { fail("CHECK WIFI OR SERVER"); return 0; }
+    if (err!=NET_OK && err!=NET_CONNECTION_CLOSED && err!=NET_BUSY && err!=NET_READ_BUSY) { interrupted("CHECK WIFI OR SERVER"); return 0; }
     int status=d.http->getResponseStatus(c);
     if (status>0) d.status=status;
     if (d.status && d.status!=200) { fail("HTTP REQUEST FAILED"); return 0; }
@@ -274,13 +279,13 @@ static int poll_http(unsigned now) {
     if (available) {
         unsigned n=available>2048 ? 2048 : (unsigned)available;
         int got=d.http->read(c,d.wire+d.used,n);
-        if (got<=0 || got>(int)n) { fail("READ ERROR"); return 0; }
+        if (got<=0 || got>(int)n) { interrupted("READ ERROR"); return 0; }
         d.used+=(unsigned)got;
         return 0;
     }
     if (!d.done && err!=NET_CONNECTION_CLOSED) return 0;
     downloads_close();
-    if (d.status!=200 || !d.used) { fail("INCOMPLETE RESPONSE"); return 0; }
+    if (d.status!=200 || !d.used || (d.package && d.used<d.limit)) { interrupted("INCOMPLETE RESPONSE"); return 0; }
     if (!d.package) {
         if (!feed_parse(&d.feed,d.wire,d.used) || (!d.local && !d.feed.official)) {
             fail("CATALOG NOT VERIFIED");
@@ -301,6 +306,12 @@ static int poll_http(unsigned now) {
         else if (d.step!=PROBLEM) fail(write_error);
     }
     return 0;
+}
+
+static void start_game(unsigned now) {
+    if (d.arcade->count>=SLOT_LIMIT) fail(slots_error);
+    else if (d.arcade->skipped) fail("CHECK SKIPPED CARTRIDGES");
+    else if (fits(&d.feed.items[d.row],0)) begin(1,now);
 }
 
 static void menu_row(int y,const char *label,int active) {
@@ -331,6 +342,15 @@ static void draw(uint8_t *pixels) {
         centered(160,"LEFT / RIGHT  FIELD    UP / DOWN OR CRANK  VALUE",1,1);
         footer="A  CONNECT    B  BACK";
         break;
+    case RETRY: {
+        char label[32];
+        snprintf(label,sizeof label,"%s R%04u",d.feed.items[d.row].title,d.offers[d.row].offered);
+        centered(71,label,2,1);
+        centered(110,d.reason,2,1);
+        centered(153,"RETRY FROM THE START",1,1);
+        footer="A  RETRY    B  LIBRARY";
+        break;
+    }
     case PROBLEM:
         centered(84,d.reason,2,1);
         if (d.reason==limit_error) {
@@ -418,12 +438,9 @@ int downloads_frame(Input in,uint8_t *pixels) {
     case VERIFY_KEY: if (in.a) d.step=LIST; break;
     case LIST:
         d.row=(d.row+d.feed.count+in.vertical)%d.feed.count;
-        if (in.a && !d.offers[d.row].present) {
-            if (d.arcade->count>=SLOT_LIMIT) fail(slots_error);
-            else if (d.arcade->skipped) fail("CHECK SKIPPED CARTRIDGES");
-            else if (fits(&d.feed.items[d.row],0)) begin(1,in.ms);
-        }
+        if (in.a && !d.offers[d.row].present) start_game(in.ms);
         break;
+    case RETRY: if (in.a) start_game(in.ms); break;
     case PROBLEM: if (in.a) d.step=SOURCE; break;
     }
     draw(pixels);

@@ -1,6 +1,6 @@
-# Wi-Fi downloads · 0.15.0
+# Wi-Fi downloads · 0.16.0
 
-Install [CrankHub-0.15.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.15.0/CrankHub-0.15.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
+Install [CrankHub-0.16.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.16.0/CrankHub-0.16.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
 
 ## Sources
 
@@ -22,6 +22,12 @@ The Hub compares each signed listing with the external cabinets discovered in th
 
 Opening a catalog fetches its index. The Hub selects the first GET or UPDATE when available. No game is fetched without an explicit A press. Skipped files and full slots still block new installations.
 
+## Interrupted downloads
+
+Press **B** during a transfer to cancel and return to the library. Installed games remain playable offline. To try again after cancelling or quitting, open Downloads and select the game again.
+
+When a game transfer stalls for the request timeout, closes early or encounters a connection or read failure, the Hub shows the title and revision. **A** retries that game from byte zero against the same signed listing. **B** returns to the library. There is no background request. To refresh the listing, leave with B and reconnect from Downloads. Catalog errors, access denials, HTTP status errors, failed verification and storage problems keep their separate messages and **A** returns to Sources.
+
 ## Download space
 
 Press B in the library to see game usage in Options. The line reports whole KiB used, rounded down, against 32 MiB and the number of occupied external slots out of six. Less than 1 KiB, over-limit and unreadable inventories have distinct labels. The count covers Cartridges including nested assets and partial downloads, plus the temporary index. Committed evidence, saves and backups are excluded. The display cannot tell how much physical disk space is free.
@@ -41,7 +47,7 @@ Build 14 checks the shared game allowance before fetching a package and again be
 Use a host with Git, Docker Engine and Compose v2 on the same LAN as the Playdate. No Playdate SDK is needed. From a new checkout run
 
 ```sh
-git clone --branch v0.15.0 --depth 1 https://github.com/billbong/CrankHub.git
+git clone --branch v0.16.0 --depth 1 https://github.com/billbong/CrankHub.git
 cd CrankHub
 docker compose up -d --build --wait
 curl -fsS http://127.0.0.1:8080/feed/index.txt

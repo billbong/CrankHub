@@ -26,7 +26,7 @@ This is a working proposal for Bill to review. The phase table describes the lon
 
 ### Progress since the baseline
 
-Build 14 implements the [32 MiB disk budget](NETWORK.md#download-space) and distinguishes slot, quota, inventory and staging failures. Offline recovery tests cover Ricochet updates. Build 15 adds [automatic backup and restart](ARCHITECTURE.md#cartridge-save-continuity) for confirmed checksum damage on the exact verified build and retries failed checkpoints. Build 16 adds [per-revision removal](HUB.md#removing-a-cartridge) and offline reinstall checks. Build 17 distinguishes new, newer, installed and older catalog revisions. Options shows current game usage and slots. These decisions do not freeze the 1.0 scope.
+Build 14 implements the [32 MiB disk budget](NETWORK.md#download-space) and distinguishes slot, quota, inventory and staging failures. Offline recovery tests cover Ricochet updates. Build 15 adds [automatic backup and restart](ARCHITECTURE.md#cartridge-save-continuity) for confirmed checksum damage on the exact verified build and retries failed checkpoints. Build 16 adds [per-revision removal](HUB.md#removing-a-cartridge) and offline reinstall checks. Build 17 distinguishes new, newer, installed and older catalog revisions. Options shows current game usage and slots. Build 18 covers cancelled and interrupted transfers, offline replay and explicit retry from byte zero. These decisions do not freeze the 1.0 scope.
 
 ### Proposed steps and acceptance checks
 

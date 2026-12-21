@@ -213,7 +213,8 @@ int main(int argc,char **argv) {
         game=argv[3];
         if (!strcmp(argv[1],"--compare")) { compare_rows(&api); return 0; }
         int quota=!strcmp(argv[1],"--quota"),slots=!strcmp(argv[1],"--slots");
-        grow=!strcmp(argv[1],"--grow");
+        int retry_grow=!strcmp(argv[1],"--retry-grow");
+        grow=retry_grow || !strcmp(argv[1],"--grow");
         stat_error=!strcmp(argv[1],"--bad-stat");
         if (slots) arcade.count=SLOT_LIMIT;
         if (!strcmp(argv[1],"--failed-update")) mode=SHORT_PROOF;
@@ -223,7 +224,15 @@ int main(int argc,char **argv) {
         cycle(a);
         for (int j=0;j<10;j++) cycle(idle);
         assert(!strcmp(downloads_name(),game));
+        if (retry_grow) mode=TRUNCATE;
         cycle(a);
+        for (int j=0;retry_grow && j<25;j++) cycle(idle);
+        if (retry_grow) {
+            assert(!active && opens==2 && scans==1 && !stages);
+            mode=NORMAL;
+            cycle(a); // One extra byte appeared while waiting to retry.
+            assert(scans==2 && opens==2);
+        }
         for (int j=0;j<25;j++) if (cycle(idle)) break;
         assert(!handle && !active && done==commits);
         if (quota || slots || grow || stat_error) {
@@ -315,6 +324,8 @@ int main(int argc,char **argv) {
         if (!test) snapshot("build/list.pbm");
         cycle(a);
         for (int j=0;j<25;j++) if (cycle(idle)) break;
+        if (mode==TRUNCATE) snapshot("build/retry.pbm");
+        if (mode==DAMAGE) expect_problem("BAD GAME DOWNLOAD");
         assert(!handle && !active && commits==previous+(mode==NORMAL && !has_file));
         downloads_close();
     }
