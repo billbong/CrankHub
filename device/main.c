@@ -273,6 +273,25 @@ static void discover(void) {
     }
 }
 
+// Only the confirmed cabinet's original file may be removed. Leave proof,
+// saves and recovery copies in their own directories for future reinstalls.
+static void remove_cartridge(void) {
+    int index=arcade.selected-GAME_COUNT;
+    home(&arcade,0);
+    if (index<0 || index>=arcade.count || !pd->file->unlink ||
+        !read_package(paths[index]) ||
+        strcmp(loaded.cover.id,arcade.covers[index].id) ||
+        loaded.cover.revision!=arcade.covers[index].revision ||
+        loaded.cover.checksum!=arcade.covers[index].checksum ||
+        pd->file->unlink(paths[index],0)!=0) {
+        arcade.page=REMOVE_ERROR;
+        return;
+    }
+    discover();
+    if (!arcade.count) arcade.selected=BLACKTIDE;
+    else if (index>=arcade.count) arcade.selected=GAME_COUNT+arcade.count-1;
+}
+
 static struct {
     const SaveFiles *files;
     SaveBuild build;
@@ -408,6 +427,7 @@ static int update(void *ud) {
     };
     if (view==HUB) {
         Action action=browse(&arcade,in);
+        if (action==REMOVE_CART) remove_cartridge();
         if (action==DOWNLOAD) {
             stop_audio();
             downloads_open(pd,&arcade,bytes);
@@ -508,6 +528,7 @@ int eventHandler(PlaydateAPI *api, PDSystemEvent event, uint32_t arg) {
         pd->system->logToConsole("cart-lua idle no-session");
 #endif
     } else if (event==kEventResume || event==kEventUnlock) {
+        if (view==HUB && arcade.page==MANAGE) arcade.option=0;
         if (view==GAME && progress.retry) checkpoint();
         session_resume(&session);
         arcade.tracking=0;

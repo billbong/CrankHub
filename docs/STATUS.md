@@ -1,8 +1,12 @@
-# Handoff · 2026-12-20
+# Handoff · 2026-12-21
 
 Read [VISION](VISION.md) and [AGENTS.md](../AGENTS.md) first. Routine reports need no question. Ask briefly in German only for strategic decisions or necessary approvals.
 
 ## Active work
+
+**CrankHub 0.14.0 build 16** · [Remove a single revision](HUB.md#removing-a-cartridge) with Down on an external cabinet. Keep is the default, including after wake. Right then A confirms. B cancels. The Hub rechecks the file, removes only the selected package and rescans. Existing saves, backups and signed indexes stay on disk. USB games and delisted games may require the player's own copy to reinstall.
+
+Linux SDK 3.1.2 and ARM GCC 14.2.1 passed `make test sanitize`, `make -j2 package check-offline` (includes smoke), `make check-save-update`, `./build/test-hub --frames` and `unzip -t build/CrankHub-0.14.0.zip`. Inspected build/manage.pbm. The packaged Linux Hub used actual menu input with mock SDK callbacks and disposable storage. The unlink mock moves the one expected file aside for byte comparisons. Cancel, changed bytes, read failure and denied removal left files untouched. Removing Skywire selected playable Ricochet with BEST 100. Removing the final external game returned to the built-ins. A full six-slot Relay library selected revision 4 after removing 3, then reinstalled 3 through Downloads. Separate offline launches after reinstall showed BEST 100 and BASE with the save and backup byte-identical. Public catalog 18ef37c and its two payloads matched local files. No device unlink, power-loss or Wi-Fi test. No standalone change.
 
 **CrankHub 0.13.0 build 15** · [Automatic save recovery](ARCHITECTURE.md#cartridge-save-continuity) requires repeatable checksum damage and the exact verified build. Offline Ricochet 2 showed BACKUP KEPT / NEW SAVE, restarted with zero, earned 100 again after a failed exit rename and retained two distinct damaged originals. Unknown headers, wrong lengths, publisher, game or build mismatches, inconsistent reads, failed backups and reset failures preserved the active bytes. Relay exercised twelve storage failure and retry paths including resume and exit. No save schema, catalog or standalone change.
 
@@ -56,7 +60,7 @@ CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand
 
 **Storage inventory (build 8)** · [Cartridges](../src/cart.c) have no save/load API. [Device file access](../device/main.c) reads installed games and writes a benchmark CSV. [Downloads](../device/download.c) stage and rename packages. The [parser](../src/package.c) checks ID and revision against the filename, but installed packages carry no authenticated publisher identity. The owner confirmed that uninstalling a cartridge keeps its save. Deletion requires a separate explicit action. Bill chose [central migration](ARCHITECTURE.md#cartridge-save-continuity) to the newest successfully activated revision with one active save per verified game. Durable publisher evidence and storage remain to be implemented.
 
-**Next independent task** · Exercise per-revision library removal in disposable storage. Verify cancellation, explicit confirmation, slot selection, reinstall and offline launch while preserving saves, recovery copies and other games. Keep custom publisher save access disabled until approval is retained independently. Check recovery across power loss separately from simulated file errors. Optional hardware follow-up includes custom publisher recovery. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
+**Next independent task** · Distinguish an available newer revision from a first install in the signed catalog. Test installed, older, newer and skipped entries, no automatic download and full slots. Keep custom publisher save access disabled until approval is retained independently. Check recovery across power loss separately from simulated file errors. Optional hardware follow-up includes custom publisher recovery. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
 
 ## Integration on the 0.8.0 baseline
 

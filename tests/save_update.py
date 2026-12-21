@@ -249,11 +249,37 @@ with TemporaryDirectory() as tmp:
             assert relay("resume") == (2, 2)
         else:
             assert relay("base") == (2, 2)
-            # Simulate manual removal in the disposable library, then reinstall
-            # through the normal downloader. No Hub uninstall menu exists.
+            # Keep the lower revisions, active record and recovery copy intact.
+            active, = (storage / "Saves").glob("*.sav")
+            active.with_name(active.name + ".0001.bak").write_bytes(flipped(active.read_bytes(), 152))
             before = snapshot()
+            # Fill the other three slots with USB revisions, then remove
+            # revision 3 in the middle and check the new selection (4).
+            full = copytree(storage, work / "full-library")
+            for extra in (4, 5, 6):
+                manifest.write_text(json.dumps({**meta, "revision": extra}))
+                usb_name, usb_data = cartridge.build(project, allow_shared=False)
+                (full / "Cartridges" / usb_name).write_bytes(usb_data)
+            all_six = snapshot(full)
+            run([root / "build/module", "--manage", device / "build/pdex.so", "middle"],
+                cwd=full, check=True)
+            expected = all_six.copy()
+            expected[Path("held-package")] = expected.pop(Path("Cartridges") / name)
+            assert snapshot(full) == expected
+            (full / "held-package").rename(work / "held-middle")
+            run([installer, "--revision", full, name], cwd=folder.parent, check=True)
+            assert snapshot(full) == all_six
+            print("Full library: removed Relay 3, selected 4 and restored all six revisions")
+
             for keep_proof in (True, False):
-                (storage / "Cartridges" / name).rename(work / f"held-cart-{keep_proof}")
+                run([root / "build/module", "--manage", device / "build/pdex.so", "relay"],
+                    cwd=storage, check=True)
+                held = storage / "held-package"
+                assert held.read_bytes() == before[Path("Cartridges") / name]
+                held.rename(work / f"held-cart-{keep_proof}")
+                expected = before.copy()
+                expected.pop(Path("Cartridges") / name)
+                assert snapshot() == expected
                 if not keep_proof:
                     (storage / "Evidence" / name).rename(work / "held-proof")
                 run([installer, "--revision", storage, name], cwd=folder.parent, check=True)

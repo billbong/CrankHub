@@ -102,7 +102,7 @@ def publish(meta):
              "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
              f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/NETWORK.md). "
              "GitHub reads the signed [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. New games can arrive without a new hub release. Skywire and Ricochet are available there. "
-             "CrankHub now preserves a byte-for-byte backup and starts a fresh save after confirming checksum damage for the exact verified cartridge. Uncertain reads and unknown formats block recovery. Failed checkpoints retry on resume or clean exit. Hardware testing is pending.\n\n"
+             "Press Down on an external cabinet to check the game ID and revision. Keep is selected by default. B cancels. Right then A removes only that version. Saves and backups stay on the device. Keep copies of USB or delisted games you may want again. Hardware testing is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

@@ -291,10 +291,10 @@ static void draw(uint8_t *pixels) {
     case PROBLEM:
         centered(84,d.reason,2,1);
         if (d.reason==limit_error) {
-            centered(119,"FREE GAME SPACE VIA DATA DISK",1,1);
+            centered(119,"FREE SPACE IN LIBRARY OR VIA DATA DISK",1,1);
             centered(138,"SAVES DO NOT COUNT",1,1);
         } else if (d.reason==scan_error) centered(119,"CHECK CARTRIDGES AND EVIDENCE",1,1);
-        else if (d.reason==slots_error) centered(119,"FREE A GAME SLOT VIA DATA DISK",1,1);
+        else if (d.reason==slots_error) centered(119,"LIBRARY / DOWN / SELECT REMOVE",1,1);
         else if (d.reason==write_error) centered(119,"CHECK FREE DISK SPACE AND RETRY",1,1);
         else if (d.status>=300 && d.status<=599) number(182,116,d.status,3,2,1);
         footer="A  SOURCES    B  LIBRARY";

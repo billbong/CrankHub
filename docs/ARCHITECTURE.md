@@ -61,6 +61,10 @@ A future central service needs continuing key custody, freshness, update and rec
 
 The installer checks before requesting the game and again before writing. A stale package part is replaced in place, then the old proof part is replaced. Check the current pair, the incoming package alongside the previous proof part and the final staged pair. Compare by subtraction to avoid unsigned overflow. Directory traversal uses one 256-byte path and at most eight nested asset directories. Refuse an incomplete inventory. Assumes trusted USB storage and no concurrent writer. Physical disk space can still run out.
 
+## Library removal
+
+Build 16 keeps the existing per-revision cabinets. Only an explicit confirmation in the [library](HUB.md#removing-a-cartridge) requests removal. The platform reopens the indexed path, parses the package again and compares the ID, revision and checksum to the displayed cabinet. This assumes trusted local storage with no concurrent writer. One nonrecursive SDK unlink targets only that .crank file. The library rescans after success. No asset directory, evidence file, save or backup is touched. A retained index alone grants no progress access. This also avoids a second file mutation that could fail independently. Reinstalling through Downloads stages fresh evidence.
+
 ## Cartridge save continuity
 
 **Owner decision** · CrankHub carries progress forward automatically to the newest successfully activated revision of a verified game. One game has one active save. The hub owns compatibility checks and migration. Games do not implement migration scripts. Uninstall keeps progress. Only a separate explicit deletion action may remove it.

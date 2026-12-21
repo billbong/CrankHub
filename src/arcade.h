@@ -4,8 +4,8 @@
 
 #include "input.h"
 #include "package.h"
-typedef enum { BOOT, LIBRARY, OPTIONS, LAUNCH_ERROR } Page;
-typedef enum { STAY, PLAY, BENCHMARK, DOWNLOAD } Action;
+typedef enum { BOOT, LIBRARY, OPTIONS, LAUNCH_ERROR, MANAGE, REMOVE_ERROR } Page;
+typedef enum { STAY, PLAY, BENCHMARK, DOWNLOAD, REMOVE_CART } Action;
 typedef struct {
     Page page;
     int selected, count, skipped;

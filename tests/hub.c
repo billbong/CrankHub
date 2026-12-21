@@ -246,7 +246,20 @@ static void packages(void) {
     arcade_draw(&a,pixels);
     save("build/usb.pbm");
     assert(browse(&a,(Input){.horizontal=1})==STAY && a.selected==BLACKTIDE);
+    assert(browse(&a,(Input){.vertical=1})==STAY && a.page==LIBRARY);
     assert(browse(&a,(Input){.horizontal=-1})==STAY && a.selected==GAME_COUNT+1);
+    Input down={.vertical=1},ok={.a=1},right={.horizontal=1};
+    assert(browse(&a,down)==STAY && a.page==MANAGE && !a.option);
+    arcade_draw(&a,pixels);
+    save("build/manage.pbm");
+    assert(browse(&a,ok)==STAY && a.page==LIBRARY);
+    assert(browse(&a,down)==STAY && browse(&a,right)==STAY);
+    assert(browse(&a,(Input){.a=1,.b=1})==STAY && a.page==LIBRARY);
+    assert(browse(&a,down)==STAY && !a.option);
+    assert(browse(&a,(Input){.horizontal=1,.a=1})==STAY);
+    assert(browse(&a,(Input){.horizontal=-1})==STAY && !a.option);
+    assert(browse(&a,right)==STAY && browse(&a,ok)==REMOVE_CART);
+    assert(a.selected==GAME_COUNT+1 && a.count==2);
 }
 
 // Keep Ricochet waiting for a serve. Only the supplied callback times vary.

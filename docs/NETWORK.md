@@ -1,22 +1,22 @@
-# Wi-Fi downloads · 0.13.0
+# Wi-Fi downloads · 0.14.0
 
-Install [CrankHub-0.13.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.13.0/CrankHub-0.13.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
+Install [CrankHub-0.14.0.zip](https://github.com/billbong/CrankHub/releases/download/v0.14.0/CrankHub-0.14.0.zip) once via [Playdate Sideload](https://play.date/account/sideload/). Open the library, press **Up** and choose a source with **A**. Allow access on the system prompt. Choose **Ricochet** and press **A** to install. When its cabinet appears, undock the crank, press **A** to play and **A** again to serve. Turn the crank or press Left or Right to move. **B** returns home. Quit, disable Wi-Fi and relaunch to verify offline play.
 
 ## Sources
 
 - **GitHub** reads [catalog/feed/index.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/index.txt) on each explicit connection. Games come from the same branch over HTTPS without credentials. GitHub caching may delay changes. Reopen GitHub to retry. Older 0.7.0 clients still read the original tag. Old Docker mirrors may show their prior publisher fingerprint.
 - **Docker** reads a LAN mirror or a custom catalog on a private IPv4 address over HTTP on port 8080. Both sources use the same signed format. The server sees the client's IP and requested files. LAN traffic is visible to the network. Only use a trusted network.
 
-Opening the menu does not contact either server. B cancels a transfer. Existing filenames are marked INSTALLED. Up to six external games fit, including USB games. Clear any skipped .crank files or free slots via Data Disk before installing. The hub never intentionally replaces an existing revision. New revisions get distinct files. The Hub retains best scores and optional stage unlocks for verified official games. Removing a cartridge via Data Disk leaves Saves intact. Automatic updates, rollback protection and in-app removal are pending.
+Opening the menu does not contact either server. B cancels a transfer. Existing filenames are marked INSTALLED. Up to six external games fit, including USB games. Free slots from the [library](HUB.md#removing-a-cartridge) or inspect skipped .crank files via Data Disk. The hub never intentionally replaces an existing revision. New revisions get distinct files. The Hub retains best scores and optional stage unlocks for verified official games. Removing a cartridge via Data Disk leaves Saves intact. Automatic updates and rollback protection are pending.
 
 ## Download space
 
-Build 14 checks the shared game allowance before fetching a package and again before writing. Exactly 32 MiB is allowed. Keep game assets under Cartridges and backups outside it. The Hub never removes installed games to make room.
+Build 14 checks the shared game allowance before fetching a package and again before writing. Exactly 32 MiB is allowed. Keep game assets under Cartridges and backups outside it. The Hub never automatically removes installed games to make room.
 
 | Message | What to check |
 | --- | --- |
-| 32 MIB GAME LIMIT | Move unneeded game files out of Cartridges via Data Disk. Temporary downloads need space too. Keep Saves and backups intact. |
-| ALL 6 GAME SLOTS FULL | Free a slot via Data Disk. Old revisions and USB games each occupy a slot. |
+| 32 MIB GAME LIMIT | Remove an unneeded cartridge from the library or move it via Data Disk. Temporary downloads need space too. Keep Saves and backups intact. |
+| ALL 6 GAME SLOTS FULL | Select an external cabinet and press Down to review removal. Old revisions and USB games each occupy a slot. |
 | CHECK SKIPPED CARTRIDGES | Inspect unrecognized or unreadable .crank files. |
 | CANNOT CHECK GAME STORAGE | Check Cartridges and Evidence for unreadable entries or excessive path depth. |
 | CHECK STORAGE OR FILE | Check free space on the device and possible filename conflicts, then retry. |
@@ -26,7 +26,7 @@ Build 14 checks the shared game allowance before fetching a package and again be
 Use a host with Git, Docker Engine and Compose v2 on the same LAN as the Playdate. No Playdate SDK is needed. From a new checkout run
 
 ```sh
-git clone --branch v0.13.0 --depth 1 https://github.com/billbong/CrankHub.git
+git clone --branch v0.14.0 --depth 1 https://github.com/billbong/CrankHub.git
 cd CrankHub
 docker compose up -d --build --wait
 curl -fsS http://127.0.0.1:8080/feed/index.txt

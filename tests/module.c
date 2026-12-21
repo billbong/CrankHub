@@ -80,7 +80,7 @@ static void expect_digit(int x, int value) {
 
 static FILE *usb;
 static int offline,revision;
-static const char *relay_stage,*recovery;
+static const char *relay_stage,*recovery,*manage_case;
 static const char *axis_path, *axis_name;
 enum { RICOCHET_ONLY=2, TEMPO_ONLY };
 static int mounted, broken, opened, handles;
@@ -124,7 +124,9 @@ static SDFile *open_file(const char *file, FileOptions option) {
                    (revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
                    !strcmp(file,"Cartridges/skywire-1.crank") ||
                    !strcmp(file,"Cartridges/ricochet-1.crank"));
-            usb=fopen(file,"rb");
+            // Simulate a USB change after discovery, before confirmation.
+            int replaced=manage_case && !strcmp(manage_case,"changed") && opened==2;
+            usb=fopen(replaced ? "replacement" : file,"rb");
         } else if (axis_path) {
             assert(!strncmp(file,"Cartridges/",11) && !strcmp(file+11,axis_name));
             usb=fopen(axis_path,"rb");
@@ -946,12 +948,74 @@ static int offline_list(const char *path,void (*visit)(const char *,void *),void
     return !strcmp(path,"Saves") ? pd_list(path,visit,ud,hidden) : list_games(path,visit,ud,hidden);
 }
 
+// In disposable libraries keep the removed bytes available for comparison.
+static int removals;
+static int offline_unlink(const char *path,int recursive) {
+    assert(manage_case && !recursive && !handles && !removals);
+    assert(!strcmp(path,relay_stage ? "Cartridges/relay-3.crank" :
+                        revision==1 ? "Cartridges/ricochet-1.crank" : "Cartridges/skywire-1.crank"));
+    removals++;
+    if (!strcmp(manage_case,"denied")) return -1;
+    assert(access("held-package",F_OK)!=0);
+    return rename(path,"held-package");
+}
+
+static void manage_replay(int count) {
+    const char *title=relay_stage ? "RELAY" : count==1 ? "RICOCHET" : "SKYWIRE";
+    if (count==6) for (int i=0;i<3;i++) tap(kButtonLeft);
+    tap(kButtonDown);
+    expect_prompt(-1,12,"REMOVE CARTRIDGE",2);
+    expect_prompt(158,51,title,3);
+    expect_prompt(181,82,title,1);
+    expect_prompt(215,99,relay_stage ? "0003" : "0001",1);
+    expect_prompt(-1,127,"SAVES AND BACKUPS STAY",2);
+    tap(kButtonA); // Default KEEP
+    expect_prompt(241,12,"DOWN INFO",1);
+    tap(kButtonDown);
+    tap(kButtonRight);
+    tap(kButtonB);
+    expect_prompt(241,12,"DOWN INFO",1);
+    assert(!removals && opened==count);
+    if (!strcmp(manage_case,"cancel")) return;
+    tap(kButtonDown);
+    tap(kButtonRight);
+    broken=!strcmp(manage_case,"unreadable") ? 2 : 0;
+    tap(kButtonA);
+    int rejected=broken || !strcmp(manage_case,"changed");
+    assert(removals==!rejected);
+    if (rejected || !strcmp(manage_case,"denied")) {
+        expect_prompt(142,110,"REMOVAL FAILED",2);
+        tap(kButtonB);
+        expect_prompt(241,12,"DOWN INFO",1);
+        return;
+    }
+    assert(opened==2*count); // Recheck followed by discovery of count - 1 files.
+    if (count==1) {
+        expect_prompt(241,12,"LIBRARY",1);
+        return;
+    }
+    tap(kButtonDown);
+    expect_prompt(158,51,relay_stage ? "RELAY" : "RICOCHET",3);
+    expect_prompt(215,99,count==6 ? "0004" : relay_stage ? "0002" : "0001",1);
+    tap(kButtonB);
+    if (!relay_stage) {
+        tap(kButtonA);
+        assert(live);
+        expect_prompt(148,130,"A LAUNCH",2);
+        docked=1;
+        tap(0);
+        expect_prompt(198,133,"000100",1);
+        tap(kButtonB);
+    }
+}
+
 static int offline_replay(PlaydateAPI api,const char *module,int records) {
     struct playdate_http http={.requestAccess=offline_request,.newConnection=offline_connect};
     struct playdate_network network={.http=&http};
     api.network=&network;
     struct playdate_file disk=mock;
     disk.open=offline_open;
+    if (manage_case) disk.unlink=offline_unlink;
     disk.rename=offline_rename;
     disk.read=offline_read;
     disk.close=offline_close;
@@ -967,6 +1031,20 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     int count=revision ? revision : 2;
     assert(callback && opened==count && !handles && !live);
     tap(kButtonLeft);
+    if (manage_case) {
+        // Waking the device must disarm a pending removal.
+        tap(kButtonDown);
+        tap(kButtonRight);
+        event(&api,kEventResume,0);
+        tap(kButtonA);
+        assert(!removals);
+        expect_prompt(241,12,"DOWN INFO",1);
+        manage_replay(count);
+        event(&api,kEventTerminate,0);
+        assert(!handles && !live);
+        dlclose(lib);
+        return 0;
+    }
     if (!revision) tap(kButtonLeft); // Ricochet sorts before Skywire.
     tap(kButtonA);
     assert(live && opened==count+1);
@@ -1114,6 +1192,16 @@ int main(int argc,char **argv) {
         }
 
         return offline_replay(api,argv[2],revision>1 && strcmp(relay_stage,"legacy"));
+    }
+    if (argc==4 && !strcmp(argv[1],"--manage")) {
+        manage_case=argv[3];
+        if (!strcmp(manage_case,"relay") || !strcmp(manage_case,"middle")) {
+            revision=!strcmp(manage_case,"middle") ? 6 : 3;
+            relay_stage="manage";
+        } else if (!strcmp(manage_case,"last")) revision=1;
+        else if (strcmp(manage_case,"cancel") && strcmp(manage_case,"changed") && strcmp(manage_case,"denied") &&
+                 strcmp(manage_case,"unreadable") && strcmp(manage_case,"remove")) return 1;
+        return offline_replay(api,argv[2],0);
     }
     if (argc==4 && !strcmp(argv[1],"--recovery")) {
         revision=2;
