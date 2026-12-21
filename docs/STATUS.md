@@ -76,6 +76,8 @@ CrankHub 0.8.0 build 9 fetches the signed [catalog branch](NETWORK.md) on demand
 
 ## Next work
 
+**Bill’s decisions after 0.17.0** · Start with black-and-white sprites supporting transparency and animation. Implement rectangle and circle collisions first. Defer pixel-perfect collision detection.
+
 **Next task** · Prototype a bounded sprite and collision example in the native engine and Lua host with a deterministic replay. Library grouping comes later. **Later host regression** · Interrupt publication between the evidence and cartridge renames in disposable storage. Verify offline restart of the previous game and explicit reinstall with the original save. Keep custom publisher save access disabled until approval is retained independently. Check recovery across power loss separately from simulated file errors. Get owner agreement on production publisher custody and central hosting before deployment. Keep Pip local. The owner deferred microphone, streaming, the Codex companion and Mini3D integration. Prioritize the engine over Blacktide expansion.
 
 ## Integration on the 0.8.0 baseline
