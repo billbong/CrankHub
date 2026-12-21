@@ -40,6 +40,8 @@ The [root Makefile](../Makefile) owns builds. [Host tests](../tests/host.mk), [S
 
 The Hub fetches [live.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/live.txt) on each explicit GitHub request. The [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) is authoritative. GitHub caches can delay visibility. Keep write access restricted to trusted publishers. See [installation and save safety](ARCHITECTURE.md#downloads-and-installation).
 
+Publish each finished, sufficiently tested player-facing game by default. Keep technical fixtures and prototypes local. Respect explicit holds such as Relay.
+
 1. Review and test a self-contained [game](GAME_DEVELOPMENT.md). Use a new ID or increase its revision. Check the target Hub supports its Lua API.
 2. Run `make publish-game GAME=sungrid` with Git push access to the intended origin. This publishes immediately. The [command](../scripts/publish_game.py) checks startup, reads the latest branch and pushes the listing and payload together. It preserves older files and other games. Identical runs do nothing. A conflicting push requires a retry. The catalog holds up to six games.
 3. Reopen Downloads → GitHub, install, launch, quit and restart offline. Commit the game source separately. No Hub rebuild, manual checksum, key or change to PROJECTS is needed.
