@@ -12,6 +12,7 @@ Install one hub on a Playdate. Browse an independent catalog over Wi-Fi, downloa
 
 ## Decisions from the owner
 
+- **Next game and engine priorities.** Ship a distinct third downloadable game after 0.16.0, verify offline play, then work on sprites and collision before grouping games in the library.
 - **Native C engine, embedded Lua games.** Use C for timing, input, rendering, sound and frequent group operations. Let Lua express new rules and mechanics. Downloadable cartridges will carry logic and assets. Compatibility with arbitrary existing PDX games and native plug-in loading are out of scope.
 - **Aim for 50 FPS whenever possible. Require at least 30 FPS in active play.** At 50 FPS the budget is 20 ms, at 30 FPS about 33.3 ms. Measure actual update cadence on a physical Playdate, including crowded scenes. Protect input, readable hazards and simulation speed before optional effects.
 - **Game storage.** Allow up to 32 MiB in total for installed Hub cartridges, their assets and temporary downloads. Keep existing slot and package limits. Explain refusals and never evict games or reserve space. Saves and backups are outside this disk budget. Show usage and occupied slots compactly in Options only. Keep the library free of storage readouts.

@@ -8,9 +8,9 @@
 
 ## Owner communication
 
-Routine reports and test submissions need no question. Ask briefly in German only for a genuine strategic decision or required approval. Lead with the result and include a recommendation and practical trade-off when helpful.
+After each release ask Bill one to three strategic questions in German, each with a short recommendation. Routine reports and test submissions need no question. Ask briefly in German only for a genuine strategic decision or required approval. Lead with the result and include a recommendation and practical trade-off when helpful.
 
-Focus on decisions that shape the product, such as which games to prioritize, the authoring experience, compatibility, performance targets or who can publish. Check the latest conversation and docs/STATUS.md for answers first. Avoid repeating settled questions, asking the owner to choose routine implementation details or making independent work wait for optional input. Record accepted decisions and remaining open choices in the relevant project documents. A suggestion or silence does not settle a critical decision.
+Focus on decisions that shape the product, such as which games to prioritize, the authoring experience, compatibility, performance targets or who can publish. Check the latest conversation and docs/STATUS.md for answers first. Avoid repeating settled questions, asking the owner to choose routine implementation details or making independent work wait for optional input. Record accepted decisions and remaining open choices in the relevant project documents. After 30 minutes without a reply, decide delegated reversible questions using the roadmap. Silence never approves a critical decision or starts a follow-up package before the next reset.
 
 ## Decision ownership
 

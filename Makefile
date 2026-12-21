@@ -167,6 +167,12 @@ check-local-dpad: device module-runner
 lua-memory-pdx:
 	@MAKEFLAGS=-s python3 scripts/lua_memory.py
 
+.PHONY: check-sungrid
+check-sungrid: device module-runner
+	$(MAKE) local-game GAME=sungrid
+	./build/module --sungrid build/local/sungrid/sungrid-1.crank build/local/sungrid/Sungrid.pdx/pdex.so
+	python3 tests/sungrid.py
+
 .PHONY: check-relay
 check-relay: device module-runner
 	$(MAKE) local-game GAME=relay

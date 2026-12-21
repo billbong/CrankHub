@@ -19,6 +19,10 @@ Optional device check: use [Playdate Sideload](https://play.date/account/sideloa
 
 Local metadata uses the title plus Test, author Bill B., `invalid.example.crankhub.<game>.test`, version `0.0.<revision>` and the cartridge revision as build number. Keep these test identities separate from distribution. Confirm release identities and independent version histories before shipping. No tag or release is created.
 
+## Sungrid
+
+Run `make check-sungrid` for the [five-board puzzle](../games/sungrid/README.md). The same cartridge runs in the Hub and a local standalone test PDX. The test replays the public snapshot and identifies local USB fallback explicitly. For publication use `python3 tests/sungrid.py --require-signed /path/to/feed` after building. It requires the exact signed game row, installs through the Hub, checks package and evidence bytes, and plays offline in a fresh process. SDK HTTP callbacks serve the supplied snapshot. Fetch the public files separately before verification.
+
 ## Local Lua projects
 
 After Linux SDK setup, try the [Beacon example](../games/beacon/main.lua). It uses the crank to point a receiver at a signal. Press A when aligned to score and move the target.

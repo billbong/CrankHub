@@ -1,0 +1,96 @@
+-- Work backwards from a fully lit grid. Each pulse is its own inverse.
+local boards = {{4}, {0, 8}, {1, 3, 8}, {0, 2, 4, 7}, {1, 2, 3, 6, 8}}
+local lamps = {}
+local stage, score, cell, charge, bonus = 1, 0, 4, 0, 100
+local previous, turn, lastX, lastY = nil, 0, 0, 0
+local notice = 0
+
+local function pulse(n)
+    lamps[n] = not lamps[n]
+    if n % 3 > 0 then lamps[n-1] = not lamps[n-1] end
+    if n % 3 < 2 then lamps[n+1] = not lamps[n+1] end
+    if n >= 3 then lamps[n-3] = not lamps[n-3] end
+    if n < 6 then lamps[n+3] = not lamps[n+3] end
+end
+
+local function loadBoard()
+    for i = 0, 8 do lamps[i] = true end
+    for i = 1, stage do pulse(boards[stage][i]) end
+    charge, cell, turn = stage + 2, 4, 0
+end
+loadBoard()
+
+local function update(angle, pressed, dx, dy)
+    if notice > 0 then notice = notice - 1 end
+    if previous then turn = turn + (angle - previous + 180) % 360 - 180 end
+    previous = angle
+    if dx ~= 0 and dx ~= lastX then
+        cell, turn = cell - cell % 3 + (cell + dx) % 3, 0
+    elseif dy ~= 0 and dy ~= lastY then
+        cell, turn = (cell + 3 * dy) % 9, 0
+    else
+        while turn >= 40 do cell, turn = (cell + 1) % 9, turn - 40 end
+        while turn <= -40 do cell, turn = (cell + 8) % 9, turn + 40 end
+    end
+    lastX, lastY = dx, dy
+    if not pressed then return 0, 0, score end
+    notice = 0
+    pulse(cell)
+    charge = charge - 1
+    for i = 0, 8 do
+        if not lamps[i] then
+            if charge == 0 then
+                loadBoard()
+                bonus, notice = 60, 75
+                return 0, 4, score
+            end
+            return 0, 1, score
+        end
+    end
+    score = score + bonus - (2 - charge) * 10
+    if stage == #boards then return 2, 6, score end
+    stage, bonus = stage + 1, 100
+    loadBoard()
+    return 0, 2, score
+end
+
+local function draw()
+    label(14, 14, "SUNGRID", 3)
+    digits(333, 14, score, 3, 3)
+    line(14, 43, 385, 43, 1)
+    stamp(25, 68, 2)
+    label(27, 119, "GRID", 2)
+    digits(28, 145, stage, 1, 3)
+    label(54, 152, "/ 5", 2)
+    label(299, 68, "PULSES", 2)
+    for i = 1, 7 do
+        local x = 299 + (i-1)*12
+        rect(x, 94, 9, 23, 1)
+        if i > charge then rect(x+1, 95, 7, 21, 0) end
+    end
+    label(299, 143, "LIGHT", 2)
+    label(299, 164, "ALL 9", 2)
+    for i = 0, 8 do
+        local x, y = 150 + 50 * (i % 3), 75 + 50 * (i // 3)
+        if cell == i then
+            rect(x-23, y-23, 47, 47, 1)
+            rect(x-20, y-20, 41, 41, 0)
+        end
+        if lamps[i] then
+            disc(x, y, 11, 1)
+            for d = -1, 1, 2 do
+                line(x+d*14, y, x+d*17, y, 1)
+                line(x, y+d*14, x, y+d*17, 1)
+                line(x+d*10, y+10, x+d*12, y+12, 1)
+                line(x+d*10, y-10, x+d*12, y-12, 1)
+            end
+        else
+            ring(x, y, 11, 1)
+            disc(x, y, 2, 1)
+        end
+    end
+    line(14, 206, 385, 206, 1)
+    if notice > 0 then label(81, 218, "OUT OF PULSES   TRY THIS GRID AGAIN", 1)
+    else label(48, 218, "CRANK OR DPAD   A FLIPS LAMP AND DIRECT NEIGHBORS", 1) end
+end
+return update, draw

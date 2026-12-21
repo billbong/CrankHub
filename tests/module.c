@@ -82,6 +82,7 @@ static void expect_digit(int x, int value) {
 static FILE *usb;
 static int offline,revision,usage_scans;
 static const char *usage_line,*catalog_case;
+static int sungrid_offline;
 static const char *relay_stage,*recovery,*manage_case;
 static const char *axis_path, *axis_name;
 enum { RICOCHET_ONLY=2, TEMPO_ONLY };
@@ -122,7 +123,8 @@ static SDFile *open_file(const char *file, FileOptions option) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
         if (offline) {
-            assert((relay_stage && !strncmp(file,"Cartridges/relay-",17)) ||
+            assert(!strcmp(file,"Cartridges/sungrid-1.crank") ||
+                   (relay_stage && !strncmp(file,"Cartridges/relay-",17)) ||
                    (revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
                    !strcmp(file,"Cartridges/skywire-1.crank") ||
                    !strcmp(file,"Cartridges/ricochet-1.crank"));
@@ -608,6 +610,67 @@ static int relay_steps(void) {
     return 1;
 }
 
+static int sungrid_steps(void) {
+    // At 90 degrees the cursor starts on the center lamp. Holding Left
+    // must move once. Three identical edge pulses exhaust the first grid.
+    tap(0);
+    expect_prompt(14,14,"SUNGRID",3);
+    held=kButtonLeft;
+    tap(kButtonLeft);
+    for (int t=0;t<10;t++) tap(0);
+    held=0;
+    tap(0);
+    for (int i=0;i<3;i++) {
+        tap(kButtonA);
+        tap(0);
+    }
+    expect_prompt(81,218,"OUT OF PULSES   TRY THIS GRID AGAIN",1);
+    // Zero-based row-major solutions. Cross north in both directions.
+    const int route[][5]={{4},{0,8},{1,3,8},{0,2,4,7},{1,2,3,6,8}};
+    for (int round=0;round<2;round++) {
+        for (int level=0;level<5;level++) {
+            char grid[]={ '1'+level,0 };
+            expect_prompt(28,145,grid,3);
+            int cell=4;
+            for (int i=0;i<=level;i++) {
+                int next=route[level][i];
+                int steps=(next-cell+13)%9-4;
+                degrees=((int)degrees+steps*40+360)%360;
+                tap(0);
+                tap(kButtonA);
+                tap(0);
+                cell=next;
+            }
+        }
+        expect_prompt(-1,78,"ALL CLEAR",3);
+        expect_prompt(201,111,round ? "000500" : "000460",2);
+        tap(kButtonA);
+        tap(0);
+        expect_prompt(333,14,"000",3);
+    }
+    // Clear the first two grids using only discrete D-pad edges.
+    tap(kButtonA);
+    tap(0);
+    const PDButtons moves[]={kButtonUp,kButtonLeft,kButtonA,kButtonUp,kButtonLeft,kButtonA};
+    for (int i=0;i<6;i++) {
+        held=moves[i];
+        tap(held);
+        held=0;
+        tap(0);
+    }
+    expect_prompt(28,145,"3",3);
+    expect_prompt(333,14,"200",3);
+    if (axis_path || offline) {
+        tap(kButtonB);
+        assert(!live && !handles);
+        tap(kButtonA);
+        expect_prompt(28,145,"1",3);
+    }
+    printf("%s Sungrid: exhaustion, five grids, 460 and 500, retry and D-pad passed\n",
+           offline ? "Offline Hub" : axis_path ? "Hub" : "Direct");
+    return 1;
+}
+
 static int vertical_steps(void) {
     // The Lua probe draws dy + 1. Repeat held Up with no new press edge.
     const PDButtons buttons[]={kButtonUp,kButtonUp,kButtonDown,0,kButtonUp|kButtonDown};
@@ -1041,6 +1104,16 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
     assert(event);
     event(&api,kEventInit,0);
+    if (sungrid_offline) {
+        assert(opened==1);
+        tap(kButtonLeft);
+        tap(kButtonA);
+        assert(live && sungrid_steps());
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles && !opens);
+        dlclose(lib);
+        return 0;
+    }
     if (usage_line || catalog_case) {
         if (usage_line) {
             for (int i=1;i<=2;i++) {
@@ -1056,6 +1129,23 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             tap(kButtonA);
             for (int i=0;i<20;i++) tap(0);
             assert(opens==1 && !active);
+            if (!strcmp(catalog_case,"unsigned")) {
+                expect_prompt(-1,84,"CATALOG NOT VERIFIED",2);
+                tap(kButtonB);
+                assert(opens==1 && !active);
+            } else if (!strcmp(catalog_case,"public")) {
+                int sun=!strcmp(game,"sungrid-1.crank");
+                tap(kButtonDown); // Skywire -> Ricochet
+                if (sun) tap(kButtonDown);
+                tap(kButtonA);
+                for (int i=0;i<50;i++) tap(0);
+                assert(opens==2 && !active && opened==1);
+                tap(kButtonA);
+                assert(live);
+                if (sun) expect_prompt(14,14,"SUNGRID",3);
+                else expect_prompt(148,130,"A LAUNCH",2);
+                tap(kButtonB);
+            }
             int retry=!strcmp(catalog_case,"retry");
             int update=!strcmp(catalog_case,"update");
             if (!strcmp(catalog_case,"cancel") || !strcmp(catalog_case,"exit") ||
@@ -1298,6 +1388,16 @@ int main(int argc,char **argv) {
         usage_line=argv[3];
         return offline_replay(api,argv[2],0);
     }
+    if (argc==3 && !strcmp(argv[1],"--sungrid-offline")) {
+        sungrid_offline=1;
+        return offline_replay(api,argv[2],0);
+    }
+    if (argc==5 && !strcmp(argv[1],"--public")) {
+        feed_dir=argv[3];
+        catalog_case="public";
+        game=argv[4];
+        return offline_replay(api,argv[2],0);
+    }
     if (argc==5 && !strcmp(argv[1],"--catalog")) {
         feed_dir=argv[3];
         catalog_case=argv[4];
@@ -1335,8 +1435,9 @@ int main(int argc,char **argv) {
     }
     if (argc==3 && (!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--records")))
         return offline_replay(api,argv[2],!strcmp(argv[1],"--records"));
-    if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay"))) {
-        int (*steps)(void)=!strcmp(argv[1],"--relay") ? relay_steps : vertical_steps;
+    if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay") || !strcmp(argv[1],"--sungrid"))) {
+        int (*steps)(void)=!strcmp(argv[1],"--sungrid") ? sungrid_steps :
+                           !strcmp(argv[1],"--relay") ? relay_steps : vertical_steps;
         axis_path=argv[2];
         axis_name=strrchr(axis_path,'/');
         axis_name=axis_name ? axis_name+1 : axis_path;

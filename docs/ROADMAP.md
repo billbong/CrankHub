@@ -2,6 +2,8 @@
 
 [Product vision](VISION.md) · Native C engine and Lua games. Target 50 FPS whenever possible, with a 30 FPS minimum.
 
+**Bill’s delivery order** · The next release after 0.16.0 must include a new game available through the public Hub catalog and playable offline. [Sungrid](../games/sungrid/README.md) is the local candidate. Complete authorized publication and verify the download before releasing. Then prioritize sprites and collision ahead of grouping library entries. This sequence leaves the 1.0 scope open.
+
 The first end-to-end milestone is a single installed hub that downloads two original games, switches between them, preserves separate saves and launches both after a reboot without Wi-Fi.
 
 | Phase | Deliverable | Exit check |
