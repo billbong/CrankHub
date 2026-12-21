@@ -16,13 +16,17 @@ static size_t read_file(const char *file,uint8_t *data) {
 int main(void) {
     Feed feed;
     size_t n=read_file("feed/index.txt",buf);
+    assert(!feed_parse(&feed,buf,n) && feed_evidence(&feed,buf,n));
+    buf[65]^=1;
+    assert(!feed_evidence(&feed,buf,n));
+    n=read_file("feed/" FEED_INDEX,buf);
     for (size_t i=0;i<n;i+=11) assert(!feed_parse(&feed,buf,i));
     for (size_t i=0;i<n;i+=13) {
         buf[i]^=1;
         assert(!feed_parse(&feed,buf,n));
         buf[i]^=1;
     }
-    assert(feed_parse(&feed,buf,n) && feed.official && feed.count==2);
+    assert(feed_parse(&feed,buf,n) && feed.count==3);
     for (int i=0;i<feed.count;i++) {
         Listing *entry=&feed.items[i];
         char file[80];
@@ -35,5 +39,5 @@ int main(void) {
         orig[137]^=1;
         assert(!feed_check(entry,orig,entry->size));
     }
-    puts("Ed25519 catalog, tamper rejection and package matching passed");
+    puts("Pinned development catalog, tamper rejection and package matching passed");
 }

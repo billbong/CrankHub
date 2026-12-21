@@ -15,7 +15,7 @@ class CartridgeTests(unittest.TestCase):
     def test_catalog(self):
         files = dict(catalog.files())
         index = json.loads(files.pop("catalog.json"))
-        self.assertEqual([g["id"] for g in index["games"]], ["skywire", "ricochet"])
+        self.assertEqual([g["id"] for g in index["games"]], ["skywire", "ricochet", "sungrid"])
         for item in index["games"]:
             data = files.pop(item["file"])
             self.assertEqual(len(data), item["bytes"])

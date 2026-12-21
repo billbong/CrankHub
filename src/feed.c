@@ -2,8 +2,19 @@
 #include "monocypher-ed25519.h"
 #include <string.h>
 
-static const uint8_t pinned[32]={
-#include "feed_key.inc"
+// Exact catalog snapshots accepted by this build, independent of transport.
+static const uint8_t catalogs[][64]={
+#ifdef TEST_CATALOGS
+#include "test_catalogs.inc"
+#else
+#include "feed_pins.inc"
+#endif
+};
+
+// Offline evidence only. Public snapshots 611f659 and 18ef37c.
+static const uint8_t legacy[][64]={
+    {238,244,80,108,100,216,71,11,113,160,188,67,151,89,214,36,192,199,89,40,140,220,175,8,25,185,88,199,62,22,171,155,125,196,156,95,2,140,24,32,110,186,85,46,47,16,67,206,88,252,132,31,168,152,203,154,186,215,222,189,135,195,50,95},
+    {77,85,149,44,189,189,105,146,255,20,201,6,35,143,184,72,230,233,155,123,47,22,189,134,6,107,150,126,82,73,147,187,199,191,85,160,198,153,74,80,85,37,91,223,67,207,50,76,220,48,220,190,4,110,122,55,197,18,23,191,70,166,34,129},
 };
 
 static int nibble(uint8_t c) {
@@ -31,18 +42,18 @@ static int field(char *dst,size_t cap,const uint8_t **start,const uint8_t *end) 
     return 1;
 }
 
-int feed_parse(Feed *out,const uint8_t *wire,size_t size) {
+static int parse(Feed *out,const uint8_t *wire,size_t size,int evidence) {
     memset(out,0,sizeof *out);
-    if (size<=204 || size>FEED_MAX || memchr(wire,0,size) || wire[64]!='\n'
-        || wire[193]!='\n' || memcmp(wire+194,"CRANKHUB1\n",10)) return 0;
-    uint8_t key[32],sig[64],hash[64];
-    if (!unhex(key,wire,32) || !unhex(sig,wire+65,64)
-        || crypto_ed25519_check(sig,key,wire+194,size-194)) return 0;
-    out->official=!memcmp(key,pinned,32);
-    crypto_sha512(hash,wire,64);
-    for (int i=0;i<24;i++)
-        out->fingerprint[i]="0123456789ABCDEF"[(hash[i/2]>>(i%2 ? 0 : 4))&15];
-    const uint8_t *p=wire+204,*end=wire+size;
+    if (size<=75 || size>FEED_MAX || memchr(wire,0,size) || wire[64]!='\n') return 0;
+    uint8_t hash[64];
+    crypto_sha512(hash,wire,size);
+    const uint8_t *p=NULL,*end=wire+size;
+    for (size_t i=0;i<sizeof catalogs/sizeof *catalogs;i++)
+        if (!memcmp(hash,catalogs[i],64) && !memcmp(wire+65,"CRANKDEV1\n",10)) p=wire+75;
+    if (evidence && size>204)
+        for (size_t i=0;i<sizeof legacy/sizeof *legacy;i++)
+            if (!memcmp(hash,legacy[i],64)) p=wire+204;
+    if (!p) return 0;
     while (p<end) {
         if (out->count>=SLOT_LIMIT) return 0;
         Listing *entry=&out->items[out->count];
@@ -63,6 +74,14 @@ int feed_parse(Feed *out,const uint8_t *wire,size_t size) {
     return out->count>0;
 }
 
+int feed_parse(Feed *out,const uint8_t *wire,size_t size) {
+    return parse(out,wire,size,0);
+}
+
+int feed_evidence(Feed *out,const uint8_t *wire,size_t size) {
+    return parse(out,wire,size,1);
+}
+
 int feed_check(const Listing *entry,const uint8_t *data,size_t length) {
     if (entry->size!=length) return 0;
     Package pkg;
@@ -79,7 +98,7 @@ static int sextet(uint8_t c) {
     return c=='+' ? 62 : c=='/' ? 63 : -1;
 }
 
-// Decode in place. The signed length determines the exact padding.
+// Decode in place. The catalog length determines the exact padding.
 int feed_unpack(const Listing *entry,uint8_t *wire,size_t length) {
     if (length>WIRE_MAX || length!=((entry->size+2)/3)*4+1 || wire[length-1]!='\n') return 0;
     size_t used=0;

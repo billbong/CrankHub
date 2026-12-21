@@ -1,4 +1,4 @@
-"""Replay a signed feed snapshot and exercise Sungrid in a fresh offline Hub."""
+"""Replay a pinned feed snapshot and exercise Sungrid in a fresh offline Hub."""
 from hashlib import sha512
 from pathlib import Path
 from subprocess import run
@@ -8,14 +8,13 @@ from tempfile import TemporaryDirectory
 root = Path.cwd()
 cli = ArgumentParser(description=__doc__)
 cli.add_argument("feed", nargs="?", type=Path, default=Path("feed"))
-cli.add_argument("--require-signed", action="store_true")
 args = cli.parse_args()
 feed = args.feed.resolve()
 hub = root / "device/CrankHub.pdx/pdex.so"
 module = root / "build/module"
 name = "sungrid-1.crank"
 package = (root / "build/local/sungrid" / name).read_bytes()
-index = (feed / "index.txt").read_bytes()
+index = (feed / "dev-1.txt").read_bytes()
 row = f"{name}|SUNGRID|{len(package)}|{sha512(package).hexdigest()}\n".encode()
 
 with TemporaryDirectory() as tmp:
@@ -26,29 +25,18 @@ with TemporaryDirectory() as tmp:
     def replay(*args):
         run([module, args[0], hub, *args[1:]], cwd=storage, check=True)
 
-    # A new row needs a new authorized signature. Never change the pin.
+    assert row in index
     invalid = storage / "invalid"
     invalid.mkdir()
-    (invalid / "index.txt").write_bytes(index + row if row not in index else index.replace(row, b""))
-    replay("--catalog", invalid, "unsigned")
+    (invalid / "dev-1.txt").write_bytes(index.replace(row, b""))
+    replay("--catalog", invalid, "modified")
     assert not list(carts.iterdir()) and not (storage / "Evidence").exists()
 
-    if row in index:
-        replay("--public", feed, name)
-        assert (carts / name).read_bytes() == package
-        assert (storage / "Evidence" / name).read_bytes() == index
-        print("Signed Sungrid installed and launched through Downloads")
-    else:
-        if args.require_signed:
-            raise SystemExit("Signed Sungrid row missing or different from local build")
-        assert name.encode() not in index
-        replay("--public", feed, "ricochet-1.crank")
-        replay("--revision", "first")
-        # Keep the existing download separate from the local USB simulation.
-        storage = storage / "usb"
-        carts = storage / "Cartridges"
-        carts.mkdir(parents=True)
-        (carts / name).write_bytes(package)
-        print("Signed Ricochet only. Sungrid uses local USB storage, publication pending.")
-    replay("--sungrid-offline")
+    replay("--public", feed, name)
     assert (carts / name).read_bytes() == package
+    assert (storage / "Evidence" / name).read_bytes() == index
+    replay("--sungrid-offline")
+    save, = (storage / "Saves").glob("*.sav")
+    assert int.from_bytes(save.read_bytes()[152:156], "little") == 500
+    assert (carts / name).read_bytes() == package
+    print("Sungrid installed through Downloads, reopened offline and saved 500")

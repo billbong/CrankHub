@@ -1,11 +1,10 @@
-"""Install locally signed Ricochet and Relay revisions in a disposable SDK mock."""
+"""Install build-pinned Ricochet and Relay revisions in a disposable SDK mock."""
 import json
 import os
 from pathlib import Path
 from shutil import copy, copytree, ignore_patterns
 from subprocess import run
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
 
 import cartridge
 import feed
@@ -16,7 +15,7 @@ with TemporaryDirectory() as tmp:
     work = Path(tmp)
     for name in ("games", "third_party", "scripts"):
         (work / name).symlink_to(root / name)
-    src = copytree("src", work / "src", ignore=ignore_patterns("feed_key.inc"))
+    src = copytree("src", work / "src", ignore=ignore_patterns("feed_pins.inc"))
     device = work / "device"
     (device / "Source").mkdir(parents=True)
     for pattern in ("*.c", "*.h", "Makefile"):
@@ -24,8 +23,15 @@ with TemporaryDirectory() as tmp:
             copy(path, device)
     copy("device/Source/pdxinfo", device / "Source")
     project = copytree("games/ricochet", work / "ricochet")
-    key = work / "fixture.pem"
-    feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", key)
+    pins = []
+    def fixture(folder, name, data):
+        index, files = feed.render([(Path(name), data)])
+        pins.append(feed.pin(index))
+        files[feed.INDEX] = index
+        folder.mkdir(parents=True)
+        for filename, payload in files.items():
+            (folder / filename).write_bytes(payload)
+
     packages = {}
     sizes = {}
     for rev in (1, 2, 10):
@@ -36,15 +42,20 @@ with TemporaryDirectory() as tmp:
         name, data = cartridge.build(project, allow_shared=False)
         packages[rev] = name
         sizes[rev] = len(data)
-        with patch.object(feed, "products", return_value=[(Path(name), data)]):
-            files, pin = feed.assemble(key)
-        folder = work / str(rev) / "feed"
-        folder.mkdir(parents=True)
-        for filename, payload in files.items():
-            (folder / filename).write_bytes(payload)
+        fixture(work / str(rev) / "feed", name, data)
 
-    # The temporary verifier and simulator use only the fixture public pin.
-    (src / "feed_key.inc").write_text(pin)
+    project = copytree("games/relay", work / "relay")
+    source = (project / "main.lua").read_text()
+    for rev in (1, 2, 3):
+        manifest = project / "game.json"
+        meta = json.loads(manifest.read_text())
+        meta["revision"] = rev
+        manifest.write_text(json.dumps(meta))
+        (project / "main.lua").write_text(("local milestone = nil\n" if rev == 1 else "") + source)
+        name, data = cartridge.build(project, allow_shared=False)
+        fixture(work / f"relay-{rev}" / "feed", name, data)
+
+    (src / "feed_pins.inc").write_text("".join(pins))
     run(["make", "-s", "-C", device, "build/pdex.so"], check=True)
     mono = Path("third_party/monocypher")
     installer = work / "installer"
@@ -74,7 +85,7 @@ with TemporaryDirectory() as tmp:
     before = snapshot()
     save, = (storage / "Saves").glob("*.sav")
     # Start at the packaged Hub library. Only the mock HTTP transport
-    # supplies the local publisher's signed feed. Writes use real files.
+    # supplies the pinned test feed. Writes use real files.
     menu = copytree(storage, work / "menu")
     def catalog(case, rev):
         run([root / "build/module", "--catalog", device / "build/pdex.so",
@@ -107,7 +118,7 @@ with TemporaryDirectory() as tmp:
     assert snapshot(menu) == newer
     run([installer, "--compare", menu, packages[10]], cwd=work / "10", check=True)
     assert snapshot(menu) == newer
-    print("Hub Up -> signed update -> Ricochet 2 BEST 100, installed and older rows passed")
+    print("Hub Up -> pinned update -> Ricochet 2 BEST 100, installed and older rows passed")
 
     for action in ("--slots", "--short-game", "--failed-update"):
         install(2, action)
@@ -120,7 +131,7 @@ with TemporaryDirectory() as tmp:
     assets = storage / "Cartridges/assets"
     assets.mkdir()
     asset = assets / ".fixture"
-    incoming = sizes[2] + (work / "2/feed/index.txt").stat().st_size
+    incoming = sizes[2] + (work / "2/feed" / feed.INDEX).stat().st_size
     exact = 32 * 1024 * 1024 - incoming - (storage / "Cartridges" / packages[1]).stat().st_size
     with asset.open("wb") as f:
         f.truncate(exact + 1)
@@ -135,7 +146,7 @@ with TemporaryDirectory() as tmp:
         f.truncate(exact)
     # A stale temporary proof coexists with the new package until rewritten.
     old_part = storage / "Evidence/.index.part"
-    old_part.write_bytes((work / "2/feed/index.txt").read_bytes() + b"x")
+    old_part.write_bytes((work / "2/feed" / feed.INDEX).read_bytes() + b"x")
     install(2, "--quota")
     old_part.rename(work / "held-part")
     partial = storage / "Cartridges/.crankhub.part"
@@ -226,21 +237,9 @@ with TemporaryDirectory() as tmp:
     # Repeat with a separate library. Relay 1 models a score-only Lua game.
     storage = work / "relay-storage"
     (storage / "Cartridges").mkdir(parents=True)
-    project = copytree("games/relay", work / "relay")
-    source = (project / "main.lua").read_text()
     for rev in (1, 2, 3):
-        manifest = project / "game.json"
-        meta = json.loads(manifest.read_text())
-        meta["revision"] = rev
-        manifest.write_text(json.dumps(meta))
-        (project / "main.lua").write_text(("local milestone = nil\n" if rev == 1 else "") + source)
-        name, data = cartridge.build(project, allow_shared=False)
-        with patch.object(feed, "products", return_value=[(Path(name), data)]):
-            files, _ = feed.assemble(key)
+        name = f"relay-{rev}.crank"
         folder = work / f"relay-{rev}" / "feed"
-        folder.mkdir(parents=True)
-        for filename, payload in files.items():
-            (folder / filename).write_bytes(payload)
         run([installer, "--revision", storage, name], cwd=folder.parent, check=True)
 
         def relay(stage, directory=storage, *fault):

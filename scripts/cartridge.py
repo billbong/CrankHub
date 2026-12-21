@@ -9,7 +9,7 @@ import tempfile
 import zlib
 
 HEADER = struct.Struct("<4sBBHI16s10s18s8x")
-PROJECTS = ("skywire", "ricochet")
+PROJECTS = ("skywire", "ricochet", "sungrid")
 
 
 def build(project, *, allow_shared=True):

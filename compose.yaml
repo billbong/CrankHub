@@ -10,7 +10,7 @@ services:
     pids_limit: 64
     mem_limit: 96m
     healthcheck:
-      test: ["CMD", "python", "-IBc", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/feed/index.txt',timeout=3).read()"]
+      test: ["CMD", "python", "-IBc", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/feed/dev-1.txt',timeout=3).read()"]
       interval: 20s
       timeout: 5s
       retries: 3

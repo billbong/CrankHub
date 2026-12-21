@@ -88,6 +88,7 @@ timing-fixture:
 cartridges:
 	python3 scripts/cartridge.py games/skywire
 	python3 scripts/cartridge.py games/ricochet
+	python3 scripts/cartridge.py games/sungrid
 
 .PHONY: catalog
 catalog:
@@ -95,7 +96,7 @@ catalog:
 
 MONO := third_party/monocypher
 FEED_SRC := src/package.c src/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c
-build/test-feed: tests/feed.c $(FEED_SRC) src/feed.h src/feed_key.inc src/package.h src/crc32.h Makefile
+build/test-feed: tests/feed.c $(FEED_SRC) src/feed.h src/feed_pins.inc src/package.h src/crc32.h Makefile
 	@mkdir -p build
 	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/feed.c $(FEED_SRC) -o $@
 
@@ -107,7 +108,6 @@ DL_FLAGS = -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -Idevice -I$(PLAYDATE_SDK_P
 .PHONY: download-test
 download-test:
 	@mkdir -p build
-	PYTHONPATH=scripts python3 tests/custom_feed.py
 	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) tests/download.c device/download.c src/ink.c $(FEED_SRC) -lm -o build/download-test
 	./build/download-test
 ifeq ($(GITHUB_ACTIONS),true)
@@ -201,15 +201,21 @@ check-preview: device module-runner build/test-hub build/waves.inc build/moon.in
 
 .PHONY: check-saves
 check-saves:
-	@mkdir -p build
-	$(CC) $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/save.c src/save.c $(FEED_SRC) -o build/save-test
 	PYTHONPATH=scripts python3 tests/save_fixture.py
+
+.PHONY: save-fixture
+save-fixture:
+	@mkdir -p build
+	$(CC) -DTEST_CATALOGS -I"$(FIXTURES)" $(FLAGS) -O2 -I$(MONO) -I$(MONO)/optional tests/save.c src/save.c $(FEED_SRC) -o build/save-test
 
 .PHONY: check-save-pd
 check-save-pd:
-	@mkdir -p build
-	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) -DTEST_PD_SAVE tests/save.c device/save_pd.c src/save.c $(FEED_SRC) -o build/save-pd-test
 	PYTHONPATH=scripts python3 tests/save_fixture.py --playdate
+
+.PHONY: save-pd-fixture
+save-pd-fixture:
+	@mkdir -p build
+	$(CC) -DTEST_CATALOGS -I"$(FIXTURES)" -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) -DTEST_PD_SAVE tests/save.c device/save_pd.c src/save.c $(FEED_SRC) -o build/save-pd-test
 
 .PHONY: check-save-update
 check-save-update: module-runner

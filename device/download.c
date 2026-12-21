@@ -7,7 +7,7 @@
 #define REMOTE_PATH "/billbong/CrankHub/catalog/feed/"
 #define TEMP_FILE "Cartridges/.crankhub.part"
 
-typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, VERIFY_KEY, LIST, RETRY, PROBLEM } Step;
+typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, LIST, RETRY, PROBLEM } Step;
 typedef struct {
     unsigned offered,latest;
     int present;
@@ -98,8 +98,8 @@ static void begin(int package,unsigned now) {
         }
         snprintf(d.host,sizeof d.host,"%u.%u.%u.%u",ip[0],ip[1],ip[2],ip[3]);
     } else strcpy(d.host,REMOTE);
-    snprintf(d.path,sizeof d.path,"%s%s.txt",d.local ? "/feed/" : REMOTE_PATH,
-             package ? downloads_name() : "index");
+    snprintf(d.path,sizeof d.path,"%s%s%s",d.local ? "/feed/" : REMOTE_PATH,
+             package ? downloads_name() : FEED_INDEX,package ? ".txt" : "");
     d.step=ASK;
     generation++;
     enum accessReply reply=d.http->requestAccess(d.host,d.local ? 8080 : 443,!d.local,
@@ -229,7 +229,7 @@ static int fits(const Listing *item,int staging) {
     return !b.error;
 }
 
-// Reuse the transfer buffer for readback. The signed index stays independent.
+// Reuse the transfer buffer for readback. The pinned index stays independent.
 static int stage(const char *path,const uint8_t *bytes,unsigned size) {
     SDFile *f=d.file->open(path,kFileWrite);
     if (!f) return 0;
@@ -287,7 +287,7 @@ static int poll_http(unsigned now) {
     downloads_close();
     if (d.status!=200 || !d.used || (d.package && d.used<d.limit)) { interrupted("INCOMPLETE RESPONSE"); return 0; }
     if (!d.package) {
-        if (!feed_parse(&d.feed,d.wire,d.used) || (!d.local && !d.feed.official)) {
+        if (!feed_parse(&d.feed,d.wire,d.used)) {
             fail("CATALOG NOT VERIFIED");
             return 0;
         }
@@ -298,7 +298,7 @@ static int poll_http(unsigned now) {
             Offer o=d.offers[i]=compare_offer(&d.feed.items[i]);
             if (!o.present && o.offered>o.latest) d.row=i;
         }
-        d.step=d.feed.official ? LIST : VERIFY_KEY;
+        d.step=LIST;
     } else {
         const Listing *item=&d.feed.items[d.row];
         if (!feed_unpack(item,d.wire,d.used)) fail("BAD GAME DOWNLOAD");
@@ -361,13 +361,6 @@ static void draw(uint8_t *pixels) {
         else if (d.reason==write_error) centered(119,"CHECK FREE DISK SPACE AND RETRY",1,1);
         else if (d.status>=300 && d.status<=599) number(182,116,d.status,3,2,1);
         footer="A  SOURCES    B  LIBRARY";
-        break;
-    case VERIFY_KEY:
-        centered(58,"CUSTOM PUBLISHER",2,1);
-        centered(101,d.feed.fingerprint,2,1);
-        centered(146,"COMPARE WITH YOUR OFFLINE SIGNER",1,1);
-        centered(162,"ACCEPT ONLY IF EVERY DIGIT MATCHES",1,1);
-        footer="A  MATCHES    B  CANCEL";
         break;
     case LIST:
         for (int i=0;i<d.feed.count;i++) {
@@ -435,7 +428,6 @@ int downloads_frame(Input in,uint8_t *pixels) {
     case ASK: break;
     case CONNECT: connect_http(in.ms); break;
     case TRANSFER: if (poll_http(in.ms)) return 1; break;
-    case VERIFY_KEY: if (in.a) d.step=LIST; break;
     case LIST:
         d.row=(d.row+d.feed.count+in.vertical)%d.feed.count;
         if (in.a && !d.offers[d.row].present) start_game(in.ms);

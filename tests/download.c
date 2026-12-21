@@ -168,7 +168,7 @@ static void expect_problem(const char *reason) {
     centered(84,reason,2,1);
     assert(!memcmp(reference+84*STRIDE,pixels+84*STRIDE,14*STRIDE));
 }
-// Signed Ricochet 10 versus local revisions. No test may fetch a payload.
+// Pinned Ricochet 10 versus local revisions. No test may fetch a payload.
 static void compare_rows(PlaydateAPI *api) {
     Input a={.a=1},idle={0};
     const char *labels[]={"GET","UPDATE","OLDER","INSTALLED","UPDATE","UPDATE"};
@@ -255,7 +255,7 @@ int main(int argc,char **argv) {
             snprintf(path,sizeof path,"%s/Evidence/%s",storage,game);
             FILE *f=fopen(path,"rb");
             Feed feed;
-            assert(f && feed_parse(&feed,wire,fread(wire,1,sizeof wire,f)) && feed.official);
+            assert(f && feed_parse(&feed,wire,fread(wire,1,sizeof wire,f)));
             assert(!fclose(f));
             snprintf(path,sizeof path,"%s/Cartridges/%s",storage,game);
             f=fopen(path,"rb");
@@ -334,36 +334,13 @@ int main(int argc,char **argv) {
     mode=STALL;
     cycle(a); cycle(idle); assert(active);
     assert(cycle(b)==-1 && !active);
-    // The same valid third-party signature must fail on GitHub and require LAN consent.
-    custom=1;
-    mode=NORMAL;
-    has_file=0;
-    for (int attempt=0;attempt<3;attempt++) {
-        local=attempt!=0;
-        int before=opens;
-        downloads_open(&api,&arcade,wire);
-        if (local) { cycle(down); cycle(a); }
-        cycle(a);
-        for (int j=0;j<10;j++) cycle(idle);
-        assert(!active && opens==before+1 && commits==2);
-        if (!local) {
-            assert(!memcmp(rejected,pixels,sizeof rejected));
-            assert(cycle(b)==-1);
-            continue;
-        }
-        cycle(down);
-        assert(!strcmp(downloads_name(),"skywire-1.crank"));
-        if (attempt==1) {
-            assert(cycle(b)==-1 && !active && commits==2);
-            continue;
-        }
-        cycle(a); // Explicitly accept the publisher after reopening.
-        cycle(down);
-        assert(!strcmp(downloads_name(),"ricochet-1.crank") && opens==before+1);
-        cycle(a);
-        for (int j=0;j<25;j++) if (cycle(idle)) break;
-        assert(!handle && !active && opens==before+2 && done==3 && commits==3);
-        downloads_close();
-    }
-    printf("Catalog integration passed, %d connections, three installs and custom publisher checks\n",opens);
+    // LAN and GitHub must reject the same changed bytes.
+    local=1;
+    mode=BAD_INDEX;
+    downloads_open(&api,&arcade,wire);
+    cycle(down); cycle(a); cycle(a);
+    for (int j=0;j<10;j++) cycle(idle);
+    assert(!active && !memcmp(rejected,pixels,sizeof rejected) && commits==2);
+    assert(cycle(b)==-1);
+    printf("Catalog integration passed, %d connections, GitHub and LAN checks\n",opens);
 }

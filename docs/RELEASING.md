@@ -18,7 +18,7 @@ For a manual release from an authenticated GitHub CLI checkout with full history
 
 ## Local development samples
 
-Attach only the Hub sideload ZIP. Keep .crank files and catalog.json local. The device obtains games through the signed [text feed](NETWORK.md) on the independent catalog branch. Verify its active entries separately. CI runs make docker-test during packaging and tears down its loopback server.
+Attach only the Hub sideload ZIP. Keep .crank files and catalog.json local. The device obtains games through the build-pinned [development snapshot](NETWORK.md) on the catalog branch. Verify its active entries separately. Restore signing before final release or dynamic hosting. No private signing credentials are needed during development. CI runs make docker-test during packaging and tears down its loopback server.
 
 ## Delivery format
 

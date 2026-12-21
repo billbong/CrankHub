@@ -29,6 +29,17 @@ with TemporaryDirectory() as storage:
     run([root / "build/module", "--records", root / "device/CrankHub.pdx/pdex.so"],
         cwd=storage, check=True)
     assert scores() == before
+    # A previous Hub kept its original index as evidence. Both snapshots
+    # must resolve to the same records, including after a mixed reinstall.
+    for name in ("ricochet-1.crank", "skywire-1.crank"):
+        proof = Path(storage) / "Evidence" / name
+        proof.write_bytes((root / "feed/index.txt").read_bytes())
+        run([root / "build/module", "--records", root / "device/CrankHub.pdx/pdex.so"],
+            cwd=storage, check=True)
+        assert scores() == before
+    for proof in (Path(storage) / "Evidence").glob("*.crank"):
+        proof.write_bytes((root / "feed/dev-1.txt").read_bytes())
+    print("Legacy evidence and mixed versions retained both records")
     print("Docked BEST after restart: Ricochet 100, Skywire 20")
     installed = (carts / "skywire-1.crank").read_bytes()
     # Reopen Options twice per process. Include nested assets and both
@@ -101,5 +112,5 @@ with TemporaryDirectory() as storage:
     run(["build/download-test", "--short-proof", storage], check=True)
     for folder in (carts, Path(storage) / "Evidence"):
         assert [p.name for p in folder.iterdir()] == ["skywire-1.crank"]
-    assert (Path(storage) / "Evidence/skywire-1.crank").read_bytes() == (root / "feed/index.txt").read_bytes()
+    assert (Path(storage) / "Evidence/skywire-1.crank").read_bytes() == (root / "feed/dev-1.txt").read_bytes()
     assert (carts / "skywire-1.crank").read_bytes() == installed

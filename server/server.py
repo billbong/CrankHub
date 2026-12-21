@@ -1,4 +1,4 @@
-"""Read-only mirror of the signed text files. No API credentials or write routes."""
+"""Read-only mirror of the catalog snapshots and game files. No API credentials or write routes."""
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -9,7 +9,7 @@ ROOT = Path(os.environ.get("FEED_DIR", "feed"))
 
 class Mirror(BaseHTTPRequestHandler):
     def do_GET(self):
-        if not re.fullmatch(r"/feed/(index|[a-z][a-z0-9]{0,14}-[1-9][0-9]{0,3}\.crank)\.txt", self.path):
+        if not re.fullmatch(r"/feed/(index|dev-[1-9][0-9]{0,3}|[a-z][a-z0-9]{0,14}-[1-9][0-9]{0,3}\.crank)\.txt", self.path):
             return self.send_error(404)
         path = ROOT / self.path.split("/")[-1]
         if path.is_symlink() or not path.is_file() or path.stat().st_size > 24000:

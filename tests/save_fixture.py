@@ -5,7 +5,6 @@ from pathlib import Path
 from shutil import copytree
 from subprocess import run
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
 
 import cartridge
 import feed
@@ -16,13 +15,13 @@ def package(project):
     return Path(name), data
 
 
-def signed_index(folder, publisher, packages):
-    with patch.object(feed, "products", return_value=packages):
-        files, _ = feed.assemble(publisher)
+def snapshot(folder, namespace, packages):
+    index, _ = feed.render(packages, namespace)
     folder.mkdir()
-    (folder / "index.txt").write_bytes(files["index.txt"])
+    (folder / "index.txt").write_bytes(index)
     for name, data in packages:
         (folder / name).write_bytes(data)
+    return feed.pin(index)
 
 
 def install(storage, binary):
@@ -36,21 +35,18 @@ def install(storage, binary):
         meta["revision"] = 2
         manifest.write_text(json.dumps(meta))
         second = package(project)
-        publisher = root / "fixture.pem"
-        feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", publisher)
-        # Model explicit approval independently of the catalog being checked.
-        public = feed.openssl("pkey", "-in", publisher, "-pubout", "-outform", "DER")
-        (root / "approved").write_text(public[-32:].hex())
-        signed_index(root / "original", publisher, [first, other])
-        signed_index(root / "update", publisher, [second])
+        publisher = b"a" * 64
+        (root / "approved").write_bytes(publisher)
+        pins = snapshot(root / "original", publisher, [first, other])
+        pins += snapshot(root / "update", publisher, [second])
         meta["hint"] = "LOCK WITH A"
         manifest.write_text(json.dumps(meta))
-        signed_index(root / "conflict", publisher, [package(project)])
-        different = root / "other.pem"
-        feed.openssl("genpkey", "-algorithm", "Ed25519", "-out", different)
-        second_public = feed.openssl("pkey", "-in", different, "-pubout", "-outform", "DER")
-        (root / "approved-other").write_text(second_public[-32:].hex())
-        signed_index(root / "different", different, [second])
+        pins += snapshot(root / "conflict", publisher, [package(project)])
+        different = b"b" * 64
+        (root / "approved-other").write_bytes(different)
+        pins += snapshot(root / "different", different, [second])
+        (root / "test_catalogs.inc").write_text(pins)
+        run(["make", "save-pd-fixture" if pd else "save-fixture", f"FIXTURES={root}"], check=True)
 
         device = root / "device"
         (device / "Cartridges").mkdir(parents=True)
@@ -59,23 +55,23 @@ def install(storage, binary):
         (device / "approved").write_bytes((root / "approved").read_bytes())
         run([binary], cwd=root, check=True)
         device.rename(storage / "device")
-        other_signer = (root / "different/index.txt").read_bytes()
+        other_namespace = (root / "different/index.txt").read_bytes()
         other_build = (root / "conflict/index.txt").read_bytes()
-        return other_signer, other_build
+        return other_namespace, other_build
 
 
 with TemporaryDirectory() as tmp:
     pd = sys.argv[1:] == ["--playdate"]
     binary = Path("build/save-pd-test" if pd else "build/save-test").resolve()
-    other_signer, other_build = install(Path(tmp), binary)
-    # Source packages and signing fixtures are gone before every offline run.
+    other_namespace, other_build = install(Path(tmp), binary)
+    # Source packages and fixture manifests are gone before every offline run.
     device = Path(tmp) / "device"
     proof = device / "Evidence/beacon-2.crank"
     original = proof.read_bytes()
     run([binary, "--offline"], cwd=device, check=True)
     proof.unlink()
     run([binary, "--denied"], cwd=device, check=True)
-    for mismatch in (other_signer, other_build):
+    for mismatch in (other_namespace, other_build):
         proof.write_bytes(mismatch)
         run([binary, "--denied"], cwd=device, check=True)
     proof.write_bytes(original)

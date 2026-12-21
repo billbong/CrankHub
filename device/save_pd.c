@@ -69,8 +69,8 @@ static int identity(SaveBuild *out,const uint8_t approved[64],const char *name,
     if (!disk || !package || !package_name(name)) return 0;
     strcat(path,name);
     int n=read_data(path,wire,sizeof wire);
-    if (n<=0 || !feed_parse(&feed,wire,n) ||
-        (approved ? memcmp(approved,wire,64) : !feed.official)) return 0;
+    if (n<=0 || !feed_evidence(&feed,wire,n) ||
+        (approved && memcmp(approved,wire,64))) return 0;
     for (int i=0;i<feed.count;i++) {
         Listing *entry=&feed.items[i];
         Package pkg;

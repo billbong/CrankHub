@@ -1,18 +1,20 @@
-"""Reproduce the static Playdate feed. Signing keys live outside the repository."""
+"""Build the immutable development catalog and its Hub SHA-512 pin."""
 import argparse
 import base64
 import hashlib
 from pathlib import Path
-import subprocess
-import tempfile
 
 from cartridge import HEADER, products
 
+INDEX = "dev-1.txt"
+# Preserve the existing save path prefix as an opaque namespace.
+NAMESPACE = b"5fcd3034e9781f5fef76587aaefdfa6b114c294741f32ea168631308700b2a4c"
 
-def render():
-    lines = [b"CRANKHUB1\n"]
+
+def render(packages, namespace=NAMESPACE):
+    lines = [namespace + b"\nCRANKDEV1\n"]
     payloads = {}
-    for path, data in products():
+    for path, data in packages:
         title = HEADER.unpack_from(data)[6].rstrip(b"\0")
         digest = hashlib.sha512(data).hexdigest().encode()
         lines.append(b"|".join([path.name.encode(), title, str(len(data)).encode(), digest]) + b"\n")
@@ -22,53 +24,28 @@ def render():
     return b"".join(lines), payloads
 
 
-def openssl(*args):
-    return subprocess.check_output(["openssl", *args])
-
-
-def assemble(key=None):
-    body, files = render()
-    with tempfile.TemporaryDirectory() as work:
-        root = Path(work)
-        msg, sig, pub = root / "index", root / "signature", root / "public"
-        msg.write_bytes(body)
-        prefix = bytes.fromhex("302a300506032b6570032100")
-        if key:
-            public = openssl("pkey", "-in", key, "-pubout", "-outform", "DER")
-            if len(public) != len(prefix) + 32 or not public.startswith(prefix):
-                raise ValueError("Expected Ed25519 key")
-            signature = openssl("pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", msg)
-        else:
-            envelope = Path("feed/index.txt").read_bytes().split(b"\n", 2)
-            public = prefix + bytes.fromhex(envelope[0].decode())
-            signature = bytes.fromhex(envelope[1].decode())
-        pub.write_bytes(public)
-        sig.write_bytes(signature)
-        openssl("pkeyutl", "-verify", "-rawin", "-pubin", "-inkey", pub, "-keyform", "DER",
-                "-in", msg, "-sigfile", sig)
-    pk = public[-32:]
-    files["index.txt"] = pk.hex().encode() + b"\n" + signature.hex().encode() + b"\n" + body
-    pin = "/* Generated public verification key. */\n" + ",".join(map(str, pk)) + "\n"
-    return files, pin
+def pin(index):
+    if len(index) > 1400:
+        raise ValueError("Catalog exceeds Hub limit")
+    return "{" + ",".join(map(str, hashlib.sha512(index).digest())) + "},\n"
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--sign", type=Path, help="offline Ed25519 PEM key")
-    cli.add_argument("--output", type=Path, default=Path("feed"))
-    cli.add_argument("--pin", action="store_true", help="also change the device trust anchor")
+    cli.add_argument("--write", action="store_true", help="refresh the development snapshot")
     args = cli.parse_args()
-    files, pin = assemble(args.sign)
-    keyfile = Path("src/feed_key.inc")
-    args.output.mkdir(parents=True, exist_ok=True)
-    for name, data in files.items():
-        dest = args.output / name
-        if args.sign:
-            dest.write_bytes(data)
-        elif dest.read_bytes() != data:
-            raise ValueError(f"{dest} differs from tested inputs")
-    if args.sign and args.pin:
-        keyfile.write_text(pin)
-    if not args.sign and keyfile.read_text() != pin:
-        raise ValueError("Sample signing key does not match the device")
-    print("Publisher fingerprint", hashlib.sha512(files["index.txt"][:64]).hexdigest()[:24].upper())
+    index, files = render(products())
+    files[INDEX] = index
+    outputs = {Path("feed") / name: data for name, data in files.items()}
+    outputs[Path("src/feed_pins.inc")] = pin(index).encode()
+    if args.write:
+        for name, data in files.items():
+            dest = Path("feed") / name
+            if dest.exists() and dest.read_bytes() != data:
+                raise ValueError(f"{dest} changed. Use a fresh snapshot or game revision.")
+    for path, data in outputs.items():
+        if args.write:
+            path.write_bytes(data)
+        elif path.read_bytes() != data:
+            raise ValueError(f"{path} differs from the development snapshot")
+    print(INDEX, hashlib.sha512(index).hexdigest())

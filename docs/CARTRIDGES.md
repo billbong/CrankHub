@@ -85,4 +85,4 @@ The Lua chunk receives an integer seed and returns two Lua functions. The API ha
 
 ## Catalogs
 
-Run `make catalog` to stage both packages and catalog.json in build/catalog for developer tools. The JSON is unsigned. The Playdate uses a separate [signed feed](NETWORK.md) derived from identical packages. Keep [standalone and hub payloads](GAME_BUILDS.md) aligned.
+Run `make catalog` to stage all three packages and catalog.json in build/catalog for developer tools. The JSON is unsigned. The Playdate uses a separate [build-pinned feed](NETWORK.md) derived from identical packages. Keep [standalone and hub payloads](GAME_BUILDS.md) aligned.

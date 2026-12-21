@@ -97,11 +97,11 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "In the library press **Up → GitHub → A**, allow network access and choose **Ricochet** with A. "
-             "Press A at the cabinet, undock the crank and press A to serve. Turn the crank to move. "
+             "In the library press **Up → GitHub → A**, allow network access and choose **Sungrid** with A. "
+             "Press A at the cabinet, undock the crank and select a lamp with the crank or D-pad. A flips a cross. Light all nine lamps on five grids. "
              "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
              f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/NETWORK.md). "
-             "GitHub reads the signed [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. New games can arrive without a new hub release. Skywire and Ricochet are available there. "
+             "GitHub reads the build-pinned [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) on demand. This development snapshot includes Skywire, Ricochet and Sungrid. A changed listing requires a matching Hub build. "
              "Downloads shows GET, UPDATE, INSTALLED or OLDER and the offered revision. Press A to install a separate copy. Earlier versions stay in the library. If a game transfer is interrupted and RETRY appears, press A to restart that revision or B to return to the library. Press B in the library to check game storage and occupied slots in Options. Hardware testing is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")

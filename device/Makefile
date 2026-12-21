@@ -43,8 +43,8 @@ build/moon.inc: ../games/moonshift/main.lua ../scripts/embed-lua.py
 	mkdir -p build
 	python3 ../scripts/embed-lua.py $< $@ --bytes
 build/$(CORE)/cart.o build/pdex.$(DYLIB_EXT): build/moon.inc
-build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h) download.h $(CORE)/feed_key.inc
-build/$(CORE)/feed.o: $(CORE)/feed_key.inc
+build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h) download.h $(CORE)/feed_pins.inc
+build/download.o build/save_pd.o build/$(CORE)/feed.o: $(CORE)/feed.h $(CORE)/feed_pins.inc
 
 # Render launch assets on the build host, then compile them with pdc.
 build/art: ../scripts/launcher.c $(CORE)/arcade.c $(CORE)/ink.c $(wildcard $(CORE)/*.h)

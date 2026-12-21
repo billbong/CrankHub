@@ -1129,7 +1129,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             tap(kButtonA);
             for (int i=0;i<20;i++) tap(0);
             assert(opens==1 && !active);
-            if (!strcmp(catalog_case,"unsigned")) {
+            if (!strcmp(catalog_case,"modified")) {
                 expect_prompt(-1,84,"CATALOG NOT VERIFIED",2);
                 tap(kButtonB);
                 assert(opens==1 && !active);

@@ -21,7 +21,7 @@ Local metadata uses the title plus Test, author Bill B., `invalid.example.crankh
 
 ## Sungrid
 
-Run `make check-sungrid` for the [five-board puzzle](../games/sungrid/README.md). The same cartridge runs in the Hub and a local standalone test PDX. The test replays the public snapshot and identifies local USB fallback explicitly. For publication use `python3 tests/sungrid.py --require-signed /path/to/feed` after building. It requires the exact signed game row, installs through the Hub, checks package and evidence bytes, and plays offline in a fresh process. SDK HTTP callbacks serve the supplied snapshot. Fetch the public files separately before verification.
+Run `make check-sungrid` for the [five-board puzzle](../games/sungrid/README.md). The same cartridge runs in the Hub and a local standalone test PDX. After building, run `python3 tests/sungrid.py /path/to/feed` with a snapshot fetched from the public branch. The SDK HTTP mock serves those bytes. The test rejects a modified index, installs through Downloads, checks package and evidence bytes, reopens offline in a fresh process and checks the saved score.
 
 ## Local Lua projects
 
@@ -57,7 +57,7 @@ The check copies Beacon under a fresh ID and title. It compares gameplay above t
 
 [Relay](../games/relay/main.lua) keeps Beacon's teaching example separate. Turn the crank to the bright arc for BUOY, SHIP and BASE. Hold inside the arc for 20 simulation ticks until all five bars fill and A LOCK appears. Tap A for 100 points. An early tap inside the arc shows TOO SOON, then TAP A AGAIN when the bars fill. The first tap earns no points and does not cancel the hold. Leaving the arc clears the current hold. After three locks press A on ALL CLEAR to retry.
 
-Relay revision 2 unlocks SHIP after BUOY and BASE after SHIP. From BUOY press Up to skip to the highest unlocked station without scoring skipped locks. The local example can retain unlocks on retry. For persistent progress run `make check-save-update` with the isolated signed fixtures. Relay is outside the public feed.
+Relay revision 2 unlocks SHIP after BUOY and BASE after SHIP. From BUOY press Up to skip to the highest unlocked station without scoring skipped locks. The local example can retain unlocks on retry. For persistent progress run `make check-save-update` with the isolated pinned fixtures. Relay is outside the public feed.
 
 Run `make local-game GAME=relay` for `build/local/relay/relay-2.crank`, `Relay.pdx` and `Relay-Test.zip` in the same directory. Run `make check-relay` to rebuild and replay both Linux modules. The test checks both early-tap messages, a direct B pause at tick 19, interrupted hold, 90°, 225° and 356° (inside the final arc across north), sound calls, 300 points and a new lock after retry. The ARM image is built but only the Linux modules execute. Relay stays outside standard batches and release candidates.
 

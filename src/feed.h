@@ -10,10 +10,11 @@ typedef struct {
 } Listing;
 typedef struct {
     Listing items[SLOT_LIMIT];
-    int count, official;
-    char fingerprint[25];
+    int count;
 } Feed;
 
+#define FEED_INDEX "dev-1.txt"
+int feed_evidence(Feed *out,const uint8_t *wire,size_t size);
 int feed_parse(Feed *out,const uint8_t *wire,size_t size);
 int feed_unpack(const Listing *entry,uint8_t *wire,size_t length);
 int feed_check(const Listing *entry,const uint8_t *data,size_t length);

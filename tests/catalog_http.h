@@ -3,7 +3,7 @@
 
 static uint8_t payload[WIRE_MAX+1];
 static const char *game="ricochet-1.crank",*feed_dir="feed";
-static int active,opens,local,mode,custom;
+static int active,opens,local,mode;
 static unsigned size,cursor;
 static HTTPConnectionCallback *complete,*http_closed;
 static AccessRequestCallback *grant;
@@ -35,14 +35,14 @@ static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_
     const char *prefix=local ? "/feed/" : "/billbong/CrankHub/catalog/feed/";
     assert(!strncmp(path,prefix,strlen(prefix)));
     const char *name=path+strlen(prefix);
-    int index=!strcmp(name,"index.txt");
+    int index=!strcmp(name,FEED_INDEX);
     char expected[64];
     snprintf(expected,sizeof expected,"%s.txt",game);
     assert(index || !strcmp(name,expected));
     char filename[4096];
     int len=snprintf(filename,sizeof filename,"%s/%s",feed_dir,name);
     assert(len>0 && (size_t)len<sizeof filename);
-    FILE *f=fopen(custom && index ? "build/custom-index.txt" : filename,"rb");
+    FILE *f=fopen(filename,"rb");
     assert(f);
     size=(unsigned)fread(payload,1,sizeof payload,f);
     assert(feof(f) && fclose(f)==0);

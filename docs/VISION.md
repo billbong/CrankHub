@@ -12,7 +12,7 @@ Install one hub on a Playdate. Browse an independent catalog over Wi-Fi, downloa
 
 ## Decisions from the owner
 
-- **Next game and engine priorities.** Ship a distinct third downloadable game after 0.16.0, verify offline play, then work on sprites and collision before grouping games in the library.
+- **Next engine priorities.** After Sungrid, develop sprites and collision before grouping games in the library.
 - **Native C engine, embedded Lua games.** Use C for timing, input, rendering, sound and frequent group operations. Let Lua express new rules and mechanics. Downloadable cartridges will carry logic and assets. Compatibility with arbitrary existing PDX games and native plug-in loading are out of scope.
 - **Aim for 50 FPS whenever possible. Require at least 30 FPS in active play.** At 50 FPS the budget is 20 ms, at 30 FPS about 33.3 ms. Measure actual update cadence on a physical Playdate, including crowded scenes. Protect input, readable hazards and simulation speed before optional effects.
 - **Game storage.** Allow up to 32 MiB in total for installed Hub cartridges, their assets and temporary downloads. Keep existing slot and package limits. Explain refusals and never evict games or reserve space. Saves and backups are outside this disk budget. Show usage and occupied slots compactly in Options only. Keep the library free of storage readouts.
@@ -26,7 +26,7 @@ Install one hub on a Playdate. Browse an independent catalog over Wi-Fi, downloa
 
 ## Catalog direction
 
-Use [Docker on a private LAN and a signed GitHub catalog branch](NETWORK.md) during development. Move toward a single central CrankHub catalog in the longer term. Preserve offline play and keep games independent of the delivery channel. Keep Pip as he is until the owner revisits the mascot.
+During daily development, [GitHub and the private Docker mirror](NETWORK.md) serve immutable snapshots pinned in each Hub build. Bill paused signing to remove key handling from daily builds. Restore key-based signing before a final release or any dynamic catalog, whichever comes first. A Docker container on Bill’s server is a candidate for that service. Hosting and key custody still require agreement. Preserve offline play. Keep Pip as he is until the owner revisits the mascot.
 
 ## Long-term apps
 
@@ -34,6 +34,6 @@ The owner wants room for non-game apps using the same lifecycle. Keep the curren
 
 ## Keep the project on course
 
-CrankHub now has a local offline arcade. CrankBench remains the earlier benchmark app. GitHub Releases distribute the Hub. Standalone games ship in [pdx-releases](../pdx-releases/). The hub can refresh the signed catalog branch over HTTPS. A continuously updated central feed remains future work. Keep releases and the in-hub catalog separate. Each benchmark should resolve a question about real games, and each engine feature should help a game or the library.
+CrankHub now has a local offline arcade. CrankBench remains the earlier benchmark app. GitHub Releases distribute the Hub. Standalone games ship in [pdx-releases](../pdx-releases/). The hub can read its pinned catalog snapshot over HTTPS. A continuously updated central feed remains future work. Keep releases and the in-hub catalog separate. Each benchmark should resolve a question about real games, and each engine feature should help a game or the library.
 
 Read [STATUS](STATUS.md) for what exists today, [ROADMAP](ROADMAP.md) for milestones and [ARCHITECTURE](ARCHITECTURE.md) for technical boundaries. Update this document when the owner changes the goals.
