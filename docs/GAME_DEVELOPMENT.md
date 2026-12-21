@@ -75,4 +75,4 @@ The chunk receives an integer seed and returns two Lua functions. There are no s
 
 ## Cartridge format 1
 
-The format is provisional. The [packer](../scripts/cartridge.py) and [reader](../src/package.c) use a 64-byte little-endian header, 64-byte cover (most significant bit first), Lua text and a trailing CRC-32. Maximum size is 16,516 bytes. Keep the filename `<id>-<revision>.crank` consistent with the header. Give changed published packages a new revision.
+The format is provisional. The [packer](../scripts/cartridge.py) and [reader](../src/package.c) use a 64-byte little-endian header, 64-byte cover (most significant bit first), Lua text and a trailing CRC-32. Format 1 currently allows 16 KiB of Lua source and 16,516 bytes for the complete package. Revisit both limits as engine features and assets evolve. Measure real games and update the packer, reader, download buffers and boundary tests together. Keep the filename `<id>-<revision>.crank` consistent with the header. Give changed published packages a new revision.

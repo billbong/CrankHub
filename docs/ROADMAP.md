@@ -14,7 +14,7 @@ For the prototype, keep ownership and frequent operations in C. Expose bounded c
 | Area | Next useful evidence |
 | --- | --- |
 | Catalog | Page listings independently of installed games before the seventh listing. Keep 0.18 clients on a compatible feed. |
-| Capacity | Bill favors 10–20 installed revisions. Prototype 20 under the existing 32 MiB cap. At 1 MiB each, 20 use 20 MiB. At 2 MiB each, 15 leave room for one more download. Measure actual assets, RAM and navigation before raising limits. |
+| Capacity | Bill approved 20 local installation slots under the existing 32 MiB cap. Version 0.18 supports six. Count each installed revision separately and check peak storage during updates. Test navigation and memory with all 20 slots occupied. |
 | Installation | Interrupt between the evidence and package renames. Restart offline, launch the prior game and retry installation with the same save. |
 | Authoring | Test Beacon’s second target and Relay’s final arc at 353° and 7° and just outside. Keep Relay local until publication is agreed. |
 | Hardware, optional | Check power cycling, LAN, interrupted Wi-Fi and actual frame intervals. Capture three offline Ricochet runs on one device. Measure stack, heap, cold loading and repeated restarts separately. |
