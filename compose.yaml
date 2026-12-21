@@ -2,7 +2,7 @@ services:
   catalog:
     build: .
     ports:
-      - "${CRANK_BIND:-0.0.0.0}:8080:8080"
+      - "${CRANK_BIND:-0.0.0.0}:${CRANK_PORT:-8080}:8080"
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

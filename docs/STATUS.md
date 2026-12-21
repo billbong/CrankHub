@@ -10,4 +10,4 @@ Implement the [approved sprite and collision prototype](ROADMAP.md#next). Start 
 
 **Blockers** · None for this prototype. No new decision from Bill is needed to begin. Physical Playdate results for build 19 are still open and optional.
 
-**Checks to repeat** · `make test sanitize`, `make smoke` and the relevant [game checks](GAME_DEVELOPMENT.md#replay). Use `make check-library` for catalog or persistence changes.
+**Verified on Linux** · SDK 3.1.2 passed `make test sanitize`, `make -j2 package` (includes smoke), `make check-library`, `make qa-showcases` and `make docker-test`. See [game checks](GAME_DEVELOPMENT.md#replay) for focused replays.

@@ -6,14 +6,14 @@ from urllib.parse import unquote, urlsplit
 root = Path(__file__).resolve().parents[1]
 entries = ("README.md", "AGENTS.md", "docs/STATUS.md", "docs/ROADMAP.md")
 paths = list(root.glob("*.md"))
-for directory in ("docs", "games", "pdx-releases", "device", ".agents", "tests", "scripts", "src"):
+for directory in ("docs", "games", "pdx-releases", "device", ".agents", "tests", "scripts", "src", "server", "standalone"):
     paths.extend((root / directory).rglob("*.md"))
 
 errors = []
 links = []
 anchors = {}
 for path in paths:
-    if "build" in path.parts or path.is_symlink():
+    if "build" in path.relative_to(root).parts or path.is_symlink():
         continue
     headings = anchors[path] = set()
     fenced = False

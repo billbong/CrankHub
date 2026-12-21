@@ -29,7 +29,7 @@ After switching toolchains or flags, use a fresh checkout or clean generated out
 | Catalog, storage or saves | `make check-library` | Offline reopening, Sungrid, record migration, failure handling and retry |
 | Game behavior | [Targeted replays](GAME_DEVELOPMENT.md#replay) | Input, frames, score and audio across hosts |
 | Distribution | `make package`, `make game-zips` | Hub ZIP and separate showcase test ZIPs |
-| LAN server | `make docker-test` | Loopback mirror on port 8080, file equality, denied source access and teardown |
+| LAN server | `make docker-test` | Loopback mirror on a free port, file equality, denied source access and teardown |
 | Measurement | [Benchmark skill](../.agents/skills/crankhub-benchmark/SKILL.md) | Replays, hardware CSV, timing and memory |
 
 Use `make check-offline`, `make check-sungrid`, `make check-saves`, `make check-save-pd` or `make check-save-update` to isolate a library failure. The first two use the packaged Linux Hub. SDK callbacks simulate network and storage faults. A fresh process checks offline startup. Physical power loss and device speed require separate observations.
