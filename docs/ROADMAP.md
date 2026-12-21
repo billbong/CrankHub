@@ -2,8 +2,6 @@
 
 ## Next
 
-Bill put the GitHub catalog first. Sprites and collision are the next milestone.
-
 1. **Sprites and collision.** Start with black-and-white sprites, transparency and animation. Support rectangle and circle collisions first. Defer pixel-perfect collision. Exercise the service with a playable crank-controlled example before expanding the API.
 2. **Library grouping.** Decide with Bill how to expose earlier revisions and free space. Retain the ability to identify and remove exactly one version, cancel safely and reinstall with progress intact.
 
@@ -13,12 +11,13 @@ For the prototype, keep ownership and frequent operations in C. Expose bounded c
 
 | Area | Next useful evidence |
 | --- | --- |
+| Regression tests | Use small generated games for catalog, installation and save tests. Verify that releasing a new game revision leaves unrelated tests unchanged. Keep gameplay replays for individual titles. |
 | Catalog | Page listings independently of installed games before the seventh listing. Keep 0.18 clients on a compatible feed. |
 | Capacity | Bill approved 20 local installation slots under the existing 32 MiB cap. Version 0.18 supports six. Count each installed revision separately and check peak storage during updates. Test navigation and memory with all 20 slots occupied. |
 | Installation | Interrupt between the evidence and package renames. Restart offline, launch the prior game and retry installation with the same save. |
 | Authoring | Test Beacon’s second target and Relay’s final arc at 353° and 7° and just outside. Keep Relay local until publication is agreed. |
-| Hardware, optional | Check power cycling, LAN, interrupted Wi-Fi and actual frame intervals. Capture three offline Ricochet runs on one device. Measure stack, heap, cold loading and repeated restarts separately. |
-| Engine | Consider handles for assets, samples, particles, physics and group AI when games demonstrate a need. Prioritize reusable services over expanding Blacktide. |
+| Hardware, optional | Measure frame intervals in the busiest scene of a sprite-heavy game against the 50 FPS target and 30 FPS floor. Check power cycling, LAN and interrupted Wi-Fi. Capture three offline Ricochet runs on one device. Measure stack, heap, cold loading and repeated restarts separately. |
+| Engine | Consider handles for assets, samples, particles, physics and group AI when games demonstrate a need. Exercise shared operations from a second game before stabilizing the API. |
 
 ## Decisions before release
 

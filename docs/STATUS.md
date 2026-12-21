@@ -6,7 +6,7 @@
 
 ## Next task
 
-Implement the [approved sprite and collision prototype](ROADMAP.md#next). Start in [the renderer](../src/ink.c) and [Lua bindings](../src/cart.c). Use a small local game and a deterministic input replay to check the same behavior in the Hub and standalone host. Review [cartridge limits](GAME_DEVELOPMENT.md#cartridge-format-1) as sprite assets take shape. Library grouping comes later.
+Build the [sprite and collision prototype](ROADMAP.md#next) around a small crank-controlled game. Show a near miss and a hit against an animated obstacle. Replay the same inputs in the Hub and standalone host and compare frames and collision outcomes. Start in [the renderer](../src/ink.c) and [Lua bindings](../src/cart.c). Review [cartridge limits](GAME_DEVELOPMENT.md#cartridge-format-1) as sprite assets take shape. Library grouping comes later.
 
 **Blockers** · None for this prototype. No new decision from Bill is needed to begin. Physical Playdate results for build 20 are still open and optional.
 

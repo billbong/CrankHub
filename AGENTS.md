@@ -14,6 +14,12 @@
 | Lua API, examples or cartridge format | [Game development](docs/GAME_DEVELOPMENT.md) |
 | Performance comparisons | [Benchmark skill](.agents/skills/crankhub-benchmark/SKILL.md) |
 
+## Development after the cleanup
+
+Start each feature milestone with a concrete player action and a way to test it. Build a playable example early. Move reusable operations into the engine as the game needs them. Prioritize infrastructure when it removes a demonstrated blocker, protects player data or fixes a reproducible failure.
+
+At handoff, check the result against the [vision](docs/VISION.md). Record the outcome and next step in STATUS. Put actionable gaps in ROADMAP and remove resolved items.
+
 ## Decisions and communication
 
 - Write code and repository documentation in English. Report to Bill in German. Include outcomes, evidence, limitations and the next step. Routine reports need no questions.
@@ -25,4 +31,4 @@
 
 - Test through the user entry point. Run `make test` and `make sanitize` after code changes, plus `make smoke` after platform changes. Add targeted checks from the development guide. Report exact gaps. Hardware observations are optional. Never infer device speed from host tests.
 - Run `git diff --cached --check` and inspect the staged diff. Push verified work promptly. Publish finished runnable Hub milestones per [publication policy](docs/DEVELOPMENT.md#publication).
-- Keep one home per fact. Replace the short handoff in STATUS, including the next action. Update ROADMAP when priorities change. Link to existing details. Keep logs, old plans and release history in Git and Releases. Add a Markdown file only for a distinct ongoing need. Run `make check-docs`.
+- Keep one home per fact. Keep the handoff short. Link to existing details. Keep logs, old plans and release history in Git and Releases. Add a Markdown file only for a distinct ongoing need. Run `make check-docs`.
