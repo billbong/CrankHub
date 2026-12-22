@@ -34,6 +34,7 @@ static PDSynth *make_synth(void) {
     live = 1;
     return (PDSynth *)&live;
 }
+static void stop_synth(PDSynth *s) { assert(live && s==(PDSynth *)&live); }
 static void free_synth(PDSynth *s) { assert(live && s == (PDSynth *)&live); live = 0; }
 static void waveform(PDSynth *s, SoundWaveform wave) { assert(s && live && wave == kWaveformTriangle); triangle=1; }
 static void note(PDSynth *s, float hz, float vol, float len, uint32_t when) {

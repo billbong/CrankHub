@@ -17,7 +17,7 @@ int main(int argc,char **argv) {
     struct playdate_graphics gfx = {.getFrame=get_frame, .markUpdatedRows=mark};
     struct playdate_file files = {.open=open_file, .close=close_file,
         .read=read_game,.mkdir=folder,.listfiles=list_games};
-    struct playdate_sound_synth synth = {.newSynth=make_synth,.freeSynth=free_synth,
+    struct playdate_sound_synth synth = {.newSynth=make_synth,.freeSynth=free_synth,.stop=stop_synth,
         .setWaveform=waveform,.playNote=note};
     struct playdate_sound sound = {.synth=&synth};
     PlaydateAPI api = {.sound=&sound,.system=&sys, .display=&display, .graphics=&gfx, .file=&files};

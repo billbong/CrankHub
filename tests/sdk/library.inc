@@ -145,7 +145,79 @@ static void ray_record(void) {
 
 #include "lantern_save.inc"
 
-static void library_steps(void) {
+// Source selection must work without touching SDK audio, files or networking.
+// Use inaccessible pages to catch even a table lookup before confirmation.
+static void local_picker(PlaydateAPI *api) {
+    PlaydateAPI saved=*api;
+    void *guard=mmap(NULL,4096,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+    assert(guard!=MAP_FAILED);
+    api->network=guard;
+    api->file=guard;
+    api->sound=guard;
+    tap(kButtonUp);
+    expect_prompt(-1,156,"CHOOSE A CATALOG",1);
+    tap(kButtonDown);
+    expect_prompt(55,74,"GITHUB   /   HTTPS",2);
+    tap(kButtonUp);
+    expect_prompt(55,109,"DOCKER   /   LAN",2);
+    tap(kButtonB);
+    expect_prompt(241,12,"LIBRARY",1);
+    *api=saved;
+    assert(!munmap(guard,4096));
+}
+
+static void library_steps(PlaydateAPI *api) {
+    if (!strncmp(library_case,"after-",6)) {
+        int first=!strcmp(library_case,"after-ray");
+        if (first) {
+            assert(opened==5);
+            tap(kButtonRight);
+            tap(kButtonRight);
+            tap(kButtonA);
+            constellations(0);
+            tap(kButtonB);
+        } else assert(opened==7);
+        limited=1;
+        stress_http=1;
+        // First request immediately after leaving Raydash or a cold start.
+        // Vary peer close timing, including inside get() and the final read().
+        for (int i=0;i<4;i++) {
+            tap(kButtonUp);
+            tap(kButtonA);
+            expect_prompt(-1,75,"CONNECTING",2);
+            tap(0);
+            expect_prompt(-1,75,"GETTING CATALOG",2);
+            for (int j=0;j<20 && active && cursor<size;j++) tap(0);
+            tap(0);
+            expect_prompt(-1,75,"CHECKING CATALOG",2);
+            assert(!active && !handles && opens==i+1);
+            tap(0);
+            expect_prompt(260,80,"INSTALLED",1);
+            tap(kButtonB);
+            tap(kButtonB);
+        }
+        for (int i=0;i<32;i++) {
+            local_picker(api);
+            assert(opens==4);
+            tap(kButtonRight);
+        }
+        if (first) {
+            install_row(0); // First missing entry, Lantern.
+            game="relay-3.crank";
+            install_row(0); // Now Relay on the second page.
+            assert(opens==8);
+        }
+        tap(kButtonUp);
+        tap(kButtonA);
+        for (int i=0;i<20;i++) tap(0);
+        expect_prompt(260,80,"INSTALLED",1);
+        tap(kButtonUp);
+        expect_prompt(321,20,"2",1);
+        tap(kButtonB);
+        tap(kButtonB);
+        assert(!active && !handles && opens==(first ? 9 : 5));
+        return;
+    }
     if (!strncmp(library_case,"stack-",6)) {
         limited=1;
         if (!strcmp(library_case,"stack-install")) {

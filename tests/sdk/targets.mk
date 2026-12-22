@@ -21,7 +21,7 @@ DL_FLAGS = -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -Idevice -I$(PLAYDATE_SDK_P
 .PHONY: download-test
 download-test:
 	@mkdir -p build
-	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) tests/catalog/download.c device/download.c device/receipt.c src/ink.c $(FEED_SRC) -lm -o build/download-test
+	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) tests/catalog/download.c device/download.c device/receipt.c src/arcade.c src/ink.c $(FEED_SRC) -lm -o build/download-test
 	./build/download-test
 
 # The direct checks run check-game for both fixtures and build the hub once.
@@ -92,6 +92,7 @@ check-capacity: device module-runner
 	PYTHONPATH=scripts python3 tests/catalog/raydash.py
 	PYTHONPATH=scripts python3 tests/catalog/lantern.py
 	PYTHONPATH=scripts python3 tests/catalog/relay.py
+	PYTHONPATH=scripts python3 tests/catalog/after_raydash.py
 
 .PHONY: check-lantern
 check-lantern: device module-runner

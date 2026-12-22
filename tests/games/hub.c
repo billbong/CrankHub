@@ -263,7 +263,11 @@ static void packages(void) {
     Input down={.vertical=1},ok={.a=1},right={.horizontal=1};
     Input back={.b=1},up={.vertical=-1};
     assert(browse(&a,down)==STAY && a.page==LIBRARY);
-    assert(browse(&a,up)==DOWNLOAD);
+    assert(browse(&a,(Input){.vertical=-1,.a=1})==STAY && a.page==SOURCES && !a.option);
+    assert(browse(&a,down)==STAY && a.option==1);
+    assert(browse(&a,up)==STAY && !a.option);
+    assert(browse(&a,ok)==DOWNLOAD);
+    assert(browse(&a,back)==STAY && a.page==LIBRARY && a.selected==GAME_COUNT+1);
     assert(browse(&a,back)==STAY && a.page==OPTIONS);
     for (int i=0;i<3;i++) assert(browse(&a,up)==STAY && a.page==OPTIONS);
     assert(browse(&a,ok)==STAY && a.page==GAMES && a.cursor==1);

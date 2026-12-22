@@ -8,7 +8,7 @@
 #define REMOTE_PATH "/billbong/CrankHub/catalog/feed/"
 #define TEMP_FILE "Cartridges/.crankhub.part"
 
-typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, NOTICE, LIST, RETRY, PROBLEM } Step;
+typedef enum { START, ADDRESS, ASK, CONNECT, TRANSFER, VERIFY, NOTICE, LIST, RETRY, PROBLEM } Step;
 typedef struct {
     unsigned offered,latest;
     int blocked,fallback;
@@ -21,7 +21,8 @@ static struct {
     Arcade *arcade;
     uint8_t *wire;
     Step step;
-    int local, octet, row, package, done, status;
+    int local, octet, row, package, status;
+    volatile int done, closed;
     unsigned began, used, limit;
     float last, turn;
     int tracking;
@@ -43,14 +44,21 @@ void downloads_close(void) {
         d.conn=NULL;
         d.http->setRequestCompleteCallback(c,NULL);
         d.http->setConnectionClosedCallback(c,NULL);
-        d.http->close(c);
+        if (!d.closed) d.http->close(c);
         d.http->release(c);
     }
 }
 
 void downloads_open(PlaydateAPI *api,Arcade *arcade,uint8_t buffer[WIRE_MAX+1]) {
-    downloads_close();
-    memset(&d,0,sizeof d);
+    // Called only on source confirmation. Every transfer is closed before
+    // returning to the library. Reuse storage without clearing a 17 KiB block.
+    // The parser replaces the feed, then fills every visible offer. Evidence
+    // is valid only up to the length set after a successful index check.
+    d.step=START;
+    d.local=arcade->option;
+    d.row=d.octet=d.tracking=d.package=d.done=d.closed=d.status=0;
+    d.evidence_size=d.used=d.limit=0;
+    d.reason=d.code=NULL;
     d.http=api->network ? api->network->http : NULL;
     d.file=api->file;
     d.arcade=arcade;
@@ -83,19 +91,27 @@ static void access_reply(bool allowed,void *context) {
     else fail("N01","ACCESS DENIED");
 }
 
+// SDK callbacks can run inside get() or read(). Only record events here.
+// Drain buffered bytes and release the connection from the update loop.
 static void finished(HTTPConnection *c) {
-    if (d.conn==c) {
-        int status=d.http->getResponseStatus(c);
-        if (status>0) d.status=status;
-        d.done=1;
-    }
+    if (c && c==d.conn) d.done=1;
+}
+
+static void closed(HTTPConnection *c) {
+    if (c && c==d.conn) d.closed=1;
 }
 
 static void begin(int package,unsigned now) {
-    if (!d.http) { fail("N02","NETWORK UNAVAILABLE"); return; }
+    const struct playdate_http *h=d.http;
+    if (!h || !h->requestAccess || !h->newConnection || !h->get || !h->getError ||
+        !h->getResponseStatus || !h->getBytesAvailable || !h->read || !h->close ||
+        !h->release || !h->setRequestCompleteCallback || !h->setConnectionClosedCallback) {
+        fail("N02","NETWORK UNAVAILABLE");
+        return;
+    }
     d.package=package;
     d.began=now;
-    d.done=d.status=d.used=0;
+    d.done=d.closed=d.status=d.used=0;
     d.limit=package ? ((d.feed.items[d.row].size+2)/3)*4+1 : FEED_MAX;
     if (d.local) {
         if (!(ip[0]==10 || (ip[0]==192 && ip[1]==168) ||
@@ -105,7 +121,7 @@ static void begin(int package,unsigned now) {
         }
         snprintf(d.host,sizeof d.host,"%u.%u.%u.%u",ip[0],ip[1],ip[2],ip[3]);
     } else strcpy(d.host,REMOTE);
-    const char *ref=d.feed.items[d.row].ref;
+    const char *ref=package ? d.feed.items[d.row].ref : NULL;
     if (package && !d.local && *ref)
         snprintf(d.path,sizeof d.path,"/billbong/CrankHub/%s/feed/%s.txt",ref,downloads_name());
     else snprintf(d.path,sizeof d.path,"%s%s%s",d.local ? "/feed/" : REMOTE_PATH,
@@ -120,12 +136,11 @@ static void begin(int package,unsigned now) {
 static void connect_http(unsigned now) {
     d.conn=d.http->newConnection(d.host,d.local ? 8080 : 443,!d.local);
     if (!d.conn) { interrupted("N04","CANNOT CONNECT"); return; }
-    d.http->setConnectTimeout(d.conn,22000);
-    d.http->setReadTimeout(d.conn,8000);
-    d.http->setReadBufferSize(d.conn,32768);
-    d.http->setKeepAlive(d.conn,false);
+    if (d.http->setConnectTimeout) d.http->setConnectTimeout(d.conn,22000);
+    if (d.http->setReadTimeout) d.http->setReadTimeout(d.conn,8000);
+    if (d.http->setKeepAlive) d.http->setKeepAlive(d.conn,false);
     d.http->setRequestCompleteCallback(d.conn,finished);
-    d.http->setConnectionClosedCallback(d.conn,finished);
+    d.http->setConnectionClosedCallback(d.conn,closed);
     d.step=TRANSFER;
     d.began=now;
     if (d.http->get(d.conn,d.path,NULL,0)!=NET_OK) interrupted("N05","REQUEST FAILED");
@@ -307,26 +322,38 @@ static int install(const Listing *item) {
     return 0;
 }
 
-static int poll_http(unsigned now) {
-    if (now-d.began>45000) { interrupted("N06","REQUEST TIMED OUT"); return 0; }
+static void poll_http(unsigned now) {
+    if (now-d.began>45000) { interrupted("N06","REQUEST TIMED OUT"); return; }
     HTTPConnection *c=d.conn;
     PDNetErr err=d.http->getError(c);
-    if (err!=NET_OK && err!=NET_CONNECTION_CLOSED && err!=NET_BUSY && err!=NET_READ_BUSY) { interrupted("N07","CHECK WIFI OR SERVER"); return 0; }
-    int status=d.http->getResponseStatus(c);
-    if (status>0) d.status=status;
-    if (d.status && d.status!=200) { fail("N08","HTTP REQUEST FAILED"); return 0; }
+    if (err!=NET_OK && err!=NET_CONNECTION_CLOSED && err!=NET_BUSY && err!=NET_READ_BUSY) { interrupted("N07","CHECK WIFI OR SERVER"); return; }
+    if (err==NET_CONNECTION_CLOSED) d.closed=1;
+    // A completion arriving during the availability query needs another poll.
+    int ended=d.done || d.closed;
     size_t available=d.http->getBytesAvailable(c);
-    if (available>d.limit-d.used) { fail("N09","RESPONSE TOO LARGE"); return 0; }
-    if (available) {
-        unsigned n=available>2048 ? 2048 : (unsigned)available;
-        int got=d.http->read(c,d.wire+d.used,n);
-        if (got<=0 || got>(int)n) { interrupted("N10","READ ERROR"); return 0; }
-        d.used+=(unsigned)got;
-        return 0;
+    if (!d.status && (available || ended)) {
+        int status=d.http->getResponseStatus(c);
+        if (status>0) d.status=status;
     }
-    if (!d.done && err!=NET_CONNECTION_CLOSED) return 0;
+    if (d.status && d.status!=200) { fail("N08","HTTP REQUEST FAILED"); return; }
+    if (available>d.limit-d.used) { fail("N09","RESPONSE TOO LARGE"); return; }
+    if (available) {
+        // Short reads can leave the next destination at an odd address.
+        static _Alignas(4) uint8_t chunk[2048];
+        unsigned n=available>sizeof chunk ? sizeof chunk : (unsigned)available;
+        int got=d.http->read(c,chunk,n);
+        if (got<=0 || got>(int)n) { interrupted("N10","READ ERROR"); return; }
+        memcpy(d.wire+d.used,chunk,(unsigned)got);
+        d.used+=(unsigned)got;
+        return;
+    }
+    if (!ended) return;
     downloads_close();
-    if (d.status!=200 || !d.used || (d.package && d.used<d.limit)) { interrupted("N11","INCOMPLETE RESPONSE"); return 0; }
+    if (d.status!=200 || !d.used || (d.package && d.used<d.limit)) { interrupted("N11","INCOMPLETE RESPONSE"); return; }
+    d.step=VERIFY;
+}
+
+static int verify_response(void) {
     if (!d.package) {
         if (!(d.local ? feed_parse : feed_github)(&d.feed,d.wire,d.used)) {
             fail("D01","CATALOG NOT VERIFIED");
@@ -362,23 +389,12 @@ static void start_game(unsigned now) {
     }
 }
 
-static void menu_row(int y,const char *label,int active) {
-    box(40,y,320,26,active);
-    text(55,y+6,label,2,!active);
-}
-
 static void draw(uint8_t *pixels) {
     canvas(pixels,0);
     logo_text(119,10,"DOWNLOADS",3,1);
     line(15,41,385,41,1);
     const char *footer="B   LIBRARY";
     switch (d.step) {
-    case SOURCE:
-        menu_row(68,"GITHUB   /   HTTPS",!d.local);
-        menu_row(103,"DOCKER   /   LAN",d.local);
-        centered(156,"CHOOSE A CATALOG",1,1);
-        footer="UP / DOWN    A  CONNECT    B  LIBRARY";
-        break;
     case ADDRESS:
         centered(57,"DOCKER LAN   /   HTTP PORT 8080",1,1);
         for (int i=0;i<4;i++) {
@@ -457,7 +473,9 @@ static void draw(uint8_t *pixels) {
         break;
     }
     default:
-        centered(75,d.step==ASK ? "ALLOW ACCESS" : d.package ? "GETTING GAME" : "GETTING CATALOG",2,1);
+        centered(75,d.step==ASK ? "ALLOW ACCESS" : d.step==CONNECT ? "CONNECTING" :
+            d.step==VERIFY ? (d.package ? "CHECKING GAME" : "CHECKING CATALOG") :
+            d.package ? "GETTING GAME" : "GETTING CATALOG",2,1);
         box(66,111,268,13,1); box(68,113,264,9,0);
         box(70,115,(int)(260*d.used/d.limit),5,1);
         number(145,151,d.used,5,2,1);
@@ -473,15 +491,12 @@ static void draw(uint8_t *pixels) {
 int downloads_frame(Input in,uint8_t *pixels) {
     if (d.step==NOTICE && (in.a || in.b)) d.step=LIST;
     else if (in.b) {
-        if (d.step==LIST || d.step==ADDRESS) d.step=SOURCE;
+        if (d.step==LIST || d.step==ADDRESS) return CHOOSE_SOURCE;
         else { downloads_close(); return -1; }
     } else switch (d.step) {
-    case SOURCE:
-        if (in.vertical) d.local^=1;
-        if (in.a) {
-            if (d.local) { d.step=ADDRESS; d.tracking=0; }
-            else begin(0,in.ms);
-        }
+    case START:
+        if (d.local) d.step=ADDRESS;
+        else begin(0,in.ms);
         break;
     case ADDRESS:
         d.octet=(d.octet+4+in.horizontal)%4;
@@ -501,13 +516,14 @@ int downloads_frame(Input in,uint8_t *pixels) {
         break;
     case NOTICE: case ASK: break;
     case CONNECT: connect_http(in.ms); break;
-    case TRANSFER: if (poll_http(in.ms)) return 1; break;
+    case TRANSFER: poll_http(in.ms); break;
+    case VERIFY: if (verify_response()) return 1; break;
     case LIST:
         d.row=(d.row+d.feed.count+in.vertical)%d.feed.count;
         if (in.a) start_game(in.ms);
         break;
     case RETRY: if (in.a) start_game(in.ms); break;
-    case PROBLEM: if (in.a) d.step=SOURCE; break;
+    case PROBLEM: if (in.a) return CHOOSE_SOURCE; break;
     }
     draw(pixels);
     return 0;

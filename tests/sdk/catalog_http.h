@@ -5,11 +5,12 @@ static uint8_t payload[WIRE_MAX+1];
 static const char *game="ricochet-1.crank",*feed_dir="feed";
 static const char *archive_ref;
 static int active,opens,local,mode;
+static int in_http_callback,peer_closed,stress_http;
 static unsigned size,cursor;
 static HTTPConnectionCallback *complete,*http_closed;
 static AccessRequestCallback *grant;
 static void *cookie;
-enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, PROOF_RENAME, SHORT_PROOF, NOT_FOUND, BAD_INDEX, PARTIAL };
+enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, PROOF_RENAME, SHORT_PROOF, NOT_FOUND, BAD_INDEX, PARTIAL, NO_CONNECTION, FAILED_GET, PEER_EOF };
 
 static enum accessReply request(const char *host,int port,bool tls,const char *why,
                                 AccessRequestCallback *cb,void *context) {
@@ -22,17 +23,28 @@ static enum accessReply request(const char *host,int port,bool tls,const char *w
 static HTTPConnection *connection(const char *host,int port,bool tls) {
     (void)host; (void)port; (void)tls;
     assert(!active);
+    if (mode==NO_CONNECTION) return NULL;
+    peer_closed=0;
     active=1; opens++;
     return (HTTPConnection *)&active;
 }
 static void release(HTTPConnection *c) { assert(c && active && !complete && !http_closed); active=0; }
-static void close_http(HTTPConnection *c) { assert(c && active); }
+static void close_http(HTTPConnection *c) { assert(c && active && !peer_closed); }
 static void setting(HTTPConnection *c,int n) { assert(c && n>0); }
 static void keep(HTTPConnection *c,bool yes) { assert(c && !yes); }
 static void set_complete(HTTPConnection *c,HTTPConnectionCallback *cb) { assert(c); complete=cb; }
 static void set_closed(HTTPConnection *c,HTTPConnectionCallback *cb) { assert(c); http_closed=cb; }
+static void notify_http(HTTPConnectionCallback *cb,HTTPConnection *c) {
+    assert(cb && !in_http_callback);
+    if (cb==http_closed) peer_closed=1;
+    in_http_callback=1;
+    cb(c);
+    in_http_callback=0;
+}
+
 static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_t n) {
     assert(c && !n && !headers);
+    if (mode==FAILED_GET) return NET_NO_DEVICE;
     const char *prefix=local ? "/feed/" : "/billbong/CrankHub/catalog/feed/";
     char archived[100];
     int prior=archive_ref && !strstr(path,FEED_INDEX);
@@ -56,16 +68,27 @@ static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_
     if ((mode==DAMAGE && !index) || (mode==BAD_INDEX && index)) payload[210]^=1;
     if (mode==TRUNCATE && !index) size--;
     cursor=0;
-    if (mode!=STALL && mode!=PARTIAL) complete(c);
+    if (mode!=STALL && mode!=PARTIAL && mode!=PEER_EOF) {
+        if (!stress_http || opens%3!=1) notify_http(complete,c);
+        if (stress_http && opens%3==1) notify_http(http_closed,c);
+    }
     return NET_OK;
 }
-static int status(HTTPConnection *c) { assert(c); return mode==NOT_FOUND ? 404 : 200; }
-static PDNetErr error(HTTPConnection *c) { assert(c); return NET_OK; }
+static int status(HTTPConnection *c) { assert(c && !in_http_callback); return mode==NOT_FOUND ? 404 : 200; }
+static PDNetErr error(HTTPConnection *c) {
+    assert(c);
+    if (mode==PEER_EOF) {
+        peer_closed=1;
+        return NET_CONNECTION_CLOSED;
+    }
+    return NET_OK;
+}
 static size_t available(HTTPConnection *c) { assert(c); return mode==STALL || (mode==PARTIAL && cursor) ? 0 : size-cursor; }
 static int read_http(HTTPConnection *c,void *p,unsigned n) {
-    assert(c && n<=size-cursor);
+    assert(c && n<=size-cursor && (uintptr_t)p%4==0);
     if (n>241) n=241;
     memcpy(p,payload+cursor,n); cursor+=n;
+    if (stress_http && cursor==size && opens%3==2) notify_http(http_closed,c);
     return (int)n;
 }
 

@@ -205,7 +205,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     assert(event);
     event(&api,kEventInit,0);
     if (library_case) {
-        library_steps();
+        library_steps(&api);
         event(&api,kEventTerminate,0);
         assert(!live && !handles && !active);
         dlclose(lib);

@@ -247,7 +247,10 @@ static int launch(unsigned seed) {
 }
 
 static void stop_audio(void) {
-    if (synth) pd->sound->synth->freeSynth(synth);
+    if (synth) {
+        pd->sound->synth->stop(synth);
+        pd->sound->synth->freeSynth(synth);
+    }
     synth=NULL;
 }
 
@@ -310,7 +313,6 @@ static int update(void *ud) {
         if (action==INSPECT) inspect_cartridge();
         if (action==REMOVE_CART) remove_cartridge();
         if (action==DOWNLOAD) {
-            stop_audio();
             downloads_open(pd,&arcade,bytes);
             in=(Input){.ms=in.ms};
             view=SHOP;
@@ -332,7 +334,10 @@ static int update(void *ud) {
     uint8_t *pixels=pd->graphics->getFrame();
     if (view==SHOP) {
         int result=downloads_frame(in,pixels);
-        if (result) {
+        if (result==CHOOSE_SOURCE) {
+            view=HUB;
+            arcade.page=SOURCES;
+        } else if (result) {
             leave(0);
             if (result>0) installed();
         }

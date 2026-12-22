@@ -23,7 +23,7 @@ C owns timing, rendering, sound, storage and hot loops. Expose bounded operation
 
 ## Downloads and installation
 
-Only D-pad Up in the library opens Downloads. Only an explicit request in the Hub may contact GitHub or the private LAN mirror. The [downloader](../device/download.c) asks for access, requires HTTP 200 and reads at most 2,048 bytes per frame. On interruption it detaches callbacks, closes the connection and waits for input. A retries a selected game from byte zero after rechecking capacity. B cancels before further reads.
+Only D-pad Up in the library opens Downloads. The [source picker](../src/arcade.c) stays local until A. The [downloader](../device/download.c) asks for access and requires HTTP 200. Completion and peer-close callbacks only set flags, even during GET or read. The update loop polls status, drains at most 2,048 bytes per frame through an aligned buffer, detaches callbacks, closes only if needed and releases once. Verification runs on the following frame. On interruption the Hub waits for input. A retries a selected game from byte zero after rechecking capacity. B cancels before further reads.
 
 GitHub HTTPS supplies a fresh [catalog](../src/feed.c) per request. Branch writers control the games. The generated list checksum detects truncation and accidental damage. It cannot authenticate a publisher. The fixed prefix identifies the existing save namespace. The plain HTTP LAN mirror accepts only its compiled snapshot. Each row pins a filename, title, size and digest. The payload is single-line base64 with a final LF. A shared buffer holds the transfer or active package. Browsing uses static metadata. Launch rechecks the chosen file before executing Lua. Local storage assumes a trusted writer.
 

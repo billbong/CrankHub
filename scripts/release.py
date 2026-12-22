@@ -97,11 +97,12 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "**Stability hotfix for downloads and Game Info.** Update in place. Keep the existing "
-             "CrankHub data folder, installed games, saves and receipts. No save conversion is needed.\n\n"
-             "Receipt checks now share a fixed buffer outside the call stack. With a guarded 16 KiB "
-             "update stack, the 0.23.0 module crashed on first install, reinstall and Game Info. "
-             "These replays now pass, including repeated Game Info checks with existing progress.\n\n"
+             "**GitHub catalog stability update.** Update in place and keep the CrankHub data folder. "
+             "Games, saves and receipts need no conversion.\n\n"
+             "Network callbacks now only signal completion or peer closure. The Hub drains the response, "
+             "releases the connection once and checks the catalog on a separate frame. "
+             "A seven-game replay opens GitHub after Raydash, installs Lantern and Relay and verifies "
+             "the original save after restart. The exact cause of the OS 3.1.2 restart remains unconfirmed.\n\n"
              "Tested through packaged Linux modules with SDK callbacks. Physical Playdate confirmation is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")

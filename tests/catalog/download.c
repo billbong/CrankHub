@@ -158,10 +158,32 @@ static int move_file(const char *src,const char *dest) {
     return 0;
 }
 
+static PlaydateAPI *sdk;
+static int choosing;
+static void open_picker(PlaydateAPI *api) {
+    sdk=api;
+    choosing=1;
+    home(&arcade,0);
+    assert(browse(&arcade,(Input){.vertical=-1})==STAY && arcade.page==SOURCES);
+}
 static int cycle(Input in) {
     now+=20;
     in.ms=now;
+    if (choosing) {
+        if (browse(&arcade,in)!=DOWNLOAD) {
+            arcade_draw(&arcade,pixels);
+            return arcade.page==SOURCES ? 0 : -1;
+        }
+        downloads_open(sdk,&arcade,wire);
+        choosing=0;
+        in=(Input){.ms=now};
+    }
     int result=downloads_frame(in,pixels);
+    if (result==CHOOSE_SOURCE) {
+        choosing=1;
+        arcade_draw(&arcade,pixels);
+        return 0;
+    }
     if (result==1) done++;
     return result;
 }
@@ -191,7 +213,7 @@ static void compare_rows(PlaydateAPI *api) {
         if (i==3) arcade.covers[1].revision=10;
         if (i==4) arcade.skipped=1;
         if (i==5) arcade.count=SLOT_LIMIT;
-        downloads_open(api,&arcade,wire);
+        open_picker(api);
         cycle(a);
         for (int j=0;j<20;j++) cycle(idle);
         assert(opens==i+1 && !active);
@@ -231,7 +253,7 @@ int main(int argc,char **argv) {
         if (!strcmp(argv[1],"--failed-update")) mode=SHORT_PROOF;
         else if (!strcmp(argv[1],"--short-game")) mode=WRITE_FAIL;
         else assert(quota || slots || grow || stat_error || reuse || !strcmp(argv[1],"--revision"));
-        downloads_open(&api,&arcade,wire);
+        open_picker(&api);
         cycle(a);
         for (int j=0;j<10;j++) cycle(idle);
         assert(!strcmp(downloads_name(),game));
@@ -287,7 +309,7 @@ int main(int argc,char **argv) {
         for (int i=0;i<2;i++) {
             game=i ? "ricochet-1.crank" : "skywire-1.crank";
             if (i && !strcmp(argv[1],"--short-proof")) mode=SHORT_PROOF;
-            downloads_open(&api,&arcade,wire);
+            open_picker(&api);
             cycle(a);
             for (int j=0;j<10;j++) cycle(idle);
             if (i) { cycle(down); }
@@ -307,12 +329,31 @@ int main(int argc,char **argv) {
         return 0;
     }
     assert(argc==1);
+    struct playdate_http incomplete=catalog_http;
+    incomplete.read=NULL;
+    network.http=&incomplete;
+    open_picker(&api);
+    cycle(a);
+    expect_problem("NETWORK UNAVAILABLE");
+    assert(cycle(b)==-1 && !opens);
+    network.http=&catalog_http;
+    for (mode=NO_CONNECTION;mode<=PEER_EOF;mode++) {
+        open_picker(&api);
+        cycle(a);
+        for (int j=0;j<10;j++) cycle(idle);
+        assert(!active && !stages && !commits);
+        if (mode==PEER_EOF) {
+            assert(cursor==size && !strcmp(downloads_name(),"skywire-1.crank"));
+            assert(!cycle(b)); // List to picker.
+        } else expect_problem(mode==NO_CONNECTION ? "CANNOT CONNECT" : "REQUEST FAILED");
+        assert(cycle(b)==-1);
+    }
     for (int test=0;test<=BAD_INDEX+2;test++) {
         mode=test<=BAD_INDEX ? test : NORMAL;
         local=test==BAD_INDEX+1;
         has_file=test==BAD_INDEX+2;
         int previous=commits;
-        downloads_open(&api,&arcade,wire);
+        open_picker(&api);
         cycle(idle);
         if (!test) snapshot("build/source.pbm");
         if (local) { cycle(down); cycle(a); snapshot("build/address.pbm"); }
@@ -352,14 +393,14 @@ int main(int argc,char **argv) {
         downloads_close();
     }
     assert(done==2 && commits==2 && cleanup==5);
-    downloads_open(&api,&arcade,wire);
+    open_picker(&api);
     mode=STALL;
     cycle(a); cycle(idle); assert(active);
     assert(cycle(b)==-1 && !active);
     // LAN and GitHub must reject damaged lists.
     local=1;
     mode=BAD_INDEX;
-    downloads_open(&api,&arcade,wire);
+    open_picker(&api);
     cycle(down); cycle(a); cycle(a);
     for (int j=0;j<10;j++) cycle(idle);
     assert(!active && !memcmp(rejected,pixels,sizeof rejected) && commits==2);

@@ -7,7 +7,9 @@
 void downloads_usage(const struct playdate_file *file,Arcade *arcade);
 void downloads_open(PlaydateAPI *api,Arcade *arcade,uint8_t buffer[WIRE_MAX+1]);
 void downloads_close(void);
-// Returns -1 on cancel, 0 while browsing, 1 when a new cabinet needs indexing.
+// A closed list, address page or dismissed error can return to the local picker.
+enum { CHOOSE_SOURCE=-2 };
+// Otherwise -1 on cancel, 0 while browsing, 1 on installation.
 int downloads_frame(Input in,uint8_t *pixels);
 const char *downloads_name(void);
 int downloads_verified(const uint8_t *bytes,size_t size);

@@ -18,6 +18,12 @@ Action browse(Arcade *a, Input in) {
         if (++a->boot < 65 && !a->still && !in.a && !in.b && !in.horizontal && !in.vertical) return STAY;
         home(a,0);
     }
+    if (a->page == SOURCES) {
+        if (in.b) home(a,0);
+        else if (in.vertical) a->option^=1;
+        else if (in.a) return DOWNLOAD;
+        return STAY;
+    }
     if (a->page == CONFIRM_REMOVE) {
         // Select and confirm on separate presses. B always cancels.
         if (in.b) a->page=DETAILS;
@@ -61,7 +67,12 @@ Action browse(Arcade *a, Input in) {
         a->click = in.vertical || in.horizontal || in.a;
         return STAY;
     }
-    if (in.vertical<0) return DOWNLOAD;
+    // Up opens a local page only, even when A is pressed on the same tick.
+    if (in.vertical<0) {
+        a->page=SOURCES;
+        a->option=0;
+        return STAY;
+    }
     if (in.a) return PLAY;
     if (in.b) { a->page=OPTIONS; a->option=0; return STAY; }
     if (a->offset) a->offset -= (a->offset + (a->offset>0 ? 3 : -3))/4;
@@ -330,6 +341,19 @@ void arcade_draw(const Arcade *a, uint8_t *pixels) {
     if (a->page==BOOT) {
         brand(25,42,(int)a->boot);
         for (unsigned i=0;i<a->boot/5;i++) box(129+i*11,198,8,3,1);
+        return;
+    }
+    if (a->page==SOURCES) {
+        logo_text(119,10,"DOWNLOADS",3,1);
+        line(15,41,385,41,1);
+        for (int i=0;i<2;i++) {
+            int y=68+35*i,selected=a->option==i;
+            box(40,y,320,26,selected);
+            text(55,y+6,i ? "DOCKER   /   LAN" : "GITHUB   /   HTTPS",2,!selected);
+        }
+        centered(156,"CHOOSE A CATALOG",1,1);
+        line(15,215,385,215,1);
+        centered(224,"UP / DOWN    A  CONNECT    B  LIBRARY",1,1);
         return;
     }
     if (a->page==GAMES) { games(a); return; }
