@@ -348,6 +348,23 @@ int main(int argc,char **argv) {
         } else expect_problem(mode==NO_CONNECTION ? "CANNOT CONNECT" : "REQUEST FAILED");
         assert(cycle(b)==-1);
     }
+    // A cached listing can point at a game removed by a newer publication.
+    mode=NORMAL;
+    open_picker(&api);
+    cycle(a);
+    for (int j=0;j<10;j++) cycle(idle);
+    cycle(down);
+    mode=STALE_GAME;
+    cycle(a);
+    for (int j=0;j<10;j++) cycle(idle);
+    expect_problem("HTTP REQUEST FAILED");
+    uint8_t hint[PIXELS_BYTES];
+    canvas(hint,0);
+    number(182,116,404,3,2,1);
+    centered(146,"OPEN THE CATALOG AGAIN TO REFRESH",1,1);
+    assert(!memcmp(hint+116*STRIDE,pixels+116*STRIDE,37*STRIDE));
+    assert(!active && !stages && !commits);
+    assert(!cycle(a) && choosing && cycle(b)==-1);
     for (int test=0;test<=BAD_INDEX+2;test++) {
         mode=test<=BAD_INDEX ? test : NORMAL;
         local=test==BAD_INDEX+1;

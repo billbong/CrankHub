@@ -24,7 +24,7 @@ After switching toolchains or flags, use a fresh checkout or clean generated out
 | Change | Command | Coverage |
 | --- | --- | --- |
 | Documentation | `make check-docs` | Internal links, anchors and agent entry points |
-| Shared C or Lua | `make test sanitize` | Host games, replay parity, package integrity, ASan and UBSan |
+| Shared C or Lua | `make test sanitize` | Host games, replay parity, package integrity and [mixed input](../tests/games/mixed.py) for all nine games under ASan and UBSan |
 | Device or SDK glue | `make smoke` | ARM build, Linux SDK module, download checks and exclusion of diagnostics |
 | Catalog, storage or saves | `make check-library` | Runtime selection, Relay, Lantern, Raydash, Undertow, 20-game navigation, updates, deletion, offline reopening, Sungrid, record migration, interrupted writes and retry |
 | Game behavior | [Targeted replays](GAME_DEVELOPMENT.md#replay) | Input, frames, score and audio across hosts |
@@ -50,7 +50,7 @@ Publish each finished, sufficiently tested player-facing game by default. Keep t
 
 The main branch feed and PROJECTS are reproducible three-game replay and LAN fixtures. The publisher keeps the newest package per ID at the catalog tip. When requirements rise it records a [pointer to the previous commit](ARCHITECTURE.md#downloads-and-installation) for clients from 0.21 onward. Use `make check-capacity` to exercise a disposable Git history, a blocked game, a compatible upgrade and a damaged record. To replay live downloads, copy the catalog feed to a temporary directory. Run `PYTHONPATH=scripts python3 tests/catalog/lantern.py /path/to/feed` and repeat with `relay.py`, `raydash.py` and `undertow.py`.
 
-Earlier Hubs only know fixed filenames. The publisher generates `library.txt` for 0.20 (levels 1 and 2) and a shared six-game `live.txt` for 0.18 and 0.19 (level 1). These clients cannot display a sideload prompt or follow history. Keep the frozen `index.txt` and `dev-1.txt` unchanged. Older pinned downloads can become unavailable when superseded. Retain installation receipts on device.
+Earlier Hubs only know fixed filenames. The publisher generates `library.txt` for 0.20 (levels 1 and 2) and a shared six-game `live.txt` for 0.18 and 0.19 (level 1). These clients cannot display a sideload prompt or follow history. If a level has no compatible games, its generated listing is omitted until a game qualifies again. Keep the frozen `index.txt` and `dev-1.txt` unchanged. Older pinned downloads can become unavailable when superseded. Retain installation receipts on device.
 
 **Private mirror** · Use the matching release checkout with Docker Compose v2. Set `CRANK_BIND` to the host’s LAN IPv4 address, then run `docker compose up -d --build --wait`. Without it, Compose binds all IPv4 interfaces. Use a trusted network and keep port 8080 private. In Downloads choose Docker, select an octet with Left or Right and adjust it with the crank or Up and Down. A connects. Stop with `docker compose down`. A mismatched snapshot is refused.
 
@@ -58,7 +58,7 @@ Earlier Hubs only know fixed filenames. The publisher generates `library.txt` fo
 
 Push verified changes to main. Publish every finished runnable Hub milestone. Documentation and behavior-preserving maintenance need no release. Hardware tests are optional. Fix known blockers and failed automated checks before shipping.
 
-**Hub** · Keep author Bill B. and bundle ID `com.bruu.crankhub`. Run `python3 scripts/release.py patch` once per distribution, or use `minor` or `major` as appropriate. Advance SemVer and increment buildNumber by exactly one. Refresh links and release notes. Test the user path, build `build/CrankHub-VERSION.zip` and inspect its contents. Commit [pdxinfo](../device/Source/pdxinfo) with the release. Run `python3 scripts/release.py check` with full Git history after committing.
+**Hub** · Keep author Bill B. and bundle ID `com.bruu.crankhub`. Run `python3 scripts/release.py patch` once per distribution, or use `minor` or `major` as appropriate. Advance SemVer and increment buildNumber by exactly one. Refresh links and release notes. Test the user path, build `build/CrankHub-VERSION.zip` and inspect its contents. The packager verifies a temporary ZIP before replacing the previous output. It checks the compressed ARM image against the pinned SDK header, including the relocation table length. Commit [pdxinfo](../device/Source/pdxinfo) with the release. Run `python3 scripts/release.py check` with full Git history after committing.
 
 A main push changing pdxinfo triggers the [release workflow](../.github/workflows/release.yml). It builds, tests, publishes the version tag and verifies the upload. Check the run and existing tags before retrying. Never overwrite a release. Download the public ZIP, verify it with [release.verify](../scripts/release.py) and link it directly. Only the device ZIP is attached. Playdate account upload belongs to the player.
 

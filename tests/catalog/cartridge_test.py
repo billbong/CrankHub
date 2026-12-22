@@ -47,6 +47,22 @@ class CartridgeTests(unittest.TestCase):
                 self.assertIn(stage, result.stderr)
                 self.assertEqual((project / name).read_bytes(), original)
 
+    def test_runtime_checks_only_direct_calls(self):
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)
+            for name in ("game.json", "cover.txt"):
+                (p / name).write_bytes((Path("games/skywire") / name).read_bytes())
+            source = p / "main.lua"
+            source.write_bytes(b'-- sprite()\nlocal note = "sweepcircle()"\n'
+                               b'local docs = [=[memory()]=] --[==[tileat()]==]\n'
+                               b'return function() return 0,0,0 end,function() end')
+            self.assertEqual(cartridge.runtime(cartridge.build(p)[1]), 1)
+            for call in (b"sprite -- make one\n (", b"memory --[[index]] (",
+                         b"sweepcircle --[=[multi\nline]=] ("):
+                source.write_bytes(call + b"1)")
+                with self.assertRaises(ValueError):
+                    cartridge.build(p)
+
     def test_reject_invalid(self):
         with tempfile.TemporaryDirectory() as root:
             p = Path(root)

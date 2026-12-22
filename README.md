@@ -2,7 +2,7 @@
 
 A pocket arcade for Playdate. Play two built-in games, download seven more over Wi-Fi and take them offline.
 
-**[Download CrankHub 0.23.2 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.23.2/CrankHub-0.23.2.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
+**[Download CrankHub 0.23.3 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.23.3/CrankHub-0.23.3.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
 
 ## Start playing
 
@@ -32,7 +32,7 @@ Dock the crank or leave with B to save your voyage in Lantern. Your boat, cargo 
 - **Up** in the library opens Downloads. Choose a source and scroll with Up or Down. A installs a GET or replaces older copies with an UPDATE. INSTALLED and LOCAL NEWER cannot be downloaded again. B cancels. On interruption, A retries from the start when offered. Reopen GitHub to refresh listings. GitHub caching can delay changes.
 - **Newer games** can trigger a sideload notice in Downloads. Press A or B to dismiss it. CrankHub offers the newest compatible revision for each game. NEW HUB means you need a [newer Hub](https://github.com/billbong/CrankHub/releases/latest) to download that title. Existing installations stay playable.
 - **One cabinet per game** always launches the newest valid local revision. Updates use the same slot, even at 20 games. Leave room for the incoming game and its temporary files.
-- **Progress** stays on the device after removal. Reinstall a verified game to use its record. A matching catalog receipt is reused automatically. Older builds cannot use a newer save. SAVE UNAVAILABLE means progress may be lost. Check free disk space and reopen the game. PREVIOUS SAVE RESTORED means the Hub recovered an earlier checkpoint. BACKUP KEPT means a fresh save started after preserving the old data. This can happen after damage or a change of save format.
+- **Progress** stays on the device after removal. Reinstall a verified game to use its record. A matching catalog receipt is reused automatically. Older builds cannot use a newer save. SAVE UNAVAILABLE means progress may be lost. Keep your data folder intact. Check free disk space and reopen the game. A damaged installation receipt or missing proof of an earlier revision can also prevent saving. PREVIOUS SAVE RESTORED means the Hub recovered an earlier checkpoint. BACKUP KEPT means a fresh save started after preserving the old data. This can happen after damage or a change of save format.
 
 If something goes wrong, note the message and code. N codes indicate network access or transfer issues, D codes identify download or installation failures, and S01 means the Hub could not safely save. No error report is sent.
 

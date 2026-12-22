@@ -105,6 +105,32 @@ static void sessions(void) {
     }
 }
 
+// An edge on undock/wake belongs to the first simulated tick. Retry and
+// presses while paused belong to the host and must not fire in the game.
+static void resume_input(void) {
+    static const char source[]=
+        "local count=0 return function(_,a) if a then count=count+1 end "
+        "return 0,0,count end,function() end";
+    Package p={.source=source,.length=sizeof source-1};
+    Session s={0};
+    Cue cue;
+    assert(session_package(&s,&p,7));
+    assert(session_frame(&s,(Input){.docked=1,.a=1},pixels,&cue));
+    assert(session_frame(&s,(Input){.ms=20},pixels,&cue));
+    assert(session_frame(&s,(Input){.ms=40},pixels,&cue) && !s.score);
+    assert(session_frame(&s,(Input){.ms=60,.docked=1},pixels,&cue));
+    assert(session_frame(&s,(Input){.ms=80,.a=1},pixels,&cue));
+    assert(session_frame(&s,(Input){.ms=90},pixels,&cue) && !s.score);
+    assert(session_frame(&s,(Input){.ms=160},pixels,&cue) && s.score==1);
+    session_resume(&s);
+    assert(session_frame(&s,(Input){.ms=400,.a=1},pixels,&cue));
+    assert(session_frame(&s,(Input){.ms=420},pixels,&cue) && s.score==2);
+    s.phase=LOST;
+    assert(session_frame(&s,(Input){.ms=440,.a=1},pixels,&cue));
+    assert(session_frame(&s,(Input){.ms=460},pixels,&cue) && !s.score);
+    assert(session_close(&s));
+}
+
 static void moon(int win) {
     Session s={0};
     unsigned seed=7;
@@ -432,8 +458,34 @@ static int starter_input(Session *game) {
     return 1;
 }
 
+// Reproducible mixed input across timer wrap, pause, slow frames and retry.
+// A script fault must fail this replay even if both hosts would exit cleanly.
+static void mixed_input(const Package *p,GameId id) {
+    Session s={0};
+    unsigned seed=0x291f3u,ms=UINT32_MAX-400;
+    assert(p ? session_package(&s,p,seed) : session_start(&s,id,seed));
+    for (int i=0;i<3000;i++) {
+        seed=1664525u*seed+1013904223u;
+        ms+=i%97==0 ? 115 : 8+(seed>>16)%24;
+        if (i%617==616) { session_resume(&s); ms+=15000; }
+        Input in={.ms=ms,.angle=((seed>>9)%3600)/10.0f,.docked=i%241<6,
+                  .dx=(int)((seed>>12)%3)-1,.dy=(int)((seed>>19)%3)-1,
+                  .a=s.phase!=SAIL || (seed>>28)==0,.horizontal=seed&1 ? 1 : -1};
+        Cue cue;
+        if (!session_frame(&s,in,pixels,&cue)) {
+            fprintf(stderr,"Mixed input failed in %s at frame %d\n",p ? p->cover.id : "built-in",i);
+            abort();
+        }
+        assert(cue>=SILENT && cue<=CHIME && s.clock.pending<20);
+        for (int y=0;y<HEIGHT;y++) {
+            assert(!pixels[y*STRIDE+50] && !pixels[y*STRIDE+51]);
+        }
+    }
+    assert(session_close(&s));
+}
+
 // Run an author's trusted package through the same startup path as the hub.
-static int check_game(const char *path,int starter) {
+static int check_game(const char *path,int starter,int mixed) {
     uint8_t bytes[PACKAGE_LIMIT+1];
     const char *name=strrchr(path,'/');
     name=name ? name+1 : path;
@@ -457,20 +509,29 @@ static int check_game(const char *path,int starter) {
         fprintf(stderr,"%s: %s\n",name,failure);
         return 1;
     }
+    if (mixed) mixed_input(&package,GAME_COUNT);
     printf("%s: startup passed, package %zu bytes, host Lua peak %zu bytes\n",name,size,peak);
     return 0;
 }
 
 int main(int argc,char **argv) {
-    if (argc==3 && !strcmp(argv[1],"--check")) return check_game(argv[2],0);
+    if (argc>=3 && !strcmp(argv[1],"--mixed")) {
+        mixed_input(NULL,BLACKTIDE);
+        mixed_input(NULL,MOONSHIFT);
+        for (int i=2;i<argc;i++) if (check_game(argv[i],0,1)) return 1;
+        printf("Mixed input: %d games, 3000 frames each, timer wrap and wake passed\n",argc-2+GAME_COUNT);
+        return 0;
+    }
+    if (argc==3 && !strcmp(argv[1],"--check")) return check_game(argv[2],0,0);
     if (argc==3 && !strcmp(argv[1],"--starter")) {
         capture=1;
-        return check_game(argv[2],1);
+        return check_game(argv[2],1,0);
     }
     capture=argc>1 && !strcmp(argv[1],"--frames");
     library();
     sprite_tests();
     sessions();
+    resume_input();
     moon(0);
     moon(1);
     failures();

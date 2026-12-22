@@ -76,6 +76,12 @@ static int active(const Record *r,const SaveBuild *b) {
     return get(r->data+REV)==b->revision && !memcmp(r->data+DIGEST,b->digest,64);
 }
 
+// Even an intact CRC cannot establish which previous package wrote a score.
+static int predecessor(const SaveFiles *fs,const SaveBuild *b,const Record *r) {
+    unsigned rev=get(r->data+REV);
+    return rev<b->revision && fs->prior && fs->prior(b,rev,r->data+DIGEST);
+}
+
 static SaveResult legacy_info(const SaveFiles *fs,const SaveBuild *b,SaveInfo *out) {
     Record r;
     SaveResult status=fetch(fs,b,&r,NULL);
@@ -197,21 +203,16 @@ SaveResult save_activate(const SaveFiles *fs,const SaveBuild *b,unsigned *best,u
     Record r;
     int damaged=0;
     SaveResult result=fetch(fs,b,&r,&damaged);
+    if ((result==SAVE_OK || damaged) && !active(&r,b) && !predecessor(fs,b,&r))
+        return SAVE_ERROR;
     if (r.rollback && (result==SAVE_OK || damaged)) {
         char undo[104];
         snprintf(undo,sizeof undo,"%s.undo",r.path);
-        unsigned rev=get(r.data+REV);
-        if (!active(&r,b) && (rev>=b->revision || !fs->prior ||
-            !fs->prior(b,rev,r.data+DIGEST))) return SAVE_ERROR;
         if (!matches(fs,undo,r.data,SIZE) || fs->read(r.path,check,SIZE)!=SAVE_MISSING ||
             !fs->replace(undo,r.path) || !matches(fs,r.path,r.data,SIZE)) return SAVE_ERROR;
         r.rollback=0;
     }
     if (damaged) {
-        // Never trust a damaged record alone to identify an older build.
-        unsigned rev=get(r.data+REV);
-        if (!active(&r,b) && (rev>=b->revision || !fs->prior ||
-            !fs->prior(b,rev,r.data+DIGEST))) return SAVE_ERROR;
         if (!matches(fs,r.path,r.data,SIZE) || !preserve(fs,r.path,r.data,SIZE) ||
             !commit(fs,&r,b,0,1)) return SAVE_ERROR;
         *best=*milestone=0;
@@ -219,7 +220,7 @@ SaveResult save_activate(const SaveFiles *fs,const SaveBuild *b,unsigned *best,u
     }
     if (result!=SAVE_OK) return result;
     if (!active(&r,b)) {
-        if (b->revision<=get(r.data+REV) || !commit(fs,&r,b,get(r.data+BEST),0)) return SAVE_ERROR;
+        if (!commit(fs,&r,b,get(r.data+BEST),0)) return SAVE_ERROR;
         return save_progress(fs,b,best,milestone);
     }
     *best=get(r.data+BEST)&SCORE_MASK;
@@ -248,7 +249,7 @@ int save_score(const SaveFiles *fs,const SaveBuild *b,unsigned best,int create) 
 
 int save_advance(const SaveFiles *fs,const SaveBuild *b) {
     Record r;
-    if (fetch(fs,b,&r,NULL)!=SAVE_OK || b->revision<=get(r.data+REV)) return 0;
+    if (fetch(fs,b,&r,NULL)!=SAVE_OK || !predecessor(fs,b,&r)) return 0;
     return commit(fs,&r,b,get(r.data+BEST),0);
 }
 

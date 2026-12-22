@@ -12,7 +12,9 @@ int pd_save_identity(SaveBuild *out,const uint8_t approved[64],const char *name,
 // A missing receipt leaves verified false. Inspection never creates Saves.
 SaveResult pd_save_inspect(const struct playdate_file *,const char *,const uint8_t *,
                            size_t,SaveInfo *,int *verified);
-// Validate the stored receipt and exact cartridge before opening a save.
+// A USB game with no receipt runs without persistence. A present but
+// invalid receipt or an unavailable save directory warrants an S01 warning.
 const SaveFiles *pd_save_official(const struct playdate_file *api,SaveBuild *out,
-                                  const char *name,const uint8_t *package,size_t size);
+                                  const char *name,const uint8_t *package,size_t size,
+                                  int *unavailable);
 #endif

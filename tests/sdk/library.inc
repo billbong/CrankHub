@@ -168,6 +168,7 @@ static void local_picker(PlaydateAPI *api) {
 
 static void library_steps(PlaydateAPI *api) {
     if (!strncmp(library_case,"after-",6)) {
+        limited=1;
         int first=!strcmp(library_case,"after-ray");
         if (first) {
             assert(opened==5);
@@ -177,7 +178,6 @@ static void library_steps(PlaydateAPI *api) {
             constellations(0);
             tap(kButtonB);
         } else assert(opened==7);
-        limited=1;
         stress_http=1;
         // First request immediately after leaving Raydash or a cold start.
         // Vary peer close timing, including inside get() and the final read().

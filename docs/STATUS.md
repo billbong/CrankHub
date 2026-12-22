@@ -1,11 +1,11 @@
 # Handoff
 
-**Hub** · [CrankHub 0.23.2, build 28](https://github.com/billbong/CrankHub/releases/tag/v0.23.2). [GitHub Downloads](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet, Sungrid, Undertow, Raydash, Lantern and [Relay](GAME_DEVELOPMENT.md#relay).
+**Hub** · [CrankHub 0.23.3, build 29](https://github.com/billbong/CrankHub/releases/tag/v0.23.3). [GitHub Downloads](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet, Sungrid, Undertow, Raydash, Lantern and [Relay](GAME_DEVELOPMENT.md#relay).
 
-**Catalog hotfix** · On Playdate OS 3.1.2, 0.23.1 could open Options and install games, then restarted at Getting Catalog after Raydash. Source selection is local. [Network callbacks](ARCHITECTURE.md#downloads-and-installation) only mark completion or closure. No save, receipt or catalog change.
+**Maintenance** · [Score migration](../src/save.c) checks the previous receipt before rebinding progress. S01 warns if an installed game's receipt is present but invalid. Wake and undock retain the first A press. A stale HTTP 404 keeps its refresh instruction. The release gate now decompresses the ARM image before publishing.
 
-**Verified on Linux** · The [seven-game replay](../tests/catalog/after_raydash.py) finishes Raydash, repeatedly opens GitHub, adds Lantern and Relay, restarts and checks the original save byte for byte. It uses a guarded 16 KiB update stack for Downloads and exercises peer closure during GET and read. The 0.23.1 module fails the new callback re-entry assertion. The device reboot itself remains unconfirmed in the lab. Hardware and crash logs are unavailable.
+**Regression checks** · [Save tests](../tests/saves/save_update.py) compare files across missing, mismatched and truncated receipts. The [Raydash replay](../tests/catalog/after_raydash.py) runs the full seven-game scenario on a guarded 16 KiB Linux update stack. [Beacon](../tests/direct/preview_test.py) locks two targets in both hosts. No save format, catalog payload or game revision changed.
 
 ## Next task
 
-[Retest on device](ROADMAP.md#open-work) when possible. Keep the regular feature decisions separate from this hotfix.
+[Retest on device](ROADMAP.md#open-work) when possible. The reported restart at Getting Catalog on Playdate OS 3.1.2 remains unconfirmed on physical hardware after the 0.23.2 network changes.

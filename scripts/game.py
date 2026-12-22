@@ -9,6 +9,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import cartridge
+from release import arm_image
 
 ROOT = Path(__file__).resolve().parents[1]
 ZIP_PAIR = ("skywire", "ricochet")
@@ -72,8 +73,8 @@ def _build_project(project, *, metadata=None, local=False):
         for file in (work / "build/pdex.elf", pdx / "pdex.so"):
             if payload not in file.read_bytes():
                 raise ValueError(f"{game} payload missing from {file.name}")
-        if not (pdx / "pdex.bin").read_bytes().startswith(b"Playdate PDX"):
-            raise ValueError("Invalid ARM package")
+        if payload not in arm_image((pdx / "pdex.bin").read_bytes()):
+            raise ValueError("Cartridge missing from final ARM image")
         if not set(metadata).issubset((pdx / "pdxinfo").read_text().splitlines()):
             raise ValueError("Packaged metadata mismatch")
         pair = work / "outputs"

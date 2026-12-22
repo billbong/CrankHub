@@ -49,6 +49,8 @@ static int advance(Session *s,Input in,Cue *sound) {
         session_resume(s);
         return 1;
     }
+    // A real press on the first frame after wake/undock has no tick yet.
+    s->pressed|=in.a;
     FrameClock *c=&s->clock;
     if (!c->running) {
         c->last=in.ms;
@@ -58,7 +60,6 @@ static int advance(Session *s,Input in,Cue *sound) {
     unsigned gap=in.ms-c->last;
     c->last=in.ms;
     c->pending+=gap>80 ? 80 : gap;
-    s->pressed|=in.a;
     while (c->pending>=20 && s->phase==SAIL) {
         Cue cue;
         if (s->id==BLACKTIDE) {
@@ -104,6 +105,7 @@ int session_frame(Session *s,Input in,uint8_t *pixels,Cue *sound) {
     *sound=SILENT;
     if (!s->active) return 0;
     if ((s->phase==WON || s->phase==LOST) && in.a) {
+        in.a=0; // Retry consumes this edge.
         GameId id=s->id;
         const Package *p=s->package;
         GameMemory memory=p ? s->game.lua.memory : (GameMemory){0};

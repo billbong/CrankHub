@@ -168,6 +168,21 @@ with TemporaryDirectory() as tmp:
     installed = snapshot()
     pending = Path("Saves/pending.tmp")
     assert pending not in installed
+    # Both games are valid. Losing the old receipt must not rebind the score.
+    original_proof = storage / "Evidence" / packages[1]
+    prior = original_proof.read_bytes()
+    for bad in (None, proof, prior[:-1]):
+        if bad is None:
+            original_proof.unlink()
+        else:
+            original_proof.write_bytes(bad)
+        unchanged = snapshot()
+        run([root / "build/module", "--recovery", device / "CrankHub.pdx/pdex.so",
+             "missing-prior"], cwd=storage, check=True)
+        assert snapshot() == unchanged
+    original_proof.write_bytes(prior)
+    assert snapshot() == installed
+    print("Missing, mismatched and truncated earlier receipts left the original score unchanged")
     for fault, length in (("short-save", 159), ("failed-rename", 160)):
         play(fault)
         failed = snapshot()
@@ -189,6 +204,14 @@ with TemporaryDirectory() as tmp:
         run([root / "build/module", "--recovery", device / "CrankHub.pdx/pdex.so", case],
             cwd=storage, check=True)
 
+    # An installed game whose own receipt is unreadable must tell the
+    # player saving is unavailable, leaving committed progress untouched.
+    receipt.write_bytes(proof[:-1])
+    unchanged = snapshot()
+    launch("broken-receipt")
+    assert snapshot() == unchanged
+    receipt.write_bytes(proof)
+    assert snapshot() == after
     valid = save.read_bytes()
 
     def flipped(data, at):

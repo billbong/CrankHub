@@ -163,7 +163,15 @@ static int replace_record(const char *stage,const char *path) {
     return rename(stage,path)==0;
 }
 
-static const SaveFiles files={read_record,stage_record,replace_record,NULL,NULL};
+static int prior(const Build *current,unsigned revision,const uint8_t *digest) {
+    char name[NAME_BYTES];
+    Build old;
+    snprintf(name,sizeof name,"%s-%u.crank",current->id,revision);
+    return reopen(&old,name) && !memcmp(old.publisher,current->publisher,64) &&
+           !memcmp(old.digest,digest,64);
+}
+
+static const SaveFiles files={read_record,stage_record,replace_record,prior,NULL};
 #else
 static SaveFiles files;
 #endif

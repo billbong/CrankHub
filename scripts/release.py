@@ -2,6 +2,8 @@
 import argparse
 import hashlib
 import re
+import struct
+import zlib
 import subprocess
 import tempfile
 from pathlib import Path
@@ -56,6 +58,24 @@ def asset(meta):
     return Path("build") / f"{meta['name']}-{meta['version']}.zip"
 
 
+def arm_image(data):
+    """Check the compressed image layout emitted by the pinned SDK 3.1.2."""
+    if len(data) <= 48 or not data.startswith(b"Playdate PDX"):
+        raise ValueError("Invalid Playdate binary")
+    size, memory, entry, relocations = struct.unpack_from("<4I", data, 32)
+    expected = size + 4 * relocations
+    if not 0 < size <= memory or entry >= size or expected > 8 * 1024 * 1024:
+        raise ValueError("Invalid Playdate image bounds")
+    stream = zlib.decompressobj()
+    try:
+        image = stream.decompress(data[48:], expected + 1)
+    except zlib.error as exc:
+        raise ValueError("Damaged Playdate image") from exc
+    if len(image) != expected or not stream.eof or stream.unused_data:
+        raise ValueError("Incomplete or unexpected Playdate image")
+    return image[:size]
+
+
 def verify(path, meta):
     validate(meta)
     root = meta["name"] + ".pdx/"
@@ -70,8 +90,7 @@ def verify(path, meta):
         packaged = parse(archive.read(root + "pdxinfo").decode())
         if any(packaged.get(k) != v for k, v in meta.items()):
             raise ValueError("Stale or inconsistent packaged pdxinfo")
-        if not archive.read(root + "pdex.bin").startswith(b"Playdate PDX"):
-            raise ValueError("Invalid Playdate binary")
+        arm_image(archive.read(root + "pdex.bin"))
 
 
 def checked_metadata():
@@ -97,12 +116,11 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "**GitHub catalog stability update.** Update in place and keep the CrankHub data folder. "
-             "Games, saves and receipts need no conversion.\n\n"
-             "Network callbacks now only signal completion or peer closure. The Hub drains the response, "
-             "releases the connection once and checks the catalog on a separate frame. "
-             "A seven-game replay opens GitHub after Raydash, installs Lantern and Relay and verifies "
-             "the original save after restart. The exact cause of the OS 3.1.2 restart remains unconfirmed.\n\n"
+             "**Save protection, input and catalog fixes.** Update in place and keep your data folder. "
+             "Scores and milestones require the previous installation receipt during an upgrade. "
+             "S01 warns when an installed game has an invalid receipt. No save conversion is needed.\n\n"
+             "A on wake or undock now reaches the first game tick. A stale game link shows a catalog "
+             "refresh hint for HTTP 404. The packager also checks the compressed device image.\n\n"
              "Tested through packaged Linux modules with SDK callbacks. Physical Playdate confirmation is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")

@@ -8,12 +8,11 @@
 
 | Area | Next useful evidence |
 | --- | --- |
-| 0.23.2 hardware retest | Update in place on OS 3.1.2. Keep the data folder. Open Up → GitHub → A after a cold start and again after playing Raydash. Install Lantern or Relay and verify Raydash progress offline. If it restarts, record the last label, byte count and latest crashlog.txt entry. |
+| 0.23.3 hardware retest | Update in place on OS 3.1.2. Keep the data folder. Open Up → GitHub → A after a cold start and again after playing Raydash. Install Lantern or Relay and verify Raydash progress offline. If it restarts, record the last label, byte count and latest crashlog.txt entry. |
 | Regression tests | Extend the generated 20-game coverage to replace remaining title-specific assumptions in installation and save tests. Keep gameplay replays for individual titles. |
-| Catalog | Check stale GitHub responses after an upgrade removes a payload. Verify the HTTP 404 refresh hint against live cache delays. Revisit the catalog byte budget before adding more runtime levels. |
+| Catalog | Verify the tested HTTP 404 refresh hint against actual GitHub cache delays after a payload changes. Revisit the catalog byte budget before adding more runtime levels. |
 | Reinstallation | On hardware, remove the downloaded games, reinstall Skywire then Sungrid without restarting and check the offline record. Note any exact error and OS version. Check repeated score improvements across restarts for device-specific save rename failures. |
 | Storage | Check whether repeated updates leave enough obsolete receipts to warrant a safe cleanup policy. Preserve proof for every installed game and all backups. |
-| Authoring | Test Beacon’s second target after a turn. |
 | Hardware, optional | Use the CrankBench diagnostics to measure frame intervals while scrolling Lantern and on the busiest Raydash map against the 50 FPS target and 30 FPS floor. Check power cycling, LAN and interrupted Wi-Fi. Capture three offline Ricochet runs on one device. Measure stack, heap, cold loading and repeated restarts separately. |
 | Engine | Undertow and Raydash exercise sprites. Use a future action game to test moving targets and the order of multiple contacts before adding impact times to the swept-circle API. Defer pixel-perfect tests, samples, particles, physics and group AI until games demonstrate a need. |
 

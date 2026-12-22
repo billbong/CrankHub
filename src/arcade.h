@@ -11,7 +11,7 @@ typedef struct {
     int selected, count, skipped;
     Cover covers[SLOT_LIMIT];
     unsigned size[SLOT_LIMIT], total[SLOT_LIMIT], copies[SLOT_LIMIT];
-    char usage[48],available[24]; // Refreshed once on entering Options.
+    char usage[56],available[24]; // Refreshed once on entering Options.
     char save[32],record[48];
     int cursor;
     unsigned animation, boot;

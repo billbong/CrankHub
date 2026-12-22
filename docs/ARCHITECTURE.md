@@ -17,7 +17,7 @@
 
 The SDK calls native C. CrankHub links its own Lua 5.4 core, separate from the SDK Lua context. One active game owns a fresh state. Keep its address stable because the allocator holds a pointer to the runtime. Close on errors, retry and exit. Check for zero live allocator bytes after closure.
 
-The host samples input once per callback. The session runs 20 ms ticks with at most 80 ms of catch-up. A press reaches only one tick. Docking suspends simulation. A displayed frame uses a 400 × 240 monochrome buffer, 52 bytes per row including padding. Clip to the visible area. The [game API](GAME_DEVELOPMENT.md#lua-api) defines script limits.
+The host samples input once per callback. The session runs 20 ms ticks with at most 80 ms of catch-up. A press on the first frame after wake or undock waits for the next tick. Launch and retry consume their own A presses. Docking suspends simulation. A displayed frame uses a 400 × 240 monochrome buffer, 52 bytes per row including padding. Clip to the visible area. The [game API](GAME_DEVELOPMENT.md#lua-api) defines script limits.
 
 C owns timing, rendering, sound, storage and hot loops. Expose bounded operations to Lua for rules, progression and events. Keep per-frame work and allocation bounded. Scope future handles to the active session and free them on teardown. Standalone games share the session and renderer. [CrankBench](../crankbench/device/main.c) owns measurement, synthetic workloads and the comparison VM. The Hub and standalone games only keep the simulation clock.
 

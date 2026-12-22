@@ -38,7 +38,10 @@ def load_catalog(folder):
         payload = folder / (name + ".txt")
         if payload.is_symlink():
             raise ValueError("Unexpected link")
-        data = base64.b64decode(payload.read_bytes().removesuffix(b"\n"), validate=True)
+        wire = payload.read_bytes()
+        data = base64.b64decode(wire.removesuffix(b"\n"), validate=True)
+        if wire != base64.b64encode(data) + b"\n":
+            raise ValueError("Expected canonical base64 with one final newline")
         games[name.split("-")[0]] = (Path(name), data)
     rebuilt = feed.live(games.values(), history) if modern else feed.legacy(games.values())
     if rebuilt[0] != index:
@@ -80,8 +83,9 @@ def stage(folder, game, package):
     # Existing clients have fixed payload paths. 0.18 and 0.19 share a URL.
     for filename, level, limit in ((feed.PREVIOUS, 2, 20), (feed.LEGACY, 1, 6)):
         compatible = [pair for pair in games.values() if cartridge.runtime(pair[1]) <= level]
-        if compatible:
-            outputs[filename] = feed.legacy(compatible[:limit])[0]
+        # No empty index is valid. Retire a stale generated listing instead
+        # of advertising the removed payload to a fixed-path client.
+        outputs[filename] = feed.legacy(compatible[:limit])[0] if compatible else None
     if not same:
         outputs[payload.name] = files[payload.name]
     changed = False
@@ -89,7 +93,11 @@ def stage(folder, game, package):
         target = folder / filename
         if target.is_symlink():
             raise ValueError("Unexpected feed link")
-        if not target.exists() or target.read_bytes() != content:
+        if content is None:
+            if target.exists():
+                target.unlink()
+                changed = True
+        elif not target.exists() or target.read_bytes() != content:
             target.write_bytes(content)
             changed = True
     if old and not same:

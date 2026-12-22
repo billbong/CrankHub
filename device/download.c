@@ -236,7 +236,7 @@ static void inventory(Budget *b,const struct playdate_file *file,int staging) {
 void downloads_usage(const struct playdate_file *file,Arcade *arcade) {
     Budget b;
     inventory(&b,file,0);
-    char amount[20];
+    char amount[12];
     if (b.error==scan_error) {
         strcpy(amount,"UNKNOWN");
         strcpy(arcade->available,"FREE SPACE UNKNOWN");
@@ -326,7 +326,16 @@ static void poll_http(unsigned now) {
     if (now-d.began>45000) { interrupted("N06","REQUEST TIMED OUT"); return; }
     HTTPConnection *c=d.conn;
     PDNetErr err=d.http->getError(c);
-    if (err!=NET_OK && err!=NET_CONNECTION_CLOSED && err!=NET_BUSY && err!=NET_READ_BUSY) { interrupted("N07","CHECK WIFI OR SERVER"); return; }
+    // Firmware can report a failed HTTP response as a network error, even
+    // when the response has no body. Keep its status and the 404 refresh hint.
+    if (err==NET_ERROR_RESPONSE) {
+        d.status=d.http->getResponseStatus(c);
+        if (d.status>=300 && d.status<=599) { fail("N08","HTTP REQUEST FAILED"); return; }
+    }
+    if (err!=NET_OK && err!=NET_CONNECTION_CLOSED && err!=NET_BUSY && err!=NET_READ_BUSY) {
+        interrupted("N07","CHECK WIFI OR SERVER");
+        return;
+    }
     if (err==NET_CONNECTION_CLOSED) d.closed=1;
     // A completion arriving during the availability query needs another poll.
     int ended=d.done || d.closed;

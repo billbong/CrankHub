@@ -94,8 +94,19 @@ SaveResult pd_save_inspect(const struct playdate_file *api,const char *name,
 }
 
 const SaveFiles *pd_save_official(const struct playdate_file *api,SaveBuild *out,
-                                  const char *name,const uint8_t *package,size_t size) {
+                                  const char *name,const uint8_t *package,size_t size,
+                                  int *unavailable) {
     disk=api;
-    if (!api->stat || !identity(out,NULL,name,package,size)) return NULL;
-    return pd_save_files(api);
+    *unavailable=0;
+    if (!api->stat) return NULL;
+    if (!identity(out,NULL,name,package,size)) {
+        char path[sizeof("Evidence/")+NAME_BYTES];
+        FileStat st;
+        snprintf(path,sizeof path,"Evidence/%s",name);
+        *unavailable=api->stat(path,&st)==0;
+        return NULL;
+    }
+    const SaveFiles *files=pd_save_files(api);
+    *unavailable=!files;
+    return files;
 }

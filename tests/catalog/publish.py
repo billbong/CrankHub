@@ -53,6 +53,16 @@ with TemporaryDirectory() as tmp:
     items = read_catalog(folder)
     assert list(items) == ["skywire", "ricochet", "sungrid", "beacon"]
     assert items["beacon"][0].name == "beacon-2.crank"
+    payload = folder / "beacon-2.crank.txt"
+    raw = payload.read_bytes()
+    payload.write_bytes(raw[:-1])
+    try:
+        read_catalog(folder)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Publisher accepted a payload the Hub cannot decode")
+    payload.write_bytes(raw)
     assert not (folder / "beacon-1.crank.txt").exists()
     assert git("show", first.strip().decode() + ":feed/beacon-1.crank.txt")
     assert (folder / feed.LEGACY).read_bytes() == (folder / feed.PREVIOUS).read_bytes()

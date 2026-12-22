@@ -20,6 +20,7 @@ sanitize: timing-fixture cartridges build/tide-sanitize build/hub-sanitize build
 	./build/state-sanitize
 	./build/tide-sanitize
 	./build/hub-sanitize
+	PYTHONPATH=scripts python3 tests/games/mixed.py
 	./build/feed-sanitize
 
 check-docs:

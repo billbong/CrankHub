@@ -16,6 +16,14 @@ RUNTIME = 4
 MARKER = b"-- CrankHub runtime "
 
 
+# Keep only executable source for the direct-call checks. Lua long strings
+# and block comments can use any number of equals signs in their delimiters.
+LITERALS = re.compile(
+    rb"""(?:--)?\[(=*)\[.*?\]\1\]|--[^\r\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""",
+    re.DOTALL,
+)
+
+
 def runtime(data):
     source = data[128:-4]
     if not source.startswith(MARKER):
@@ -50,11 +58,12 @@ def build(project, *, allow_shared=True):
     level = meta.get("runtime", 1)
     if type(level) is not int or not 1 <= level <= RUNTIME or src.startswith(MARKER):
         raise ValueError("Invalid runtime level")
-    if level < 2 and re.search(rb"\b(sprite|blit|hitboxes|hitcircles)\s*\(", src):
+    code = LITERALS.sub(b" ", src)
+    if level < 2 and re.search(rb"\b(sprite|blit|hitboxes|hitcircles)\s*\(", code):
         raise ValueError("Sprites and contacts require runtime 2")
-    if level < 3 and re.search(rb"\bsweepcircle\s*\(", src):
+    if level < 3 and re.search(rb"\bsweepcircle\s*\(", code):
         raise ValueError("Swept contacts require runtime 3")
-    if level < 4 and re.search(rb"\b(tilemap|tileat|viewport|saveformat|memory)\s*\(", src):
+    if level < 4 and re.search(rb"\b(tilemap|tileat|viewport|saveformat|memory)\s*\(", code):
         raise ValueError("Maps and game memory require runtime 4")
     if level > 1:
         src = MARKER + str(level).encode() + b"\n" + src

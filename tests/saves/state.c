@@ -117,6 +117,12 @@ int main(void) {
     snprintf(backup,sizeof backup,"Saves/%.64s-other.sav.undo.0001.bak",other.publisher);
     assert(find(backup) && find(backup)->data[152]==46);
     other.digest[0]=other.revision=2;
+    missing_proof=1;
+    assert(save_inspect(&fs,&other,&info)==SAVE_ERROR);
+    assert(save_activate(&fs,&other,&best,&unlock)==SAVE_ERROR);
+    assert(!save_advance(&fs,&other));
+    missing_proof=0;
+    assert(save_inspect(&fs,&other,&info)==SAVE_OK && info.revision==1 && info.best==54);
     assert(state_open(&fs,&other,1,&old)==SAVE_OK && old.best==54);
     assert(state_open(&fs,&newer,2,&state)==SAVE_OK && state.best==400);
     // With no prior good generation, preserve the damaged first checkpoint

@@ -10,7 +10,7 @@ static unsigned size,cursor;
 static HTTPConnectionCallback *complete,*http_closed;
 static AccessRequestCallback *grant;
 static void *cookie;
-enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, PROOF_RENAME, SHORT_PROOF, NOT_FOUND, BAD_INDEX, PARTIAL, NO_CONNECTION, FAILED_GET, PEER_EOF };
+enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, PROOF_RENAME, SHORT_PROOF, NOT_FOUND, BAD_INDEX, PARTIAL, NO_CONNECTION, FAILED_GET, PEER_EOF, STALE_GAME };
 
 static enum accessReply request(const char *host,int port,bool tls,const char *why,
                                 AccessRequestCallback *cb,void *context) {
@@ -74,9 +74,13 @@ static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_
     }
     return NET_OK;
 }
-static int status(HTTPConnection *c) { assert(c && !in_http_callback); return mode==NOT_FOUND ? 404 : 200; }
+static int status(HTTPConnection *c) {
+    assert(c && !in_http_callback);
+    return mode==NOT_FOUND || mode==STALE_GAME ? 404 : 200;
+}
 static PDNetErr error(HTTPConnection *c) {
     assert(c);
+    if (mode==STALE_GAME) return NET_ERROR_RESPONSE;
     if (mode==PEER_EOF) {
         peer_closed=1;
         return NET_CONNECTION_CLOSED;

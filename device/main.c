@@ -186,10 +186,11 @@ static struct {
 static void bind_progress(void) {
     progress.pending=0;
     int index=arcade.selected-GAME_COUNT;
+    int unavailable;
     const SaveFiles *fs=pd_save_official(pd->file,&progress.build,
-        cart_path(index)+PREFIX,bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4);
+        cart_path(index)+PREFIX,bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4,&unavailable);
     if (!fs) {
-        if (progress.build.revision) progress.warning=150;
+        if (unavailable) progress.warning=150;
         return;
     }
     SaveResult result;

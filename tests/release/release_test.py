@@ -1,9 +1,17 @@
 """Regression cases for Playdate version and ZIP rules."""
+import struct
 import tempfile
+import zlib
 import unittest
 from pathlib import Path
 from zipfile import ZipFile
 from release import ART, IDENTITY, bump, validate, verify
+from package import package
+
+
+def device_binary():
+    header = b"Playdate PDX" + bytes(20) + struct.pack("<4I", 32, 96, 1, 1)
+    return header + zlib.compress(bytes(36))
 
 
 class ReleaseTests(unittest.TestCase):
@@ -24,13 +32,33 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 validate({**self.current, **change}, self.old)
 
+    def test_invalid_arm_preserves_previous_zip(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work) / "CrankHub.pdx"
+            (folder / "launcher").mkdir(parents=True)
+            out = Path(work) / "hub.zip"
+            for name in ART:
+                (folder / name).write_bytes(b"Playdate IMG")
+            (folder / "LUA-LICENSE.txt").write_text("fixture")
+            (folder / "pdxinfo").write_text("".join(f"{k}={v}\n" for k, v in self.current.items()))
+            arm = folder / "pdex.bin"
+            data = device_binary()
+            arm.write_bytes(data)
+            package(folder, out, self.current)
+            before = out.read_bytes()
+            for broken in (data[:12], data[:-1], data + b"x", data[:48] + zlib.compress(bytes(32))):
+                arm.write_bytes(broken)
+                with self.assertRaises(ValueError):
+                    package(folder, out, self.current)
+                self.assertEqual(out.read_bytes(), before)
+
     def test_roundtrip(self):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "game.zip"
             with ZipFile(path, "w") as archive:
                 archive.writestr("CrankHub.pdx/pdxinfo", "".join(
                     f"{k}={v}\n" for k, v in self.current.items()))
-                archive.writestr("CrankHub.pdx/pdex.bin", b"Playdate PDX")
+                archive.writestr("CrankHub.pdx/pdex.bin", device_binary())
                 archive.writestr("CrankHub.pdx/LUA-LICENSE.txt", b"fixture")
             with self.assertRaises(ValueError):
                 verify(path, self.current)

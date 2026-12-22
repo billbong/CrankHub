@@ -56,6 +56,9 @@ with TemporaryDirectory() as temp:
     current = (folder / feed.INDEX).read_bytes()
     assert first.encode() in current and ref.encode() in current
     assert [p.name for p in folder.glob("*.crank.txt")] == [name.name + ".txt"]
+    # No supported games remain in either older feed. Do not retain dead links.
+    assert not (folder / feed.LEGACY).exists()
+    assert not (folder / feed.PREVIOUS).exists()
     # The HTTP mock enforces the expected immutable path for the fallback.
     archive = work / "archive"
     archive.mkdir()
