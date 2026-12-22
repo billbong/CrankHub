@@ -41,6 +41,8 @@ Options → Manage Games uses a separate cursor for installed IDs. Opening Game 
 
 Removal defaults to KEEP, including after wake. Explicit confirmation rechecks every selected filename, ID and checksum before unlinking any file. Remove older copies first and the newest last. A filesystem failure can leave a partial set. Refresh the library after unlink attempts. Neither removal nor cleanup touches saves, backups, receipts or other game IDs.
 
+[Receipt verification](../device/receipt.c) runs synchronously on the update thread during install, Game Info, launch and earlier revision checks. One static buffer holds up to 13,312 bytes plus a separate parsed feed. Keep both off the stack and independent of live download and game bytes. Copy only the matching entry and publisher out, reject nested calls and preserve each caller’s independent checks.
+
 ## Save safety
 
 [The adapter](../device/save_pd.c) verifies the retained index and exact launched bytes before [the save layer](../src/save.c) can access protected progress. The 0.17 LAN snapshot remains valid. The two original public snapshots from catalog commits `611f659` and `18ef37c` are accepted as offline evidence only. Preserve the existing namespace. A filename or CRC alone cannot establish identity.

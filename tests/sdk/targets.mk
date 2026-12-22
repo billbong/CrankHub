@@ -21,7 +21,7 @@ DL_FLAGS = -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -Idevice -I$(PLAYDATE_SDK_P
 .PHONY: download-test
 download-test:
 	@mkdir -p build
-	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) tests/catalog/download.c device/download.c src/ink.c $(FEED_SRC) -lm -o build/download-test
+	$(CC) -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) tests/catalog/download.c device/download.c device/receipt.c src/ink.c $(FEED_SRC) -lm -o build/download-test
 	./build/download-test
 
 # The direct checks run check-game for both fixtures and build the hub once.
@@ -71,7 +71,7 @@ check-save-pd:
 .PHONY: save-pd-fixture
 save-pd-fixture:
 	@mkdir -p build
-	$(CC) -DTEST_CATALOGS -I"$(FIXTURES)" -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) -DTEST_PD_SAVE tests/saves/save.c device/save_pd.c src/save.c $(FEED_SRC) -o build/save-pd-test
+	$(CC) -DTEST_CATALOGS -I"$(FIXTURES)" -std=c11 -Isrc -Wall -Wextra -Werror -O2 $(DL_FLAGS) -DTEST_PD_SAVE tests/saves/save.c device/save_pd.c device/receipt.c src/save.c $(FEED_SRC) -o build/save-pd-test
 
 .PHONY: check-save-update
 check-save-update: module-runner device download-test
@@ -84,6 +84,7 @@ check-undertow: device module-runner
 
 .PHONY: check-capacity
 check-capacity: device module-runner
+	python3 tests/catalog/stack.py
 	PYTHONPATH=scripts python3 tests/catalog/library.py
 	python3 tests/catalog/reinstall.py
 	PYTHONPATH=scripts python3 tests/catalog/compatibility.py

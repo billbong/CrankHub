@@ -146,6 +146,37 @@ static void ray_record(void) {
 #include "lantern_save.inc"
 
 static void library_steps(void) {
+    if (!strncmp(library_case,"stack-",6)) {
+        limited=1;
+        if (!strcmp(library_case,"stack-install")) {
+            install_row(0);
+            assert(opens==2 && opened==1 && !handles);
+            return;
+        }
+        int mixed=!strcmp(library_case,"stack-mixed");
+        if (mixed) {
+            install_row(0); // Skywire joins an existing Lantern save.
+            assert(opens==2 && !handles);
+        } else tap(kButtonLeft);
+        int before=renames;
+        for (int i=0;i<16;i++) {
+            show_details();
+            expect_prompt(158,51,"SKYWIRE",3);
+            expect_prompt(-1,138,"NO SAVE YET",2);
+            close_details();
+            if (mixed) {
+                tap(kButtonLeft);
+                show_details();
+                expect_prompt(158,51,"LANTERN",3);
+                expect_prompt(-1,138,"SAVE R0001  FORMAT 1",2);
+                expect_prompt(-1,165,"BEST 000700    MILESTONE 2",1);
+                close_details();
+                tap(kButtonRight);
+            }
+        }
+        assert(opens==(mixed ? 2 : 0) && renames==before && !removals);
+        return;
+    }
     if (!strcmp(library_case,"relay-install")) {
         install_row(6);
         tap(kButtonA);

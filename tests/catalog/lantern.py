@@ -44,6 +44,14 @@ with TemporaryDirectory() as tmp:
     second = b.read_bytes()
     assert a.read_bytes() == first
     assert struct.unpack_from("<6I",second,156) == (1,2,600,328,3,1)
+    mixed = copytree(store, work / "mixed")
+    def records():
+        return {p.name: p.read_bytes() for p in (mixed / "Saves").iterdir()}
+    before = records()
+    play("stack-mixed", mixed, source, "skywire-1.crank")
+    assert records() == before
+    assert (mixed / "Evidence" / name).read_bytes() == (store / "Evidence" / name).read_bytes()
+    print("16 KiB update stack: Skywire install, 32 alternating details, both Lantern saves unchanged")
     for fault in ("lamp-cut", "lamp-full"):
         path = copytree(store, work / fault)
         play(fault, path)

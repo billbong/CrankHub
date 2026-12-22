@@ -1,4 +1,5 @@
 #include "download.h"
+#include "receipt.h"
 #include "ink.h"
 #include <stdio.h>
 #include <string.h>
@@ -238,36 +239,16 @@ void downloads_usage(const struct playdate_file *file,Arcade *arcade) {
              amount,arcade->count,SLOT_LIMIT);
 }
 
-// Read one extra byte to distinguish a complete file from a valid prefix.
-static int read_back(const char *path,uint8_t *bytes,unsigned limit) {
-    SDFile *f=d.file->open(path,kFileReadData);
-    if (!f) return -1;
-    unsigned n=0;
-    int got;
-    do {
-        got=d.file->read(f,bytes+n,limit+1-n);
-        if (got>0) n+=(unsigned)got;
-    } while (got>0 && n<=limit);
-    return d.file->close(f)==0 && got==0 ? (int)n : -1;
-}
-
 // A removed game or an interrupted install can leave a valid receipt.
 // The rest of the catalog may have changed since it was downloaded.
 static int retained(const char *path,const Listing *item) {
     FileStat st;
     if (d.file->stat(path,&st)!=0 || st.isdir || st.size>FEED_MAX) return 0;
-    uint8_t bytes[FEED_MAX+1];
-    Feed prior;
-    int n=read_back(path,bytes,FEED_MAX);
-    if (n<=0 || (unsigned)n!=st.size || !feed_receipt(&prior,bytes,n,item->name) ||
-        memcmp(bytes,d.evidence,64)) return 0;
-    for (int i=0;i<prior.count;i++) {
-        const Listing *old=&prior.items[i];
-        if (!strcmp(old->name,item->name))
-            return (!old->runtime || old->runtime==item->runtime) && old->size==item->size && !strcmp(old->title,item->title) &&
-                !memcmp(old->digest,item->digest,sizeof old->digest);
-    }
-    return 0;
+    Receipt r;
+    int n=pd_receipt(d.file,item->name,&r);
+    return n>0 && (unsigned)n==st.size && !memcmp(r.publisher,d.evidence,64) &&
+           (!r.item.runtime || r.item.runtime==item->runtime) && r.item.size==item->size &&
+           !strcmp(r.item.title,item->title) && !memcmp(r.item.digest,item->digest,sizeof item->digest);
 }
 
 static int fits(const Listing *item,const char *proof,int *reuse) {
@@ -312,10 +293,10 @@ static int install(const Listing *item) {
     if (!fits(item,proof,&reuse)) return 0;
     // Reuse the transfer buffer for readback. The catalog stays independent.
     if (!stage(TEMP_FILE,d.wire,item->size)) fail("D07",game_error);
-    else if (read_back(TEMP_FILE,d.wire,item->size)!=(int)item->size ||
+    else if (pd_read_data(d.file,TEMP_FILE,d.wire,item->size)!=(int)item->size ||
              !feed_check(item,d.wire,item->size)) fail("D09",verify_error);
     else if (!reuse && !stage(TEMP_PROOF,d.evidence,d.evidence_size)) fail("D08",proof_error);
-    else if (!reuse && (read_back(TEMP_PROOF,d.wire,d.evidence_size)!=(int)d.evidence_size ||
+    else if (!reuse && (pd_read_data(d.file,TEMP_PROOF,d.wire,d.evidence_size)!=(int)d.evidence_size ||
                         memcmp(d.wire,d.evidence,d.evidence_size))) fail("D09",verify_error);
     else if (d.file->stat(path,&st)==0) fail("D06",conflict_error);
     else if (!reuse && d.file->rename(TEMP_PROOF,proof)!=0) fail("D04","RECEIPT RENAME FAILED");

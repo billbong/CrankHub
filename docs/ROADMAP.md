@@ -8,6 +8,7 @@
 
 | Area | Next useful evidence |
 | --- | --- |
+| 0.23.1 hardware retest | Update in place. Verify Game Info for a saved game, install a missing game from GitHub, alternate their details and restart offline. If the device restarts, record the OS version, exact step and crash log if available. Preserve the data folder. |
 | Regression tests | Extend the generated 20-game coverage to replace remaining title-specific assumptions in installation and save tests. Keep gameplay replays for individual titles. |
 | Catalog | Check stale GitHub responses after an upgrade removes a payload. Verify the HTTP 404 refresh hint against live cache delays. Revisit the catalog byte budget before adding more runtime levels. |
 | Reinstallation | On hardware, remove the downloaded games, reinstall Skywire then Sungrid without restarting and check the offline record. Note any exact error and OS version. Check repeated score improvements across restarts for device-specific save rename failures. |

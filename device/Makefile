@@ -14,7 +14,7 @@ UINCDIR = $(MONO) $(MONO)/optional build $(CORE) $(LUA_SRC)
 ULIBS = -lm
 LUA_CORE := lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject \
             lopcodes lparser lstate lstring ltable ltm lundump lvm lzio
-SRC = main.c download.c save_pd.c $(CORE)/save.c $(CORE)/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c \
+SRC = main.c download.c save_pd.c receipt.c $(CORE)/save.c $(CORE)/feed.c $(MONO)/monocypher.c $(MONO)/optional/monocypher-ed25519.c \
       $(CORE)/package.c $(CORE)/session.c $(CORE)/arcade.c $(CORE)/ink.c $(CORE)/cart.c \
       $(CORE)/tide.c $(CORE)/tide_draw.c $(CORE)/tide_waves.c $(CORE)/lua_runtime.c \
       $(addprefix $(LUA_SRC)/,$(addsuffix .c,$(LUA_CORE)))
@@ -36,8 +36,11 @@ build/moon.inc: ../games/moonshift/main.lua ../scripts/embed-lua.py
 	mkdir -p build
 	python3 ../scripts/embed-lua.py $< $@ --bytes
 build/$(CORE)/cart.o build/pdex.$(DYLIB_EXT): build/moon.inc
-build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h) download.h $(CORE)/feed_pins.inc
-build/download.o build/save_pd.o build/$(CORE)/feed.o: $(CORE)/feed.h $(CORE)/feed_pins.inc
+build/pdex.$(DYLIB_EXT): $(wildcard $(CORE)/*.h) download.h receipt.h save_pd.h $(CORE)/feed_pins.inc
+# Guard the ARM update paths against oversized automatic buffers.
+build/main.o build/download.o build/save_pd.o build/receipt.o build/$(CORE)/save.o build/$(CORE)/feed.o: private CPFLAGS += -Werror=stack-usage=4096 -fstack-usage
+build/download.o build/save_pd.o build/receipt.o: receipt.h
+build/download.o build/save_pd.o build/receipt.o build/$(CORE)/feed.o: $(CORE)/feed.h $(CORE)/feed_pins.inc
 
 # Render launch assets on the build host, then compile them with pdc.
 build/art: ../scripts/launcher.c $(CORE)/arcade.c $(CORE)/ink.c $(wildcard $(CORE)/*.h)

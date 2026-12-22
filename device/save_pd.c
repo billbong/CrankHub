@@ -1,5 +1,5 @@
 #include "save_pd.h"
-#include "feed.h"
+#include "receipt.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -13,27 +13,11 @@ static void match(const char *name,void *user) {
     if (!strcmp(s->name,name)) s->found=1;
 }
 
-static int read_data(const char *path,uint8_t *bytes,size_t cap) {
-    SDFile *f=disk->open(path,kFileReadData);
-    if (!f) return -1;
-    size_t used=0;
-    int ok=1;
-    while (used<cap) {
-        int n=disk->read(f,bytes+used,cap-used);
-        if (n<0 || (size_t)n>cap-used) { ok=0; break; }
-        if (!n) break;
-        used+=n;
-    }
-    uint8_t extra;
-    if (used==cap && disk->read(f,&extra,1)!=0) ok=0;
-    return disk->close(f)==0 && ok ? (int)used : -1;
-}
-
 static SaveResult read_record(const char *path,uint8_t *bytes,size_t size) {
     FileStat st;
     if (disk->stat(path,&st)==0) {
         if (st.isdir || st.size!=size) return SAVE_ERROR;
-        return read_data(path,bytes,size)==(int)size ? SAVE_OK : SAVE_ERROR;
+        return pd_read_data(disk,path,bytes,size)==(int)size ? SAVE_OK : SAVE_ERROR;
     }
     Search s={path+sizeof("Saves/")-1,0};
     if (disk->listfiles("Saves",match,&s,1)!=0 || s.found) return SAVE_ERROR;
@@ -54,16 +38,11 @@ static int replace(const char *from,const char *to) {
 }
 
 static int prior(const SaveBuild *current,unsigned rev,const uint8_t *digest) {
-    char path[64];
-    snprintf(path,sizeof path,"Evidence/%s-%u.crank",current->id,rev);
-    const char *name=path+sizeof("Evidence/")-1;
-    uint8_t wire[FEED_MAX];
-    Feed feed;
-    int n=read_data(path,wire,sizeof wire);
-    if (n<=0 || !feed_receipt(&feed,wire,n,name) || memcmp(wire,current->publisher,64)) return 0;
-    for (int i=0;i<feed.count;i++)
-        if (!strcmp(feed.items[i].name,name)) return !memcmp(feed.items[i].digest,digest,64);
-    return 0;
+    char name[NAME_BYTES];
+    snprintf(name,sizeof name,"%s-%u.crank",current->id,rev);
+    Receipt r;
+    return pd_receipt(disk,name,&r)>0 && !memcmp(r.publisher,current->publisher,64) &&
+           !memcmp(r.item.digest,digest,64);
 }
 
 static int retire(const char *path) {
@@ -80,27 +59,17 @@ const SaveFiles *pd_save_files(const struct playdate_file *api) {
 
 static int identity(SaveBuild *out,const uint8_t approved[64],const char *name,
                      const uint8_t *package,size_t size) {
-    char path[sizeof("Evidence/")+NAME_BYTES]="Evidence/";
-    uint8_t wire[FEED_MAX];
-    Feed feed;
+    Receipt r;
+    Package pkg;
     memset(out,0,sizeof *out);
-    if (!disk || !package || !package_name(name)) return 0;
-    strcat(path,name);
-    int n=read_data(path,wire,sizeof wire);
-    if (n<=0 || !feed_receipt(&feed,wire,n,name) ||
-        (approved && memcmp(approved,wire,64))) return 0;
-    for (int i=0;i<feed.count;i++) {
-        Listing *entry=&feed.items[i];
-        Package pkg;
-        if (strcmp(name,entry->name)) continue;
-        if (!feed_check(entry,package,size) || !package_parse(&pkg,package,size,name)) return 0;
-        memcpy(out->publisher,wire,64);
-        memcpy(out->id,pkg.cover.id,sizeof out->id);
-        out->revision=pkg.cover.revision;
-        memcpy(out->digest,entry->digest,64);
-        return 1;
-    }
-    return 0;
+    if (!disk || !package || pd_receipt(disk,name,&r)<=0 ||
+        (approved && memcmp(approved,r.publisher,64)) ||
+        !feed_check(&r.item,package,size) || !package_parse(&pkg,package,size,name)) return 0;
+    memcpy(out->publisher,r.publisher,64);
+    memcpy(out->id,pkg.cover.id,sizeof out->id);
+    out->revision=pkg.cover.revision;
+    memcpy(out->digest,r.item.digest,64);
+    return 1;
 }
 
 int pd_save_identity(SaveBuild *out,const uint8_t approved[64],const char *name,

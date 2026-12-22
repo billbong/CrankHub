@@ -41,9 +41,10 @@ static void note(PDSynth *s, float hz, float vol, float len, uint32_t when) {
     last_note=(Note){hz,vol,len};
     notes++;
 }
+#include "stack.inc"
 static void tap(PDButtons button) {
     press = button;
-    assert(callback(NULL) == 1);
+    if (limited) limited_frame(); else run_frame();
 }
 static unsigned now = UINT32_MAX - 1000, interval = 20;
 static unsigned milliseconds(void) {

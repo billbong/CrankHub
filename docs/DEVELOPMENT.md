@@ -34,6 +34,8 @@ After switching toolchains or flags, use a fresh checkout or clean generated out
 
 Use `make check-capacity`, `make check-offline`, `make check-sungrid`, `make check-saves`, `make check-save-pd` or `make check-save-update` to isolate a library failure. The first three use the packaged Linux Hub. SDK callbacks simulate network and storage faults. A fresh process checks offline startup. Physical power loss and device speed require separate observations.
 
+After building the Hub and module runner, run `python3 tests/catalog/stack.py` to isolate the 0.23.0 crash paths. Optional arguments are the Linux module path and feed directory. The test uses a guarded 16 KiB stack for each SDK update. This is a regression budget. Hardware stack availability varies with the calling context. ARM builds reject individual frames over 4 KiB in the Hub entry point, downloads, receipt, save and feed code. Inspect GCC `.su` reports under `device/build` for per-function usage.
+
 The [root Makefile](../Makefile) owns builds. [Host tests](../tests/host.mk), [SDK tests](../tests/sdk/targets.mk) and [CrankBench diagnostics](../crankbench/tests/targets.mk) own their targets. Build the separate developer app with `make -C crankbench check smoke`. Only the Hub ships in the player ZIP. The SDK runner includes private fixtures for the mock, showcase games, local projects and offline sessions. Keep replay state isolated per process.
 
 ## Catalog
