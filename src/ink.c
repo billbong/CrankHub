@@ -18,6 +18,22 @@ void dot(int x, int y, int on) {
     if (on) *p |= bit; else *p &= ~bit;
 }
 
+// A left-aligned masked row touches at most three destination bytes.
+void blit(int x,int y,const InkRow *rows,int height) {
+    if (x<=-16 || x>=WIDTH || y<=-height || y>=HEIGHT) return;
+    int offset=(x+16)%8, first=(x+16)/8-2;
+    for (int j=y<0 ? -y : 0;j<height && y+j<HEIGHT;j++) {
+        uint32_t mask=(uint32_t)rows[j].mask<<(8-offset);
+        uint32_t white=(uint32_t)rows[j].white<<(8-offset);
+        for (int k=0;k<3;k++) {
+            if ((unsigned)(first+k)>=WIDTH/8) continue;
+            uint8_t *p=screen+(y+j)*STRIDE+(first+k);
+            int shift=16-8*k;
+            *p=(*p & ~(mask>>shift)) | (white>>shift);
+        }
+    }
+}
+
 void box(int x, int y, int w, int h, int on) {
     if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }

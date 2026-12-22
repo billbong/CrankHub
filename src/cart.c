@@ -20,10 +20,16 @@ static void timeout(lua_State *L,lua_Debug *ar) {
     stop(L);
 }
 
-static LuaRuntime *charge(lua_State *L,unsigned cost) {
+static const char sprite_type;
+
+static LuaRuntime *runtime(lua_State *L) {
     void *ud;
     lua_getallocf(L,&ud);
-    LuaRuntime *rt=ud;
+    return ud;
+}
+
+static LuaRuntime *charge(lua_State *L,unsigned cost) {
+    LuaRuntime *rt=runtime(L);
     if (!rt->drawing || cost>rt->work) stop(L);
     rt->work-=cost;
     return rt;
@@ -97,6 +103,87 @@ static int l_stamp(lua_State *L) {
 #undef Y
 #undef U
 
+// Immutable native rows live in the cartridge's tracked Lua heap.
+typedef struct {
+    uint8_t height, frames, period;
+    InkRow rows[];
+} Sprite;
+
+static int integer(lua_State *L,int i,int low,int high) {
+    if (!lua_isinteger(L,i)) stop(L);
+    lua_Integer n=lua_tointeger(L,i);
+    if (n<low || n>high) stop(L);
+    return (int)n;
+}
+
+static int l_sprite(lua_State *L) {
+    LuaRuntime *rt=runtime(L);
+    int count=lua_gettop(L)-2;
+    if (rt->updating || rt->drawing || count<1 || count>8) stop(L);
+    int width=integer(L,1,1,16),period=integer(L,2,1,255);
+    size_t size=lua_rawlen(L,3);
+    if (!size || size>16u*width || size%width || size*count>rt->work) stop(L);
+    rt->work-=size*count;
+    int height=(int)size/width;
+    size_t bytes=sizeof(Sprite)+height*count*sizeof(InkRow);
+    Sprite *s=lua_newuserdatauv(L,bytes,0);
+    memset(s,0,bytes);
+    s->height=height;
+    s->frames=count;
+    s->period=period;
+    for (int f=0;f<count;f++) {
+        if (lua_type(L,f+3)!=LUA_TSTRING || lua_rawlen(L,f+3)!=size) stop(L);
+        const char *data=lua_tostring(L,f+3);
+        for (size_t i=0;i<size;i++) {
+            if (data[i]=='.') continue;
+            InkRow *row=&s->rows[f*height+i/width];
+            unsigned bit=0x8000u>>(i%width);
+            row->mask|=bit;
+            if (data[i]=='#') row->white|=bit;
+            else if (data[i]!='X') stop(L);
+        }
+    }
+    lua_rawgetp(L,LUA_REGISTRYINDEX,&sprite_type);
+    lua_setmetatable(L,-2);
+    return 1;
+}
+
+static int l_blit(lua_State *L) {
+    if (lua_gettop(L)!=3 || lua_type(L,1)!=LUA_TUSERDATA || !lua_getmetatable(L,1)) stop(L);
+    lua_rawgetp(L,LUA_REGISTRYINDEX,&sprite_type);
+    if (!lua_rawequal(L,-1,-2)) stop(L);
+    const Sprite *s=lua_touserdata(L,1);
+    LuaRuntime *rt=charge(L,64+16*s->height);
+    unsigned frame=rt->ticks/s->period%s->frames;
+    blit(integer(L,2,-800,800),integer(L,3,-480,480),s->rows+frame*s->height,s->height);
+    return 0;
+}
+
+static void contact(lua_State *L,int args) {
+    LuaRuntime *rt=runtime(L);
+    if (!rt->updating || !rt->work || lua_gettop(L)!=args) stop(L);
+    rt->work--;
+}
+
+static int l_hitboxes(lua_State *L) {
+    contact(L,8);
+    int x=integer(L,1,-800,800),y=integer(L,2,-480,480);
+    int w=integer(L,3,1,400),h=integer(L,4,1,240);
+    int u=integer(L,5,-800,800),v=integer(L,6,-480,480);
+    int a=integer(L,7,1,400),b=integer(L,8,1,240);
+    lua_pushboolean(L,x<u+a && u<x+w && y<v+b && v<y+h);
+    return 1;
+}
+
+static int l_hitcircles(lua_State *L) {
+    contact(L,6);
+    int dx=integer(L,1,-800,800)-integer(L,4,-800,800);
+    int dy=integer(L,2,-480,480)-integer(L,5,-480,480);
+    int r=integer(L,3,0,200)+integer(L,6,0,200);
+    lua_pushboolean(L,dx*dx+dy*dy<=r*r);
+    return 1;
+}
+
 typedef struct { const char *data; size_t length; } Chunk;
 static const char *source(lua_State *L,void *data,size_t *len) {
     (void)L;
@@ -109,9 +196,7 @@ static const char *source(lua_State *L,void *data,size_t *len) {
 // A game can only advance its own in-memory unlock during update.
 // Persistence and publisher verification belong to the Hub.
 static int l_milestone(lua_State *L) {
-    void *ud;
-    lua_getallocf(L,&ud);
-    LuaRuntime *rt=ud;
+    LuaRuntime *rt=runtime(L);
     if (!rt->updating) stop(L);
     if (lua_gettop(L)) {
         if (lua_gettop(L)!=1 || !lua_isinteger(L,1)) stop(L);
@@ -129,6 +214,10 @@ static int init(lua_State *L) {
     lua_register(L,"disc",l_disc); lua_register(L,"ring",l_ring);
     lua_register(L,"label",l_label); lua_register(L,"digits",l_digits);
     lua_register(L,"polar",l_polar); lua_register(L,"arc",l_arc);
+    lua_newtable(L);
+    lua_rawsetp(L,LUA_REGISTRYINDEX,&sprite_type);
+    lua_register(L,"sprite",l_sprite); lua_register(L,"blit",l_blit);
+    lua_register(L,"hitboxes",l_hitboxes); lua_register(L,"hitcircles",l_hitcircles);
     lua_register(L,"stamp",l_stamp);
     lua_register(L,"milestone",l_milestone);
     if (lua_load(L,source,chunk,"game","t")!=LUA_OK) return lua_error(L);
@@ -138,7 +227,7 @@ static int init(lua_State *L) {
 }
 
 int cart_open(LuaRuntime *rt,const char *src,size_t bytes,unsigned seed) {
-    *rt=(LuaRuntime){.limit=CART_HEAP};
+    *rt=(LuaRuntime){.limit=CART_HEAP,.work=CART_SPRITE_PIXELS};
     if (!src || bytes==0 || bytes>SOURCE_LIMIT) return 0;
     lua_State *L=rt->state=lua_newstate(lua_track,rt);
     if (!L) return 0;
@@ -173,6 +262,7 @@ int cart_tick(LuaRuntime *rt,float angle,int a,int dx,int dy,int *result,int *cu
     lua_pushinteger(L,dx);
     lua_pushinteger(L,dy);
     lua_sethook(L,timeout,LUA_MASKCOUNT,CART_STEPS);
+    rt->work=CART_CONTACTS;
     rt->updating=1;
     int status=lua_pcall(L,4,3,0);
     rt->updating=0;
@@ -181,6 +271,7 @@ int cart_tick(LuaRuntime *rt,float angle,int a,int dx,int dy,int *result,int *cu
     lua_Integer r=lua_tointeger(L,3), c=lua_tointeger(L,4), s=lua_tointeger(L,5);
     lua_settop(L,2);
     if (r<0 || r>2 || c<0 || c>6 || s<0 || s>999999) return 0;
+    rt->ticks++;
     *result=(int)r;
     *cue=(int)c;
     *score=(int)s;

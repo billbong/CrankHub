@@ -6,6 +6,7 @@ typedef struct {
     void *state;
     size_t live, peak, limit;
     unsigned work;
+    uint32_t ticks;
     const uint8_t *stamp;
     int drawing,updating;
     unsigned milestone;

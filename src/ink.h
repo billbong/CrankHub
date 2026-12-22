@@ -2,6 +2,8 @@
 #define HUB_INK_H
 #include "screen.h"
 void canvas(uint8_t *pixels, int white);
+typedef struct { uint16_t mask, white; } InkRow;
+void blit(int x,int y,const InkRow *rows,int height);
 void dot(int x, int y, int on);
 void box(int x, int y, int w, int h, int on);
 void line(int x, int y, int u, int v, int on);

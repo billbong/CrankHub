@@ -2,7 +2,7 @@
 
 A pocket arcade for Playdate. Play two built-in games, download three more over Wi-Fi and take them offline.
 
-**[Download CrankHub 0.18.0 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.18.0/CrankHub-0.18.0.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
+**[Download CrankHub 0.19.0 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.19.0/CrankHub-0.19.0.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
 
 ## Start playing
 

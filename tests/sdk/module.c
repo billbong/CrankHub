@@ -3,6 +3,7 @@
 #include "mock.inc"
 #include "showcases.inc"
 #include "local.inc"
+#include "undertow.inc"
 #include "offline.inc"
 
 int main(int argc,char **argv) {
@@ -29,6 +30,7 @@ int main(int argc,char **argv) {
         preview_steps=argv+4;
         return local_replay(api,argv[3],preview);
     }
+    if (argc==4 && !strcmp(argv[1],"--undertow")) return undertow_replay(api,argv[2],argv[3]);
     if (argc==3 && !strcmp(argv[1],"--blacktide")) return blacktide_replay(api,argv[2]);
     if ((argc==5 || argc==6) && !strcmp(argv[1],"--relay-save")) {
         revision=atoi(argv[3]);

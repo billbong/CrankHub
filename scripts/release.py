@@ -97,12 +97,14 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "In the library press **Up → GitHub → A**, allow network access and choose **Sungrid** with A. "
-             "Press A at the cabinet, undock the crank and select a lamp with the crank or D-pad. A flips a cross. Light all nine lamps on five grids. "
-             "B returns to the arcade. Quit and reopen offline to test the install.\n\n"
-             f"Also available via [Docker on your LAN](https://github.com/billbong/CrankHub/blob/{tag}/docs/DEVELOPMENT.md#catalog). "
-             "Reopen GitHub to refresh the [catalog](https://github.com/billbong/CrankHub/tree/catalog/feed). Compatible games and revisions can now arrive without another Hub sideload. GitHub caches can delay updates. "
-             "Downloads shows GET, UPDATE, INSTALLED or OLDER and the offered revision. Press A to install a separate copy. Earlier versions stay in the library. If a game transfer is interrupted and RETRY appears, press A to restart that revision or B to return to the library. Press B in the library to check game storage and occupied slots in Options. Hardware testing is pending.\n\n"
+             "Cartridges can now draw animated monochrome sprites with transparent pixels and test "
+             "rectangle and circle collisions. Existing games and saves use the same format.\n\n"
+             f"Try [Undertow](https://github.com/billbong/CrankHub/blob/{tag}/docs/GAME_DEVELOPMENT.md#sprites-and-contacts) "
+             "from source with `make check-undertow`. Dive past four moving mine gates. "
+             "This local prototype is separate from the ZIP and download catalog.\n\n"
+             "For a catalog game, press **Up → GitHub → A** in the library, allow network access and select Sungrid. "
+             "Press A to install, then A at its cabinet. Use the crank to select a lamp and A to flip a cross. "
+             "Press B to leave and reopen offline. Physical Playdate performance remains unmeasured.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

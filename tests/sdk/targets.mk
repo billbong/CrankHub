@@ -76,3 +76,8 @@ save-pd-fixture:
 .PHONY: check-save-update
 check-save-update: module-runner device download-test
 	PYTHONPATH=scripts python3 tests/saves/save_update.py
+
+.PHONY: check-undertow
+check-undertow: device module-runner
+	$(MAKE) local-game GAME=undertow
+	./build/module --undertow build/local/undertow/undertow-1.crank build/local/undertow/Undertow.pdx/pdex.so

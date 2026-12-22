@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+void sprite_tests(void);
+
 static uint8_t pixels[PIXELS_BYTES];
 static int capture;
 
@@ -453,6 +455,7 @@ int main(int argc,char **argv) {
     }
     capture=argc>1 && !strcmp(argv[1],"--frames");
     library();
+    sprite_tests();
     sessions();
     moon(0);
     moon(1);

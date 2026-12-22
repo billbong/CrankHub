@@ -38,7 +38,7 @@ build/bench build/sanitize: $(BENCH_SRC) $(HOST_DEPS)
 build/test-tide build/tide-sanitize: $(TIDE_SRC) tests/games/tide.c build/waves.inc $(HOST_DEPS)
 	$(CC) $(HOST_FLAGS) $(LUA_CFLAGS) $(filter %.c,$^) $(LUA_LIBS) -lm -o $@
 
-build/test-hub build/hub-sanitize: $(HUB_SRC) tests/games/hub.c tests/games/starter.h $(EMBEDDED) $(HOST_DEPS)
+build/test-hub build/hub-sanitize: $(HUB_SRC) tests/games/hub.c tests/games/sprites.c tests/games/starter.h $(EMBEDDED) $(HOST_DEPS)
 	$(CC) $(HOST_FLAGS) $(LUA_CFLAGS) $(filter %.c,$^) $(LUA_LIBS) -lm -o $@
 
 build/test-feed build/feed-sanitize: tests/catalog/feed.c $(FEED_SRC) src/feed_pins.inc $(HOST_DEPS)

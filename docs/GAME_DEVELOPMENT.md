@@ -56,6 +56,7 @@ Each of 1–8 steps specifies `ticks:degrees:buttons`. Hold 1–150 ticks at 0�
 
 | Study | Run |
 | --- | --- |
+| [Undertow](../games/undertow/main.lua) · mine and wall contacts, close calls and retry | `make check-undertow` |
 | [Beacon](../games/beacon/main.lua) · crank and A under a fresh ID | `make check-local-game` |
 | Vertical input, held directions and cancellation | `make check-local-dpad` |
 | [Relay](../games/relay/main.lua) · hold three targets and resume a stage | `make check-relay` |
@@ -72,6 +73,25 @@ The chunk receives an integer seed and returns two Lua functions. There are no s
 - `draw()` receives a cleared screen once per frame. Use `line(x,y,x2,y2,white)`, `rect(x,y,w,h,white)`, `disc(x,y,r,white)`, `ring(x,y,r,white)`, `label(x,y,text,scale)`, `digits(x,y,value,width,scale)`, `arc(angle,halfWidth,radius,thickness)` and `stamp(x,y,scale)`. White is 1, black is 0. The stamp uses the cover. `polar(angle,radius)` returns x and y around screen center.
 
 [Runtime limits](../src/cart.h) are 64 KiB of Lua allocations per cartridge state, a 25,000-instruction hook per initialization, update or draw and 300,000 estimated drawing work units per frame. These exclude native work and stack. Invalid results, budget overruns and script errors stop the game.
+
+## Sprites and contacts
+
+Use CrankHub 0.19 or later for this provisional API. Older clients can still read format 1 but lack these functions. Keep games that require them local until the catalog can filter by runtime support.
+
+```lua
+local spark = sprite(3, 5, ".#." .. "#X#" .. ".#.", "#.#" .. ".X." .. "#.#")
+-- In draw()
+blit(spark, 42, 10)
+```
+
+- During initialization, `sprite(width, ticks, frame, ...)` returns a handle for this session. Supply 1–8 equal, row-major strings. Use `#` for white, `X` for black and `.` for transparent. Each image is 1–16 pixels on each axis. Total construction is capped at 16,384 pixels, including repeated frames. The native rows use the tracked Lua heap.
+- In draw, `blit(handle, x, y)` clips at the screen edges and layers later draws over earlier ones. Coordinates mark the top left. All instances follow the same session clock, starting at frame one and looping every frame count × ticks. Each frame lasts 1–255 simulation ticks. Pausing and repeated draws leave the frame unchanged. Each call costs 64 + 16 × height drawing units.
+- In update, make at most 256 contact queries in total. `hitboxes(x,y,w,h, x2,y2,w2,h2)` returns true for at least one shared pixel. Adjacent rectangles are clear. Widths are 1–400 and heights 1–240. `hitcircles(x,y,r, x2,y2,r2)` takes centers and radii 0–200. Tangency counts as a hit. Both test geometry independently of sprite masks.
+- Pass integer values, including x from −800 to 800 and y from −480 to 480. Use the integer results of `polar` for crank movement.
+
+Run `make check-undertow` with the SDK to build both outputs under `build/local/undertow/` and replay them. To play, load the local cartridge over USB or use the standalone test ZIP. Turn the crank to slip between a mine and a wall. Clear four gates for 100 points each, plus 50 for each close call. A retries after a hit. B returns to the Hub or pauses active standalone play.
+
+For the first gate, compare `make preview-local GAME=undertow STEPS='95:103:- 1:103:-'` with `make preview-local GAME=undertow STEPS='96:104:- 6:104:-'`. The first run hits a mine on tick 96. The second clears it by one pixel and awards 150 points on tick 102. Run `make undertow-budget` for six Linux host timings after warm-up, excluding the result overlay, SDK and display transfer.
 
 ## Cartridge format 1
 

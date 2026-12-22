@@ -6,6 +6,7 @@ help:
 	@echo "  make test sanitize           Host regression suite and sanitizers"
 	@echo "  make check-docs              Check local links and entry points"
 	@echo "  make check-game GAME=relay   Validate a trusted Lua game"
+	@echo "  make check-undertow          Replay the sprite game on both hosts (SDK)"
 	@echo "  make publish-game GAME=id    Publish a reviewed game to origin/catalog"
 	@echo "  make local-game GAME=relay   Build a cartridge and test PDX (SDK)"
 	@echo "  make package                 Build and smoke-test the Hub ZIP (SDK)"
@@ -39,7 +40,7 @@ package: smoke catalog
 	python3 scripts/package.py
 
 ifeq ($(GITHUB_ACTIONS),true)
-package: docker-test
+package: docker-test check-undertow
 endif
 
 docker-test:
