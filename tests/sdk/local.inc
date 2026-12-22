@@ -24,6 +24,7 @@ static int bearing_steps(void) {
 }
 
 static int relay_steps(void) {
+    int hub=axis_path || library_case;
     degrees=0;
     tap(0);
     tap(kButtonA);
@@ -35,7 +36,7 @@ static int relay_steps(void) {
     expect_prompt(308,158,"HOLD",2);
     expect_prompt(12,215,"TOO SOON   WAIT FOR FULL BARS",2);
     expect_prompt(334,12,"000",3);
-    if (!axis_path) {
+    if (!hub) {
         tap(kButtonB);
         expect_prompt(-1,78,"PAUSED",2);
         tap(0);
@@ -53,6 +54,20 @@ static int relay_steps(void) {
     const int bearings[]={90,225,356,90}; // Cross north, then replay the first lock.
     const char *scores[]={"100","200","300","100"};
     for (int i=0;i<4;i++) {
+        if (i==2) {
+            const int edges[]={353,7},outside[]={352,8};
+            expect_prompt(339,39,"000",2);
+            for (int j=0;j<2;j++) {
+                degrees=edges[j];
+                for (int tick=0;tick<20;tick++) tap(0);
+                expect_prompt(308,158,"A LOCK",2);
+                expect_prompt(339,186,j ? "007" : "353",2);
+                degrees=outside[j];
+                tap(kButtonA);
+                expect_prompt(308,158,"TUNE",2);
+                expect_prompt(334,12,"200",3);
+            }
+        }
         degrees=bearings[i];
         for (int tick=0;tick<19;tick++) tap(0);
         expect_prompt(308,158,"HOLD",2);
@@ -64,7 +79,7 @@ static int relay_steps(void) {
         if (i==2) {
             expect_prompt(-1,78,"ALL CLEAR",3);
             expect_prompt(201,111,"000300",2);
-            expect_prompt(-1,159,axis_path ? "A   RETRY     B   HUB" : "A   RETRY     B   HELP",1);
+            expect_prompt(-1,159,hub ? "A   RETRY     B   HUB" : "A   RETRY     B   HELP",1);
             tap(0);
             tap(kButtonA);
             expect_prompt(334,12,"000",3);
@@ -72,7 +87,7 @@ static int relay_steps(void) {
         }
     }
     printf("%s Relay: early press, reset, three locks, 300 points, retry and first lock passed\n",
-           axis_path ? "Hub" : "Direct");
+           hub ? "Hub" : "Direct");
     return 1;
 }
 

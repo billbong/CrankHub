@@ -50,7 +50,7 @@ check-sungrid: device module-runner
 .PHONY: check-relay
 check-relay: device module-runner
 	$(MAKE) local-game GAME=relay
-	./build/module --relay build/local/relay/relay-2.crank build/local/relay/Relay.pdx/pdex.so
+	./build/module --relay build/local/relay/relay-3.crank build/local/relay/Relay.pdx/pdex.so
 
 .PHONY: check-offline
 check-offline: device download-test module-runner
@@ -90,6 +90,7 @@ check-capacity: device module-runner
 	PYTHONPATH=scripts python3 tests/catalog/undertow.py
 	PYTHONPATH=scripts python3 tests/catalog/raydash.py
 	PYTHONPATH=scripts python3 tests/catalog/lantern.py
+	PYTHONPATH=scripts python3 tests/catalog/relay.py
 
 .PHONY: check-lantern
 check-lantern: device module-runner

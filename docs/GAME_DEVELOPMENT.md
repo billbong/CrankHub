@@ -43,7 +43,7 @@ make local-game GAME=relay
 make check-relay
 ```
 
-Look in `build/local/relay/` for `relay-2.crank`, `Relay.pdx` and the test ZIP. Both hosts use the same cartridge bytes. Local PDX identities are for testing only. Use `make game GAME=skywire` for the registered showcase workflow. See [publication](DEVELOPMENT.md#publication) for distribution.
+Look in `build/local/relay/` for `relay-3.crank`, `Relay.pdx` and the test ZIP. Both hosts use the same cartridge bytes. Local PDX identities are for testing only. Use `make game GAME=skywire` for the registered showcase workflow. See [publication](DEVELOPMENT.md#publication) for distribution.
 
 ## Replay
 
@@ -65,6 +65,12 @@ Each of 1–8 steps specifies `ticks:degrees:buttons`. Hold 1–150 ticks at 0�
 | [Sungrid](../games/sungrid/main.lua) · five grids, two hosts, offline score | `make check-sungrid` |
 | [Skywire](../games/skywire/main.lua) and [Ricochet](../games/ricochet/main.lua) · compare frames, sound and Lua state | `make qa-showcases` |
 | [Blacktide](../games/blacktide/waves.lua) · statically linked C game with Lua wave rules | `make check-blacktide` |
+
+## Relay
+
+[Relay](../games/relay/main.lua) is a runtime 1 game in GitHub Downloads. AIM shows the target and NOW shows the current crank bearing. Hold the arc for 20 ticks, then press A for 100 points per station. An early tap keeps the hold. Leaving the arc clears it. Tune BUOY at 90° ±18°, SHIP at 225° ±12° and BASE at 0° ±7°. All edges count, including 353° and 7° across north.
+
+Up at BUOY jumps to the highest unlocked station with zero points. A dash marks a skipped station and a filled light marks a lock this run. The verified Hub installation remembers unlocks and the best score. Run `make check-relay` for both hosts and `make check-capacity` for installation and offline resume through the Hub.
 
 ## Lua API
 

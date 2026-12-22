@@ -146,6 +146,36 @@ static void ray_record(void) {
 #include "lantern_save.inc"
 
 static void library_steps(void) {
+    if (!strcmp(library_case,"relay-install")) {
+        install_row(6);
+        tap(kButtonA);
+        assert(live && relay_steps());
+        tap(kButtonB);
+        assert(opens==2 && !live);
+        return;
+    }
+    if (!strcmp(library_case,"relay-offline")) {
+        tap(kButtonLeft);
+        show_details();
+        expect_prompt(-1,138,"SAVE R0003",2);
+        expect_prompt(-1,165,"BEST 000300    MILESTONE 2",1);
+        close_details();
+        tap(kButtonA);
+        tap(0);
+        expect_prompt(12,215,"UP TO RESUME AT BASE",1);
+        held=kButtonUp;
+        degrees=353;
+        tap(kButtonUp);
+        held=0;
+        for (int tick=1;tick<20;tick++) tap(0);
+        expect_prompt(308,158,"A LOCK",2);
+        degrees=7;
+        tap(kButtonA);
+        expect_prompt(201,111,"000100",2);
+        tap(kButtonB);
+        assert(!opens && !live);
+        return;
+    }
     if (!strncmp(library_case,"lamp",4)) { lantern_save(); return; }
     if (!strcmp(library_case,"ray")) {
         install_row(4);

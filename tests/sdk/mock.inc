@@ -104,6 +104,7 @@ static SDFile *open_file(const char *file, FileOptions option) {
             assert(!strncmp(file,"Cartridges/lantern-",19) ||
                    !strcmp(file,"Cartridges/raydash-1.crank") || !strcmp(file,"Cartridges/undertow-2.crank") ||
                    !strncmp(file,"Cartridges/probe",16) || !strcmp(file,"Cartridges/sungrid-1.crank") ||
+                   !strcmp(file,"Cartridges/relay-3.crank") ||
                    (relay_stage && !strncmp(file,"Cartridges/relay-",17)) ||
                    (revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
                    !strcmp(file,"Cartridges/skywire-1.crank") ||
