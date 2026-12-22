@@ -104,6 +104,22 @@ int pd_save_identity(SaveBuild *out,const uint8_t approved[64],const char *name,
     return approved && identity(out,approved,name,package,size);
 }
 
+SaveResult pd_save_inspect(const struct playdate_file *api,const char *name,
+                           const uint8_t *package,size_t size,SaveInfo *info,int *verified) {
+    SaveBuild build;
+    disk=api;
+    *verified=api->stat && identity(&build,NULL,name,package,size);
+    if (!*verified) return SAVE_ERROR;
+    FileStat st;
+    if (disk->stat("Saves",&st)!=0) {
+        Search folder={"Saves/",0};
+        if (!disk->listfiles("",match,&folder,1) && !folder.found) return SAVE_MISSING;
+        return SAVE_ERROR;
+    }
+    const SaveFiles reader={.read=read_record,.prior=prior};
+    return st.isdir ? save_inspect(&reader,&build,info) : SAVE_ERROR;
+}
+
 const SaveFiles *pd_save_official(const struct playdate_file *api,SaveBuild *out,
                                   const char *name,const uint8_t *package,size_t size) {
     disk=api;

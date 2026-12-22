@@ -4,18 +4,17 @@
 #include "showcases.inc"
 #include "local.inc"
 #include "undertow.inc"
+#include "raydash.inc"
 #include "offline.inc"
 
 int main(int argc,char **argv) {
     struct playdate_sys sys = {.realloc=realloc, .formatString=format, .error=fail,
         .getReduceFlashing=reduce_flashing, .isCrankDocked=is_docked, .getCrankAngle=angle, .setCrankSoundsDisabled=mute,
         .getButtonState=buttons, .getCurrentTimeMilliseconds=milliseconds,
-        .setUpdateCallback=install, .logToConsole=logline,
-        .getElapsedTime=timer, .resetElapsedTime=reset_timer};
+        .setUpdateCallback=install, .logToConsole=logline};
     struct playdate_display display = {.setRefreshRate=refresh};
-    struct playdate_graphics gfx = {.clear=clear, .loadFont=load, .setFont=font,
-        .drawText=draw, .getFrame=get_frame, .markUpdatedRows=mark};
-    struct playdate_file files = {.open=open_file, .write=write_csv, .close=close_file,
+    struct playdate_graphics gfx = {.getFrame=get_frame, .markUpdatedRows=mark};
+    struct playdate_file files = {.open=open_file, .close=close_file,
         .read=read_game,.mkdir=folder,.listfiles=list_games};
     struct playdate_sound_synth synth = {.newSynth=make_synth,.freeSynth=free_synth,
         .setWaveform=waveform,.playNote=note};
@@ -108,8 +107,10 @@ int main(int argc,char **argv) {
     }
     if (argc==3 && (!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--records")))
         return offline_replay(api,argv[2],!strcmp(argv[1],"--records"));
-    if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay") || !strcmp(argv[1],"--sungrid"))) {
-        int (*steps)(void)=!strcmp(argv[1],"--sungrid") ? sungrid_steps :
+    if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay") || !strcmp(argv[1],"--sungrid") ||
+                    !strcmp(argv[1],"--raydash"))) {
+        int (*steps)(void)=!strcmp(argv[1],"--raydash") ? raydash_steps :
+                           !strcmp(argv[1],"--sungrid") ? sungrid_steps :
                            !strcmp(argv[1],"--relay") ? relay_steps : vertical_steps;
         axis_path=argv[2];
         axis_name=strrchr(axis_path,'/');
@@ -124,8 +125,7 @@ int main(int argc,char **argv) {
         if (tempo_start(api,"device/CrankHub.pdx/pdex.so",0)) return 1;
         return tempo_start(api,argv[2],1);
     }
-    if (argc==3 && !strcmp(argv[1],"--lua-memory")) {
-        memory_log=1;
+    if (argc==3 && !strcmp(argv[1],"--ricochet-hub")) {
         return ricochet_start(api,argv[2],0,0);
     }
     if (argc==3 && !strcmp(argv[1],"--ricochet")) {
@@ -176,9 +176,7 @@ int main(int argc,char **argv) {
         }
         assert(callback(NULL) == 1);
     }
-    expect_digit(103,2); expect_digit(109,5);
-    expect_digit(201,2); expect_digit(207,5);
-    expect_digit(293,0); expect_digit(299,0); expect_digit(305,4); expect_digit(311,0);
+    expect_prompt(-1,79,"LOST AT SEA",3);
     interval = 20;
     notes = 0;
     tap(kButtonA);
@@ -221,27 +219,6 @@ int main(int argc,char **argv) {
     assert(live && disabled);
     event(&api,kEventTerminate,0);
     assert(!live && !disabled && !handles);
-    mounted=0;
-    // Abort mid-Lua, then complete a normal run and one with a short write.
-    event(&api, kEventInit, 0);
-    benchmarks();
-    for (int i = 0; i < 700; i++) assert(callback(NULL) == 1);
-    event(&api, kEventTerminate, 0);
-    assert(logs == 2 && !closed);
-    logs = 0;
-    for (int pass = 1; pass <= 2; pass++) {
-        failure = pass == 2;
-        event(&api, kEventInit, 0);
-        assert(callback);
-        benchmarks();
-        int count = MODES * (WARMUP + SAMPLES) / 4 + AI_MODES * (ARENA_WARMUP + ARENA_SAMPLES);
-        for (int i = 0; i < count; i++) assert(callback(NULL) == 1);
-        press = kButtonA;
-        assert(callback(NULL) == 1);
-        assert(callback(NULL) == 0 && ok == pass * (MODES + AI_MODES) && logs == pass * (MODES + AI_MODES));
-        assert(closed == pass && done == pass && lines == (failure ? 3 : MODES + AI_MODES + 1));
-        event(&api, kEventTerminate, 0);
-    }
     dlclose(lib);
-    puts("Packaged Linux module passed twice with mock SDK callbacks");
+    puts("Packaged Hub passed with mock SDK callbacks");
 }

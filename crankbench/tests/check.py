@@ -20,7 +20,7 @@ for row in rows:
             raise SystemExit(f"Invalid percentiles: {row}")
 print(summary, "csv_runs=36")
 
-expected = subprocess.check_output([sys.executable, "tests/bench/arena_reference.py"], text=True).strip()
+expected = subprocess.check_output([sys.executable, "crankbench/tests/arena_reference.py"], text=True).strip()
 observed = subprocess.check_output([binary, "--verify-arena"], text=True).strip()
 if observed != expected:
     raise SystemExit(f"Arena mismatch: {observed} vs {expected}")

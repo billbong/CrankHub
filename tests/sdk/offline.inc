@@ -55,7 +55,7 @@ static int offline_list(const char *path,void (*visit)(const char *,void *),void
     if (!strcmp(path,"Saves")) return pd_list(path,visit,ud,hidden);
     if (!hidden) return list_games(path,visit,ud,hidden);
     if (!strcmp(path,"Cartridges")) usage_scans++;
-    DIR *dir=opendir(path);
+    DIR *dir=opendir(*path ? path : ".");
     if (!dir) return -1;
     struct dirent *entry;
     while ((entry=readdir(dir))) {
@@ -68,6 +68,10 @@ static int offline_list(const char *path,void (*visit)(const char *,void *),void
 static int removals;
 static int offline_unlink(const char *path,int recursive) {
     assert(!recursive && !handles);
+    if (library_case && !strcmp(library_case,"ray")) {
+        assert(!strcmp(path,"Cartridges/raydash-1.crank") && !removals++);
+        return unlink(path);
+    }
     if (library_case && !strcmp(library_case,"refill")) {
         static const char *paths[]={"Cartridges/sungrid-1.crank","Cartridges/skywire-1.crank",
                                     "Cartridges/ricochet-1.crank"};
@@ -102,23 +106,42 @@ static int offline_unlink(const char *path,int recursive) {
     return rename(path,"held-package");
 }
 
+static void game_list(void) {
+    tap(kButtonB);
+    tap(kButtonA);
+    expect_prompt(-1,12,"MANAGE GAMES",2);
+}
+
+static void show_details(void) {
+    game_list();
+    tap(kButtonA);
+    expect_prompt(-1,12,"GAME INFO",2);
+}
+
+static void close_details(void) {
+    tap(kButtonB);
+    tap(kButtonB);
+    tap(kButtonB);
+    expect_prompt(241,12,"LIBRARY",1);
+}
+
 static void manage_replay(int count) {
     const char *title=relay_stage ? "RELAY" : count==1 ? "RICOCHET" : "SKYWIRE";
-    tap(kButtonDown);
+    tap(kButtonA);
     expect_prompt(-1,12,"REMOVE GAME",2);
     expect_prompt(158,51,title,3);
     expect_prompt(181,82,title,1);
     expect_prompt(215,99,relay_stage ? "0003" : "0001",1);
     expect_prompt(-1,127,"SAVES AND BACKUPS STAY",2);
     tap(kButtonA); // Default KEEP
-    expect_prompt(241,12,"DOWN INFO",1);
-    tap(kButtonDown);
+    expect_prompt(-1,12,"GAME INFO",2);
+    tap(kButtonA);
     tap(kButtonRight);
     tap(kButtonB);
-    expect_prompt(241,12,"DOWN INFO",1);
-    assert(!removals && opened==count);
+    expect_prompt(-1,12,"GAME INFO",2);
+    assert(!removals && opened==count+1 && !renames);
     if (!strcmp(manage_case,"cancel")) return;
-    tap(kButtonDown);
+    tap(kButtonA);
     tap(kButtonRight);
     broken=!strcmp(manage_case,"unreadable") ? 2 : 0;
     tap(kButtonA);
@@ -127,18 +150,19 @@ static void manage_replay(int count) {
     if (rejected || !strcmp(manage_case,"denied")) {
         expect_prompt(142,110,"REMOVAL FAILED",2);
         tap(kButtonB);
-        expect_prompt(241,12,"DOWN INFO",1);
-        return;
-    }
-    assert(opened==2*count); // Original selection rechecked, then survivors rediscovered.
-    if (count==1 || relay_stage) {
         expect_prompt(241,12,"LIBRARY",1);
         return;
     }
-    tap(kButtonDown);
+    assert(opened==2*count+1); // Discovery, inspection, recheck and survivor scan.
+    expect_prompt(-1,12,"MANAGE GAMES",2);
+    if (count==1 || relay_stage) {
+        expect_prompt(-1,96,"NO INSTALLED GAMES",2);
+        return;
+    }
+    tap(kButtonA);
     expect_prompt(158,51,"RICOCHET",3);
     expect_prompt(215,99,"0001",1);
-    tap(kButtonB);
+    close_details();
     tap(kButtonA);
     assert(live);
     expect_prompt(148,130,"A LAUNCH",2);
@@ -219,9 +243,13 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                     tap(kButtonA);
                     for (int i=0;i<50;i++) tap(0);
                     assert(opens==2 && !active);
-                    tap(kButtonDown);
+                    show_details();
                     expect_prompt(215,99,"0002",1);
-                    tap(kButtonB);
+                    if (!strcmp(catalog_case,"backup-fail")) {
+                        expect_prompt(-1,138,"SAVE UNAVAILABLE  S01",2);
+                        assert(renames==2); // Only receipt and game publication.
+                    }
+                    close_details();
                     fail_rename=!strcmp(catalog_case,"backup-fail");
                     tap(kButtonA);
                     expect_prompt(148,130,"A LAUNCH",2);
@@ -291,7 +319,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                     tap(kButtonB);
                     assert(!active && opens==2);
                     tap(kButtonLeft);
-                    tap(kButtonDown);
+                    show_details();
                     expect_prompt(215,99,"0001",1);
                 }
             }
@@ -301,9 +329,10 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                 tap(kButtonA);
                 for (int i=0;i<30;i++) tap(0);
                 assert(opens==(retry ? 4 : 2) && !active);
-                tap(kButtonDown);
+                show_details();
                 expect_prompt(215,99,"0002",1);
-                tap(kButtonB);
+                expect_prompt(-1,138,"SAVE R0001",2);
+                close_details();
                 tap(kButtonA);
                 expect_prompt(148,130,"A LAUNCH",2);
                 docked=1;
@@ -332,13 +361,17 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     assert(callback && opened==count && !handles && !live);
     tap(kButtonLeft);
     if (manage_case) {
-        // Waking the device must disarm a pending removal.
         tap(kButtonDown);
+        expect_prompt(241,12,"LIBRARY",1);
+        show_details();
+        for (int i=0;i<30;i++) tap(0);
+        // Waking the device must disarm a pending removal.
+        tap(kButtonA);
         tap(kButtonRight);
         event(&api,kEventResume,0);
         tap(kButtonA);
         assert(!removals);
-        expect_prompt(241,12,"DOWN INFO",1);
+        expect_prompt(-1,12,"GAME INFO",2);
         manage_replay(count);
         event(&api,kEventTerminate,0);
         assert(!handles && !live);

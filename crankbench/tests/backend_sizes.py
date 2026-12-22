@@ -10,7 +10,7 @@ def output(*args):
 
 def measure(backend):
     with TemporaryDirectory(dir="build") as work:
-        run(["make", "-s", "-C", work, "-f", "../../tests/bench/backend_size.mk",
+        run(["make", "-s", "-C", work, "-f", "../../crankbench/tests/backend_size.mk",
              "BACKEND=" + backend, "build/pdex.elf"], check=True, stdout=sys.stderr)
         elf = work + "/build/pdex.elf"
         names = {line.split()[-1] for line in
@@ -27,7 +27,7 @@ def measure(backend):
         return tuple(map(int, row.split()[:3]))
 
 
-expected = output(sys.executable, "tests/bench/arena_reference.py")
+expected = output(sys.executable, "crankbench/tests/arena_reference.py")
 if output("./build/bench", "--verify-arena") != expected:
     raise SystemExit("Host pursuit replay differs from independent reference")
 print(expected, file=sys.stderr)

@@ -1,4 +1,4 @@
-# Public commands. Host compiles, SDK replays and diagnostics live in tests/.
+# Public commands. Host compiles, SDK replays live in tests/.
 .DEFAULT_GOAL := help
 .PHONY: help
 help:
@@ -6,6 +6,7 @@ help:
 	@echo "  make test sanitize           Host regression suite and sanitizers"
 	@echo "  make check-docs              Check local links and entry points"
 	@echo "  make check-game GAME=relay   Validate a trusted Lua game"
+	@echo "  make check-raydash           Replay swept contacts on both hosts (SDK)"
 	@echo "  make check-undertow          Replay the sprite game on both hosts (SDK)"
 	@echo "  make publish-game GAME=id    Publish a reviewed game to origin/catalog"
 	@echo "  make local-game GAME=relay   Build a cartridge and test PDX (SDK)"
@@ -18,7 +19,7 @@ CC ?= cc
 LUA_CFLAGS ?= $(shell pkg-config --cflags lua5.4)
 LUA_LIBS ?= $(shell pkg-config --libs lua5.4)
 FLAGS := -std=c11 -Wall -Wextra -Wpedantic -Werror -Isrc -Ibuild
-HEADERS := $(wildcard src/*.h src/bench/*.h)
+HEADERS := $(wildcard src/*.h)
 EMBEDDED := build/waves.inc build/moon.inc
 TIDE_SRC := src/tide.c src/tide_draw.c src/tide_waves.c src/ink.c src/lua_runtime.c
 HUB_SRC := $(TIDE_SRC) src/package.c src/session.c src/arcade.c src/cart.c
@@ -27,7 +28,6 @@ FEED_SRC := src/package.c src/feed.c $(MONO)/monocypher.c $(MONO)/optional/monoc
 
 include tests/host.mk
 include tests/sdk/targets.mk
-include tests/bench/targets.mk
 
 .PHONY: clean device package docker-test
 clean:
@@ -40,7 +40,7 @@ package: smoke catalog
 	python3 scripts/package.py
 
 ifeq ($(GITHUB_ACTIONS),true)
-package: docker-test check-undertow check-capacity
+package: docker-test check-undertow check-raydash check-capacity
 endif
 
 docker-test:

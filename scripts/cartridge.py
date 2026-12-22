@@ -12,7 +12,7 @@ HEADER = struct.Struct("<4sBBHI16s10s18s8x")
 PROJECTS = ("skywire", "ricochet", "sungrid")
 
 
-RUNTIME = 2
+RUNTIME = 3
 MARKER = b"-- CrankHub runtime "
 
 
@@ -52,6 +52,8 @@ def build(project, *, allow_shared=True):
         raise ValueError("Invalid runtime level")
     if level < 2 and re.search(rb"\b(sprite|blit|hitboxes|hitcircles)\s*\(", src):
         raise ValueError("Sprites and contacts require runtime 2")
+    if level < 3 and re.search(rb"\bsweepcircle\s*\(", src):
+        raise ValueError("Swept contacts require runtime 3")
     if level > 1:
         src = MARKER + str(level).encode() + b"\n" + src
         if len(src) > 16384:

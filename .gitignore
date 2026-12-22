@@ -9,3 +9,7 @@ __pycache__/
 *.pem
 *.key
 .env
+/crankbench/device/build/
+/crankbench/device/*.pdx/
+/crankbench/device/Source/pdex.*
+/crankbench/device/Source/LUA-LICENSE.txt

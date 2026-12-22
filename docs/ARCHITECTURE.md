@@ -11,7 +11,7 @@
 | Game bindings and budgets | [cart.c](../src/cart.c) |
 | Built-in native example with Lua spawns | [tide.c](../src/tide.c), [tide_waves.c](../src/tide_waves.c) |
 | Standalone entry point | [standalone/main.c](../standalone/main.c) |
-| Synthetic workloads and comparison VM | [src/bench](../src/bench/) |
+| Synthetic workloads and comparison VM | [crankbench/src/bench](../crankbench/src/bench/) |
 
 ## Runtime
 
@@ -19,11 +19,11 @@ The SDK calls native C. CrankHub links its own Lua 5.4 core, separate from the S
 
 The host samples input once per callback. The session runs 20 ms ticks with at most 80 ms of catch-up. A press reaches only one tick. Docking suspends simulation. A displayed frame uses a 400 × 240 monochrome buffer, 52 bytes per row including padding. Clip to the visible area. The [game API](GAME_DEVELOPMENT.md#lua-api) defines script limits.
 
-C owns timing, rendering, sound, storage and hot loops. Expose bounded operations to Lua for rules, progression and events. Keep per-frame work and allocation bounded. Scope future handles to the active session and free them on teardown. Standalone games share the session and renderer. Benchmark dispatch and its VM stay out of standalone games.
+C owns timing, rendering, sound, storage and hot loops. Expose bounded operations to Lua for rules, progression and events. Keep per-frame work and allocation bounded. Scope future handles to the active session and free them on teardown. Standalone games share the session and renderer. [CrankBench](../crankbench/device/main.c) owns measurement, synthetic workloads and the comparison VM. The Hub and standalone games only keep the simulation clock.
 
 ## Downloads and installation
 
-Only an explicit request in the Hub may contact GitHub or the private LAN mirror. The [downloader](../device/download.c) asks for access, requires HTTP 200 and reads at most 2,048 bytes per frame. On interruption it detaches callbacks, closes the connection and waits for input. A retries a selected game from byte zero after rechecking capacity. B cancels before further reads.
+Only D-pad Up in the library opens Downloads. Only an explicit request in the Hub may contact GitHub or the private LAN mirror. The [downloader](../device/download.c) asks for access, requires HTTP 200 and reads at most 2,048 bytes per frame. On interruption it detaches callbacks, closes the connection and waits for input. A retries a selected game from byte zero after rechecking capacity. B cancels before further reads.
 
 GitHub HTTPS supplies a fresh [catalog](../src/feed.c) per request. Branch writers control the games. The generated list checksum detects truncation and accidental damage. It cannot authenticate a publisher. The fixed prefix identifies the existing save namespace. The plain HTTP LAN mirror accepts only its compiled snapshot. Each row pins a filename, title, size and digest. The payload is single-line base64 with a final LF. A shared buffer holds the transfer or active package. Browsing uses static metadata. Launch rechecks the chosen file before executing Lua. Local storage assumes a trusted writer.
 
@@ -36,6 +36,8 @@ Stage the cartridge and verify its readback. Reuse a retained `Evidence/<package
 Otherwise stage, read back and rename the new index before publishing the cartridge. Never unlink a committed receipt to force a rename. A failure in between may leave inert evidence. The old game stays playable through cancellation or a failed commit. After a successful update, verify the new file against the listing before retiring the previous copies. A failed cleanup can leave extra bytes on disk.
 
 Discovery groups validated files by ID and chooses the highest numeric revision. Each cabinet holds the active byte count and the total for all copies. The bounded scan handles 64 canonical filenames, with room required for one incoming file. A larger USB collection requires cleanup in Data Disk mode. A skipped file blocks downloads. The 20-ID limit is separate from the 20-title, 13,312-byte GitHub feed. Downloads draws six rows per page and blocks matching and older offers.
+
+Options → Manage Games uses a separate cursor for installed IDs. Opening Game Info rechecks the package and receipt once before reading the record. Require a matching receipt for a different save revision too. The read-only adapter has no write or rename callbacks and creates no directories. A first successful launch still owns migration and recovery.
 
 Removal defaults to KEEP, including after wake. Explicit confirmation rechecks every selected filename, ID and checksum before unlinking any file. Remove older copies first and the newest last. A filesystem failure can leave a partial set. Refresh the library after unlink attempts. Neither removal nor cleanup touches saves, backups, receipts or other game IDs.
 

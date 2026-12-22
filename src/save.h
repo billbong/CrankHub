@@ -23,6 +23,10 @@ typedef struct {
     int (*prior)(const SaveBuild *,unsigned,const uint8_t *);
 } SaveFiles;
 
+// Read-only metadata. Never migrate a record just to display its revision.
+typedef struct { unsigned revision,best,milestone; } SaveInfo;
+SaveResult save_inspect(const SaveFiles *,const SaveBuild *,SaveInfo *);
+
 // Only the verified launcher may activate, migrate or recover a save.
 // Ordinary reads and checkpoints never initiate recovery.
 SaveResult save_activate(const SaveFiles *,const SaveBuild *,unsigned *best,unsigned *milestone);

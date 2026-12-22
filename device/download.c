@@ -431,7 +431,7 @@ static void draw(uint8_t *pixels) {
             centered(119,"FREE SPACE IN LIBRARY OR VIA DATA DISK",1,1);
             centered(138,"SAVES DO NOT COUNT",1,1);
         } else if (d.reason==scan_error) centered(119,"CHECK CARTRIDGES AND EVIDENCE",1,1);
-        else if (d.reason==slots_error) centered(119,"LIBRARY / DOWN / SELECT REMOVE",1,1);
+        else if (d.reason==slots_error) centered(119,"B  OPTIONS / MANAGE GAMES",1,1);
         else if (d.reason==conflict_error) centered(119,"CHECK CARTRIDGES IN DATA DISK MODE",1,1);
         else if (d.reason==game_error || d.reason==proof_error)
             centered(119,"CHECK DISK SPACE AND RETRY",1,1);

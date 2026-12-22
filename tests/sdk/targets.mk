@@ -11,14 +11,13 @@ check-library:
 .PHONY: smoke module-runner
 module-runner:
 	@mkdir -p build
-	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc '-DCRANK_VERSION="$(shell sed -n "s/^version=//p" device/Source/pdxinfo)"' tests/sdk/module.c src/ink.c -lm -ldl -o build/module
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I$(PLAYDATE_SDK_PATH)/C_API -Isrc tests/sdk/module.c src/ink.c -lm -ldl -o build/module
 
 smoke: device cartridges download-test module-runner
 	./build/module
-	python3 tests/bench/check-device.py build/mock-device.csv
-	@if python3 tests/bench/check-device.py build/mock-short.csv; then exit 1; else echo "Short write rejected as expected"; fi
+	@if grep -aEq 'BENCHMARKS|logic_p50_us|AVG FPS|MAX MS|cart-lua closed|arena_native' device/build/pdex.elf device/CrankHub.pdx/pdex.so; then echo "Unexpected diagnostics in Hub"; exit 1; fi
 
-DL_FLAGS = -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -Idevice -I$(PLAYDATE_SDK_PATH)/C_API $(MONO_FLAGS) '-DCRANK_VERSION="$(shell sed -n "s/^version=//p" device/Source/pdxinfo)"'
+DL_FLAGS = -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -Idevice -I$(PLAYDATE_SDK_PATH)/C_API $(MONO_FLAGS)
 .PHONY: download-test
 download-test:
 	@mkdir -p build
@@ -89,3 +88,9 @@ check-capacity: device module-runner
 	python3 tests/catalog/reinstall.py
 	PYTHONPATH=scripts python3 tests/catalog/compatibility.py
 	PYTHONPATH=scripts python3 tests/catalog/undertow.py
+	PYTHONPATH=scripts python3 tests/catalog/raydash.py
+
+.PHONY: check-raydash
+check-raydash: device module-runner
+	$(MAKE) local-game GAME=raydash
+	./build/module --raydash build/local/raydash/raydash-1.crank build/local/raydash/Raydash.pdx/pdex.so

@@ -53,9 +53,14 @@ static void library(void) {
     assert(a.selected==BLACKTIDE);
     browse(&a,(Input){.b=1});
     assert(a.page==OPTIONS);
-    strcpy(a.usage,"GAMES 5 KIB / 32 MIB    SLOTS 2 / 20");
+    strcpy(a.usage,"GAMES 0 KIB / 32 MIB    SLOTS 0 / 20");
+    strcpy(a.available,"32768 KIB FREE");
     arcade_draw(&a,pixels);
     save("build/options.pbm");
+    assert(browse(&a,(Input){.a=1})==STAY && a.page==GAMES);
+    assert(browse(&a,(Input){.a=1})==STAY && a.page==GAMES);
+    assert(browse(&a,(Input){.b=1})==STAY && a.page==OPTIONS);
+    browse(&a,(Input){.vertical=1});
     browse(&a,(Input){.a=1});
     browse(&a,(Input){.vertical=1});
     browse(&a,(Input){.a=1});
@@ -87,14 +92,14 @@ static void sessions(void) {
             in.ms+=20;
             if (i==45 && pass==1) save("build/moon.pbm");
         }
-        assert(s.clock.avg_fps==50 && s.clock.low_fps==50 && s.clock.max_ms==20);
+        assert(!s.clock.pending && s.clock.last==in.ms-20);
         in.docked=1;
         assert(session_frame(&s,in,pixels,&cue));
         assert(cue==SILENT);
         in.ms+=30000;
         in.docked=0;
         assert(session_frame(&s,in,pixels,&cue));
-        assert(s.clock.frames==89 && s.clock.max_ms==20);
+        assert(!s.clock.pending && s.clock.last==in.ms);
         assert(session_close(&s));
         assert(!s.active && !s.clock.pending && !s.pressed && !s.game.lua.state);
     }
@@ -216,6 +221,8 @@ static void packages(void) {
             bytes[flips[j]]^=1;
         }
         assert(package_parse(&p,bytes,n,files[i]));
+        a.copies[a.count]=1;
+        a.size[a.count]=a.total[a.count]=n;
         a.covers[a.count++]=p.cover;
         Session game={0};
         Cue sound;
@@ -254,47 +261,50 @@ static void packages(void) {
     assert(browse(&a,(Input){.vertical=1})==STAY && a.page==LIBRARY);
     assert(browse(&a,(Input){.horizontal=-1})==STAY && a.selected==GAME_COUNT+1);
     Input down={.vertical=1},ok={.a=1},right={.horizontal=1};
-    assert(browse(&a,down)==STAY && a.page==MANAGE && !a.option);
+    Input back={.b=1},up={.vertical=-1};
+    assert(browse(&a,down)==STAY && a.page==LIBRARY);
+    assert(browse(&a,up)==DOWNLOAD);
+    assert(browse(&a,back)==STAY && a.page==OPTIONS);
+    for (int i=0;i<3;i++) assert(browse(&a,up)==STAY && a.page==OPTIONS);
+    assert(browse(&a,ok)==STAY && a.page==GAMES && a.cursor==1);
+    assert(browse(&a,down)==STAY && !a.cursor);
+    assert(browse(&a,up)==STAY && a.cursor==1);
+    arcade_draw(&a,pixels);
+    save("build/games.pbm");
+    assert(browse(&a,ok)==INSPECT && a.page==DETAILS);
+    strcpy(a.save,"SAVE R0001");
+    strcpy(a.record,"BEST 001800    MILESTONE 2");
+    arcade_draw(&a,pixels);
+    save("build/details.pbm");
+    assert(browse(&a,ok)==STAY && a.page==CONFIRM_REMOVE && !a.option);
     arcade_draw(&a,pixels);
     save("build/manage.pbm");
-    assert(browse(&a,ok)==STAY && a.page==LIBRARY);
-    assert(browse(&a,down)==STAY && browse(&a,right)==STAY);
-    assert(browse(&a,(Input){.a=1,.b=1})==STAY && a.page==LIBRARY);
-    assert(browse(&a,down)==STAY && !a.option);
+    assert(browse(&a,ok)==STAY && a.page==DETAILS);
+    assert(browse(&a,ok)==STAY && browse(&a,right)==STAY);
+    assert(browse(&a,(Input){.a=1,.b=1})==STAY && a.page==DETAILS);
+    assert(browse(&a,ok)==STAY && !a.option);
     assert(browse(&a,(Input){.horizontal=1,.a=1})==STAY);
     assert(browse(&a,(Input){.horizontal=-1})==STAY && !a.option);
     assert(browse(&a,right)==STAY && browse(&a,ok)==REMOVE_CART);
     assert(a.selected==GAME_COUNT+1 && a.count==2);
 }
 
-// Keep Ricochet waiting for a serve. Only the supplied callback times vary.
-static void callback_windows(const Package *p) {
+// Preserve fractional ticks, cap catch-up and discard paused time.
+static void fixed_step(const Package *p) {
     Session s={0};
     Cue cue;
     assert(session_package(&s,p,7));
-    const FrameClock *clock=&s.clock;
-    for (unsigned i=0;i<=50;i++)
-        assert(session_frame(&s,(Input){.ms=i*20},pixels,&cue));
-    assert(clock->avg_fps==50 && clock->low_fps==50 && clock->max_ms==20);
-
-    // Thirty intervals in one second require both 33 and 34 ms gaps.
-    for (unsigned i=1;i<=30;i++)
-        assert(session_frame(&s,(Input){.ms=1000+i*1000/30},pixels,&cue));
-    assert(clock->avg_fps==40 && clock->low_fps==30 && clock->max_ms==34);
-
-    for (unsigned i=1;i<=28;i++)
-        assert(session_frame(&s,(Input){.ms=2000+i*32},pixels,&cue));
-    assert(clock->low_fps==30); // The partial window cannot change LOW.
-    // 2896 to 3000 ms exceeds the 80 ms simulation catch-up limit.
-    assert(session_frame(&s,(Input){.ms=3000},pixels,&cue));
-    assert(clock->frames==109 && clock->elapsed==3000);
-    assert(clock->low_fps==29 && clock->max_ms==104);
-
-    for (unsigned i=1;i<=50;i++)
-        assert(session_frame(&s,(Input){.ms=3000+i*20},pixels,&cue));
-    assert(clock->avg_fps==40 && clock->low_fps==29 && clock->max_ms==104);
+    assert(session_frame(&s,(Input){.ms=12},pixels,&cue));
+    assert(session_frame(&s,(Input){.ms=45},pixels,&cue));
+    assert(s.clock.pending==13);
+    assert(session_frame(&s,(Input){.ms=149},pixels,&cue));
+    assert(s.clock.pending==13); // 104 ms gap capped to 4 whole steps.
+    session_resume(&s);
+    assert(session_frame(&s,(Input){.ms=10000},pixels,&cue));
+    assert(s.clock.pending==13);
+    assert(session_frame(&s,(Input){.ms=10007},pixels,&cue));
+    assert(!s.clock.pending);
     assert(session_close(&s));
-    puts("Callback window accounting passed with scripted timestamps");
 }
 
 // Losing a ball keeps the VM. Retry after the third loss closes and reopens it.
@@ -349,7 +359,7 @@ static void ricochet(void) {
     size_t n=fread(bytes,1,sizeof bytes,f);
     assert(feof(f) && !fclose(f));
     assert(package_parse(&p,bytes,n,"ricochet-1.crank"));
-    callback_windows(&p);
+    fixed_step(&p);
     ricochet_retries(&p,0);
     ricochet_retries(&p,1);
     assert(session_package(&s,&p,7));

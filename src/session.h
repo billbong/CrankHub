@@ -5,8 +5,7 @@
 #include "tide.h"
 
 typedef struct {
-    unsigned last, pending, frames, elapsed, window_ms, window_count;
-    unsigned avg_fps, low_fps, max_ms;
+    unsigned last, pending;
     int running;
 } FrameClock;
 

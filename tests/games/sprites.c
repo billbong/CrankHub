@@ -27,6 +27,13 @@ static void animation(void) {
         "return function() "
         "if hitboxes(-2,0,2,2,0,0,1,1) or not hitboxes(-1,0,2,2,0,1,1,1) "
         "or not hitcircles(-3,4,3,0,0,2) or hitcircles(-3,4,3,0,0,1) "
+        "or not sweepcircle(0,0,100,0,4,50,10,6) or sweepcircle(0,0,100,0,4,50,11,6) "
+        "or not sweepcircle(100,100,0,0,0,50,50,0) or sweepcircle(0,0,1,1,0,2,2,0) "
+        "or not sweepcircle(0,0,0,0,2,3,4,3) or sweepcircle(0,0,0,0,2,3,4,2) "
+        "or not sweepcircle(-800,-480,800,480,0,0,0,0) "
+        "or sweepcircle(-800,-480,800,480,200,-800,480,200) "
+        "or not sweepcircle(0,0,30,40,1,-3,-4,4) or sweepcircle(0,0,30,40,1,-3,-4,3) "
+        "or not sweepcircle(0,0,30,40,1,33,44,4) or sweepcircle(0,0,30,40,1,33,44,3) "
         "or not hitcircles(0,0,0,0,0,0) then fail() end return 0,0,0 end,"
         "function() blit(base,6,0) blit(top,6,0) blit(top,0,1) end";
     uint8_t pixels[PIXELS_BYTES];
@@ -60,11 +67,15 @@ static void invalid(void) {
     const char *update[]={
         "sprite(1,1,'.')","blit(s,0,0)","hitboxes(0,0,1,1,0,0,0,1)",
         "hitcircles(0,0,201,0,0,1)","hitcircles(1.5,0,0,0,0,1)",
+        "sweepcircle(0,0,0,0,0,0,0,201)","sweepcircle(0,0,801,0,0,0,0,1)",
+        "sweepcircle(0,0,1,1,1,1,1)","sweepcircle(0,0,1.5,1,1,1,1,1)",
+        "for i=1,256 do sweepcircle(0,0,1,1,1,1,1,1) end hitcircles(0,0,0,1,1,1)",
         "hitcircles(800,480,0,0,0,-1)",
         "for i=1,257 do hitboxes(0,0,1,1,0,0,1,1) end"
     };
     const char *draw[]={
         "sprite(1,1,'.')","hitboxes(0,0,1,1,0,0,1,1)","blit({},0,0)",
+        "sweepcircle(0,0,10,10,1,5,5,1)",
         "blit(s,801,0)","blit(s,0,0/0)","for i=1,938 do blit(s,0,0) end"
     };
     const char **cases[]={init,update,draw};

@@ -17,7 +17,6 @@ typedef struct {
     Scene scene;
     Cue cue;
     unsigned seed;
-    unsigned avg_fps, low_fps, max_ms;
     int wave, age, tick, spawn, event, health, reload, grace, charge, pulse;
     int score, kills, combo, chain, rapid, spread, boss_hp, damage;
     Point player, aim;

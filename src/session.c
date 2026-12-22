@@ -39,21 +39,6 @@ void session_resume(Session *s) {
     s->pressed=0;
 }
 
-// Measure actual callback spacing, independently of capped simulation catch-up.
-static void measure(FrameClock *c,unsigned gap) {
-    c->frames++;
-    c->elapsed+=gap;
-    c->window_count++;
-    c->window_ms+=gap;
-    if (gap>c->max_ms) c->max_ms=gap;
-    if (c->window_ms>=1000) {
-        unsigned fps=(1000*c->window_count+c->window_ms/2)/c->window_ms;
-        if (!c->low_fps || fps<c->low_fps) c->low_fps=fps;
-        c->window_count=c->window_ms=0;
-    }
-    if (c->elapsed) c->avg_fps=(1000*c->frames+c->elapsed/2)/c->elapsed;
-}
-
 static int advance(Session *s,Input in,Cue *sound) {
     if (s->phase==REFIT && in.ms-s->scene_ms>=200 && in.horizontal) {
         tide_refit(&s->game.tide,in.horizontal>0);
@@ -72,7 +57,6 @@ static int advance(Session *s,Input in,Cue *sound) {
     }
     unsigned gap=in.ms-c->last;
     c->last=in.ms;
-    measure(c,gap);
     c->pending+=gap>80 ? 80 : gap;
     s->pressed|=in.a;
     while (c->pending>=20 && s->phase==SAIL) {
@@ -111,9 +95,7 @@ static void overlay(const Session *s) {
     } else {
         centered(78,s->phase==WON ? (s->package ? "ALL CLEAR" : "ORBIT CLEAR") : "SIGNAL LOST",3,1);
         text(126,111,"SCORE",2,1); number(201,111,s->score,6,2,1);
-        text(98,138,"AVG",1,1); number(122,138,s->clock.avg_fps,2,1,1);
-        text(158,138,"LOW",1,1); number(182,138,s->clock.low_fps,2,1,1);
-        text(218,138,"MAX MS",1,1); number(262,138,s->clock.max_ms,4,1,1);
+        line(108,141,292,141,1);
         centered(159,"A   RETRY     B   HUB",1,1);
     }
 }
@@ -132,9 +114,6 @@ int session_frame(Session *s,Input in,uint8_t *pixels,Cue *sound) {
     if (!advance(s,in,sound)) return 0;
     if (s->id==BLACKTIDE) {
         Tide *g=&s->game.tide;
-        g->avg_fps=s->clock.avg_fps;
-        g->low_fps=s->clock.low_fps;
-        g->max_ms=s->clock.max_ms;
         tide_draw(g,pixels,in.docked);
     } else {
         if (!cart_draw(&s->game.lua,pixels)) return 0;

@@ -30,7 +30,7 @@ static void probe_info(int id,int rev) {
     FileStat st;
     assert(!pd_stat(path,&st));
     snprintf(size,sizeof size,"%u BYTES",st.size);
-    tap(kButtonDown);
+    show_details();
     expect_prompt(181,82,label,1);
     expect_prompt(215,99,version,1);
     expect_prompt(264,99,size,1);
@@ -39,9 +39,11 @@ static void probe_info(int id,int rev) {
 static void refill(void) {
     const char *titles[]={"SUNGRID","SKYWIRE","RICOCHET"};
     tap(kButtonLeft);
+    game_list();
     for (int i=0;i<3;i++) {
-        tap(kButtonDown);
+        tap(kButtonA);
         expect_prompt(158,51,titles[i],3);
+        tap(kButtonA);
         tap(kButtonRight);
         tap(kButtonA);
     }
@@ -59,9 +61,9 @@ static void refill(void) {
         tap(kButtonA);
         for (int i=0;i<50;i++) tap(0);
         assert(!active && opens==2+2*sun);
-        tap(kButtonDown);
+        show_details();
         expect_prompt(158,51,titles[1-sun],3);
-        tap(kButtonB);
+        close_details();
     }
     tap(kButtonB);
     expect_prompt(-1,195,"GAMES 6 KIB / 32 MIB    SLOTS 2 / 20",1);
@@ -73,7 +75,7 @@ static void ocean_replay(int resume) {
         tap(kButtonUp);
         tap(kButtonA);
         for (int i=0;i<20;i++) tap(0);
-        tap(kButtonUp); // Wrap from Skywire to the fourth game.
+        for (int i=0;i<3;i++) tap(kButtonDown); // Fourth game.
         tap(kButtonA);
         for (int i=0;i<65;i++) tap(0);
         assert(opens==2 && !active && opened==1);
@@ -89,6 +91,11 @@ static void ocean_replay(int resume) {
         return;
     }
     tap(kButtonLeft);
+    show_details();
+    expect_prompt(-1,138,"SAVE R0002",2);
+    expect_prompt(-1,165,"BEST 001800    MILESTONE 2",1);
+    assert(!renames && save_reads==1);
+    close_details();
     tap(kButtonA);
     docked=1;
     tap(0);
@@ -117,7 +124,58 @@ static void ocean_replay(int resume) {
     assert(!opens);
 }
 
+static void ray_install(void) {
+    tap(kButtonUp);
+    tap(kButtonA);
+    for (int i=0;i<20;i++) tap(0);
+    for (int i=0;i<4;i++) tap(kButtonDown);
+    tap(kButtonA);
+    for (int i=0;i<50;i++) tap(0);
+    assert(!active);
+}
+
+static void ray_record(void) {
+    int before=renames;
+    show_details();
+    expect_prompt(158,51,"RAYDASH",3);
+    expect_prompt(-1,138,"SAVE R0001",2);
+    expect_prompt(-1,165,"BEST 003200    MILESTONE 5",1);
+    assert(renames==before);
+}
+
 static void library_steps(void) {
+    if (!strcmp(library_case,"ray")) {
+        ray_install();
+        tap(kButtonA);
+        constellations(0);
+        tap(kButtonB);
+        ray_record();
+        tap(kButtonA);
+        tap(kButtonRight);
+        tap(kButtonA);
+        expect_prompt(-1,96,"NO INSTALLED GAMES",2);
+        tap(kButtonB);
+        tap(kButtonB);
+        ray_install();
+        ray_record();
+        assert(opens==4 && removals==1);
+        return;
+    }
+    if (!strcmp(library_case,"stars")) {
+        tap(kButtonLeft);
+        ray_record();
+        close_details();
+        tap(kButtonA);
+        tap(0);
+        expect_prompt(60,216,"UP  RESUME MAP",1);
+        held=kButtonUp;
+        tap(kButtonUp);
+        held=0;
+        constellations(5);
+        tap(kButtonB);
+        assert(!opens && !renames);
+        return;
+    }
     if (!strcmp(library_case,"dive") || !strcmp(library_case,"resume")) {
         ocean_replay(!strcmp(library_case,"resume"));
         return;
@@ -141,13 +199,29 @@ static void library_steps(void) {
     }
     int old=!strcmp(library_case,"old");
     if (old || !strcmp(library_case,"all")) {
+        // Enter from a built-in. Visit every list page, then wrap both ways.
+        game_list();
+        for (int i=0;i<20;i++) {
+            char id[16];
+            snprintf(id,sizeof id,"PROBE%02d",i);
+            tap(kButtonA);
+            expect_prompt(181,82,id,1);
+            tap(kButtonB);
+            tap(kButtonDown);
+        }
+        tap(kButtonUp);
+        tap(kButtonA);
+        expect_prompt(181,82,"PROBE19",1);
+        assert(!renames && !removals && !opens);
+        close_details();
         // Walk through all 22 cabinets, then cross the wrap with the crank.
         tap(kButtonRight);
         for (int i=0;i<20;i++) {
             int rev=i==19 ? (old ? 2 : 10) : 1;
             tap(kButtonRight);
             probe_info(i,rev);
-            tap(kButtonB);
+            if (i!=19) expect_prompt(-1,138,"SAVE NOT VERIFIED",2);
+            close_details();
             probe_game(i,rev,i==19);
         }
         tap(0);
@@ -165,6 +239,7 @@ static void library_steps(void) {
         tap(kButtonLeft);
         if (middle) for (int i=0;i<10;i++) tap(kButtonLeft);
         probe_info(middle ? 9 : 19,middle ? 1 : 10);
+        tap(kButtonA);
         if (!middle) {
             FileStat a,b;
             assert(!pd_stat("Cartridges/probe19-2.crank",&a));
@@ -176,12 +251,14 @@ static void library_steps(void) {
         tap(kButtonRight);
         tap(kButtonB);
         assert(!removals);
-        tap(kButtonDown);
+        tap(kButtonA);
         tap(kButtonRight);
         tap(kButtonA);
         assert(removals==(middle ? 1 : 2));
-        probe_info(middle ? 10 : 18,1);
         tap(kButtonB);
+        tap(kButtonB);
+        probe_info(middle ? 10 : 18,1);
+        close_details();
         probe_game(middle ? 10 : 18,1,0);
         assert(!opens);
         return;
@@ -222,6 +299,10 @@ static void library_steps(void) {
     for (int i=0;i<40;i++) tap(0);
     assert(opens==2 && !active);
     probe_info(19,first ? 2 : 10);
-    tap(kButtonB);
+    if (first) {
+        expect_prompt(-1,138,"NO SAVE YET",2);
+        assert(access("Saves",F_OK)!=0);
+    }
+    close_details();
     probe_game(19,first ? 2 : 10,!first);
 }

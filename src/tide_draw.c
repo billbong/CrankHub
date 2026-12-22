@@ -60,9 +60,8 @@ static void panel(const Tide *g, int docked) {
         centered(79,g->scene==WON?"DAWN BREAKS":"LOST AT SEA",3,1);
         text(71,119,"SCORE",1,1); number(71,134,g->score,6,2,1);
         text(247,119,"KILLS",1,1); number(247,134,g->kills,4,2,1);
-        text(55,155,"AVG FPS",1,1); number(103,155,g->avg_fps,2,1,1);
-        text(153,155,"LOW FPS",1,1); number(201,155,g->low_fps,2,1,1);
-        text(251,155,"MAX MS",1,1); number(293,155,g->max_ms,4,1,1);
+        text(172,119,"WAVE",1,1); number(172,134,g->wave,2,2,1);
+        line(71,160,329,160,1);
         centered(174,"A   RETRY      B   HUB",1,1);
     }
 }

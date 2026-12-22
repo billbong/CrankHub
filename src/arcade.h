@@ -4,14 +4,16 @@
 
 #include "input.h"
 #include "package.h"
-typedef enum { BOOT, LIBRARY, OPTIONS, LAUNCH_ERROR, MANAGE, REMOVE_ERROR } Page;
-typedef enum { STAY, PLAY, BENCHMARK, DOWNLOAD, REMOVE_CART } Action;
+typedef enum { BOOT, LIBRARY, OPTIONS, LAUNCH_ERROR, GAMES, DETAILS, CONFIRM_REMOVE, REMOVE_ERROR } Page;
+typedef enum { STAY, PLAY, INSPECT, DOWNLOAD, REMOVE_CART } Action;
 typedef struct {
     Page page;
     int selected, count, skipped;
     Cover covers[SLOT_LIMIT];
     unsigned size[SLOT_LIMIT], total[SLOT_LIMIT], copies[SLOT_LIMIT];
     char usage[48],available[24]; // Refreshed once on entering Options.
+    char save[32],record[48];
+    int cursor;
     unsigned animation, boot;
     int offset, option, mute, still, click, tracking;
     float last_angle, turn;

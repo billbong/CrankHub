@@ -18,13 +18,29 @@ Action browse(Arcade *a, Input in) {
         if (++a->boot < 65 && !a->still && !in.a && !in.b && !in.horizontal && !in.vertical) return STAY;
         home(a,0);
     }
-    if (a->page == MANAGE) {
+    if (a->page == CONFIRM_REMOVE) {
         // Select and confirm on separate presses. B always cancels.
-        if (in.b || a->selected<GAME_COUNT || a->selected>=GAME_COUNT+a->count) home(a,0);
+        if (in.b) a->page=DETAILS;
         else if (in.horizontal) a->option=in.horizontal>0;
         else if (in.a) {
             if (a->option) return REMOVE_CART;
-            home(a,0);
+            a->page=DETAILS;
+        }
+        return STAY;
+    }
+    if (a->page == DETAILS) {
+        if (in.b) a->page=GAMES;
+        else if (in.a) { a->option=0; a->page=CONFIRM_REMOVE; }
+        return STAY;
+    }
+    if (a->page == GAMES) {
+        if (in.b) { a->option=0; a->page=OPTIONS; }
+        else if (a->count && in.vertical) {
+            a->cursor=(a->cursor+a->count+in.vertical)%a->count;
+            a->click=1;
+        } else if (a->count && in.a) {
+            a->page=DETAILS;
+            return INSPECT;
         }
         return STAY;
     }
@@ -34,22 +50,18 @@ Action browse(Arcade *a, Input in) {
     }
     if (a->page == OPTIONS) {
         if (in.b) home(a,0);
-        else if (in.vertical) a->option = (a->option+4+in.vertical)%4;
-        else if (in.a || in.horizontal) {
-            if (a->option == 0) a->mute ^= 1;
-            if (a->option == 1) a->still ^= 1;
-            if (a->option == 2 && in.a) return DOWNLOAD;
-            if (a->option == 3 && in.a) return BENCHMARK;
+        else if (in.vertical) a->option = (a->option+3+in.vertical)%3;
+        else if (a->option==0 && in.a) {
+            a->page=GAMES;
+            a->cursor=a->selected>=GAME_COUNT ? a->selected-GAME_COUNT : 0;
+        } else if (in.a || in.horizontal) {
+            if (a->option == 1) a->mute ^= 1;
+            if (a->option == 2) a->still ^= 1;
         }
         a->click = in.vertical || in.horizontal || in.a;
         return STAY;
     }
     if (in.vertical<0) return DOWNLOAD;
-    if (in.vertical>0 && a->selected>=GAME_COUNT && a->selected<GAME_COUNT+a->count) {
-        a->page=MANAGE;
-        a->option=0;
-        return STAY;
-    }
     if (in.a) return PLAY;
     if (in.b) { a->page=OPTIONS; a->option=0; return STAY; }
     if (a->offset) a->offset -= (a->offset + (a->offset>0 ? 3 : -3))/4;
@@ -231,15 +243,48 @@ static void cabinet(int x,int id,int t,int active,const Arcade *a) {
     }
 }
 
-static void manage(const Arcade *a) {
-    int slot=a->selected-GAME_COUNT;
-    const Cover *c=&a->covers[slot];
+static void game_id(int x,int y,const Cover *c,int on) {
     char id[sizeof c->id];
     for (size_t i=0;i<sizeof id;i++) {
         char ch=c->id[i];
         id[i]=ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
     }
-    centered(12,"REMOVE GAME",2,1);
+    text(x,y,id,1,on);
+}
+
+static void games(const Arcade *a) {
+    centered(12,"MANAGE GAMES",2,1);
+    line(18,37,382,37,1);
+    if (!a->count) {
+        centered(96,"NO INSTALLED GAMES",2,1);
+        centered(125,"BUILT IN GAMES STAY IN THE LIBRARY",1,1);
+        centered(220,"B  OPTIONS",1,1);
+        return;
+    }
+    enum { ROWS=5 };
+    int first=a->cursor/ROWS*ROWS;
+    number(27,16,a->cursor+1,2,1,1);
+    text(45,16,"/",1,1);
+    number(57,16,a->count,2,1,1);
+    for (int i=first;i<first+ROWS && i<a->count;i++) {
+        const Cover *c=&a->covers[i];
+        int y=44+(i-first)*33,on=i!=a->cursor;
+        if (!on) plate(18,y,364,30,5,1);
+        text(30,y+8,c->title,2,on);
+        game_id(152,y+11,c,on);
+        text(255,y+11,"R",1,on);
+        number(262,y+11,c->revision,4,1,on);
+        char size[24];
+        snprintf(size,sizeof size,"%u BYTES",a->total[i]);
+        text(368-6*(int)strlen(size),y+11,size,1,on);
+    }
+    centered(220,"UP / DOWN    A  GAME INFO    B  OPTIONS",1,1);
+}
+
+static void manage(const Arcade *a) {
+    int slot=a->cursor;
+    const Cover *c=&a->covers[slot];
+    centered(12,a->page==DETAILS ? "GAME INFO" : "REMOVE GAME",2,1);
     line(18,37,382,37,1);
     plate(26,49,110,62,6,1);
     plate(28,51,106,58,5,0);
@@ -247,13 +292,24 @@ static void manage(const Arcade *a) {
         box(33+(i%32)*3,56+(i/32)*3,3,3,1);
     text(158,51,c->title,3,1);
     text(158,82,"ID",1,1);
-    text(181,82,id,1,1);
+    game_id(181,82,c,1);
     text(158,99,"REVISION",1,1);
     number(215,99,c->revision,4,1,1);
-    centered(127,"SAVES AND BACKUPS STAY",2,1);
     char size[56];
     snprintf(size,sizeof size,"%u BYTES",a->size[slot]);
     text(264,99,size,1,1);
+    if (a->page==DETAILS) {
+        line(18,124,382,124,1);
+        centered(138,a->save,2,1);
+        centered(165,a->record,1,1);
+        if (a->copies[slot]>1) {
+            snprintf(size,sizeof size,"%u COPIES / %u BYTES TOTAL",a->copies[slot],a->total[slot]);
+            centered(185,size,1,1);
+        }
+        centered(220,"A  REMOVE GAME    B  GAME LIST",1,1);
+        return;
+    }
+    centered(127,"SAVES AND BACKUPS STAY",2,1);
     if (a->copies[slot]>1) {
         snprintf(size,sizeof size,"REMOVE ALL %u COPIES / %u BYTES TOTAL",
                  a->copies[slot],a->total[slot]);
@@ -276,7 +332,8 @@ void arcade_draw(const Arcade *a, uint8_t *pixels) {
         for (unsigned i=0;i<a->boot/5;i++) box(129+i*11,198,8,3,1);
         return;
     }
-    if (a->page==MANAGE) {
+    if (a->page==GAMES) { games(a); return; }
+    if (a->page==DETAILS || a->page==CONFIRM_REMOVE) {
         manage(a);
         return;
     }
@@ -288,10 +345,10 @@ void arcade_draw(const Arcade *a, uint8_t *pixels) {
             text(143,149,"A / B   RETURN TO LIBRARY",1,1);
             return;
         }
-        const char *labels[]={a->mute?"SOUND     OFF":"SOUND      ON",
-            a->still?"MOTION    LOW":"MOTION   FULL","DOWNLOADS   >","BENCHMARKS  >"};
-        for (int i=0;i<4;i++) {
-            int v=70+i*30, active=i==a->option;
+        const char *labels[]={"MANAGE GAMES >",
+            a->mute?"SOUND     OFF":"SOUND      ON",a->still?"MOTION    LOW":"MOTION   FULL"};
+        for (int i=0;i<3;i++) {
+            int v=77+i*36, active=i==a->option;
             if (active) plate(135,v,197,30,5,1);
             text(150,v+8,labels[i],2,!active);
         }
@@ -314,7 +371,7 @@ void arcade_draw(const Arcade *a, uint8_t *pixels) {
     pip(8,0,1,t); logo_text(49,8,"CRANKHUB",2,1);
     if (a->skipped) text(161,12,"USB CHECK",1,1);
     else text(151,12,"UP  DOWNLOADS",1,1);
-    text(241,12,a->selected>=GAME_COUNT ? "DOWN INFO" : "LIBRARY",1,1);
+    text(241,12,"LIBRARY",1,1);
     plate(300,5,88,20,4,1);
     number(316,12,a->selected+1,2,1,0);
     text(341,12,"/",1,0);

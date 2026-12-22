@@ -306,11 +306,6 @@ static int ricochet_start(PlaydateAPI api,const char *module,int direct,int repl
     for (int i=0;i<35;i++) tap(0);
     expect_prompt(319,2,"000100",2);
     assert(notes==2 && last_note.hz==587);
-    if (memory_log) {
-        assert(memory_step==3);
-        tap(kButtonB);
-        assert(memory_step==5 && !live);
-    }
     if (replay) {
         ReadField read=dlsym(lib,"game_value");
         assert(read);

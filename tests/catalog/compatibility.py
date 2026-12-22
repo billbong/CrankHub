@@ -50,7 +50,7 @@ with TemporaryDirectory() as temp:
     ref = commit()
     # Model a future Hub publishing another, incompatible revision.
     name, data = build(10, 2)
-    body = data[:-4].replace(b"CrankHub runtime 2", b"CrankHub runtime 3")
+    body = data[:-4].replace(b"CrankHub runtime 2", b"CrankHub runtime 4")
     future = body + crc32(body).to_bytes(4, "little")
     assert stage(folder, "ricochet", (name.name, future))
     current = (folder / feed.INDEX).read_bytes()
@@ -70,7 +70,7 @@ with TemporaryDirectory() as temp:
     invalid.mkdir()
     body = current[:-129]
     for bad in (body.replace(ref.encode(), b"/" * 40),
-                body.replace(b"2|" + ref.encode(), b"3|" + ref.encode()),
+                body.replace(b"2|" + ref.encode(), b"4|" + ref.encode()),
                 body.replace(b"ricochet-2.", b"ricochet-11."),
                 body.replace(b"ricochet-2.", b"other-2.")):
         assert body != bad

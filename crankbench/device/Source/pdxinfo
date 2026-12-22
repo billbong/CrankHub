@@ -1,0 +1,6 @@
+name=CrankBench
+author=Bill B.
+description=Motion and pursuit benchmarks
+bundleID=com.bruu.crankbench
+version=0.5.0
+buildNumber=6

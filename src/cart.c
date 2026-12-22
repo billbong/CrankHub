@@ -184,6 +184,25 @@ static int l_hitcircles(lua_State *L) {
     return 1;
 }
 
+// Distance from a stationary centre to a closed line segment. The coordinate
+// limits bound dot products below 4 million. Squared products need int64_t.
+static int l_sweepcircle(lua_State *L) {
+    contact(L,8);
+    int x=integer(L,1,-800,800),y=integer(L,2,-480,480);
+    int dx=integer(L,3,-800,800)-x,dy=integer(L,4,-480,480)-y;
+    int px=integer(L,6,-800,800)-x,py=integer(L,7,-480,480)-y;
+    int radius=integer(L,5,0,200)+integer(L,8,0,200);
+    int projection=px*dx+py*dy,length2=dx*dx+dy*dy;
+    if (projection>0 && projection<length2) {
+        int64_t cross=px*dy-py*dx;
+        lua_pushboolean(L,cross*cross<=(int64_t)radius*radius*length2);
+    } else {
+        if (projection>0) { px-=dx; py-=dy; }
+        lua_pushboolean(L,px*px+py*py<=radius*radius);
+    }
+    return 1;
+}
+
 typedef struct { const char *data; size_t length; } Chunk;
 static const char *source(lua_State *L,void *data,size_t *len) {
     (void)L;
@@ -218,6 +237,7 @@ static int init(lua_State *L) {
     lua_rawsetp(L,LUA_REGISTRYINDEX,&sprite_type);
     lua_register(L,"sprite",l_sprite); lua_register(L,"blit",l_blit);
     lua_register(L,"hitboxes",l_hitboxes); lua_register(L,"hitcircles",l_hitcircles);
+    lua_register(L,"sweepcircle",l_sweepcircle);
     lua_register(L,"stamp",l_stamp);
     lua_register(L,"milestone",l_milestone);
     if (lua_load(L,source,chunk,"game","t")!=LUA_OK) return lua_error(L);

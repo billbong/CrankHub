@@ -47,7 +47,7 @@ def read_results(path):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("usage: python3 tests/bench/check-device.py bench-VERSION.csv")
+        raise SystemExit("usage: python3 crankbench/tests/check-device.py bench-VERSION.csv")
     try:
         results = read_results(Path(sys.argv[1]))
     except (OSError, ValueError, csv.Error) as error:

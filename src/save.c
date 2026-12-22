@@ -60,6 +60,18 @@ static int active(const Record *r,const SaveBuild *b) {
     return get(r->data+REV)==b->revision && !memcmp(r->data+DIGEST,b->digest,64);
 }
 
+SaveResult save_inspect(const SaveFiles *fs,const SaveBuild *b,SaveInfo *out) {
+    Record r;
+    SaveResult status=fetch(fs,b,&r,NULL);
+    if (status!=SAVE_OK) return status;
+    unsigned revision=get(r.data+REV);
+    if (!active(&r,b) && (revision==b->revision || !fs->prior ||
+        !fs->prior(b,revision,r.data+DIGEST))) return SAVE_ERROR;
+    unsigned packed=get(r.data+BEST);
+    *out=(SaveInfo){revision,packed&SCORE_MASK,packed>>20};
+    return SAVE_OK;
+}
+
 SaveResult save_progress(const SaveFiles *fs,const SaveBuild *b,unsigned *best,unsigned *milestone) {
     Record r;
     SaveResult result=fetch(fs,b,&r,NULL);
