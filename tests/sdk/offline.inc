@@ -17,14 +17,19 @@ static int fault(const char *name) {
 }
 
 static int offline_rename(const char *from,const char *to) {
-    // Model device filesystems that refuse to replace an existing receipt.
+    // Never rely on rename-over-existing for either game snapshots or receipts.
+    if (library_case && !strncmp(to,"Saves/",6) && !access(to,F_OK)) {
+        assert(!strcmp(to+strlen(to)-4,".sav"));
+        errno=EEXIST;
+        return -1;
+    }
     if (library_case && !strncmp(to,"Evidence/",9) && !access(to,F_OK)) {
         fprintf(stderr,"Receipt already exists: %s\n",to);
         errno=EEXIST;
         return -1;
     }
     renames++;
-    if ((fault("reset-fail") && !strstr(to,".bak")) || (fault("exit-retry") && renames==1)) return -1;
+    if ((fault("reset-fail") && !strstr(to,".bak")) || (fault("exit-retry") && renames<=2)) return -1;
     return pd_rename(from,to);
 }
 
@@ -68,6 +73,12 @@ static int offline_list(const char *path,void (*visit)(const char *,void *),void
 static int removals;
 static int offline_unlink(const char *path,int recursive) {
     assert(!recursive && !handles);
+    if (library_case && strstr(path,".sav.undo")) return unlink(path);
+    if (library_case && !strncmp(library_case,"lamp",4)) {
+        if (strcmp(path,"Cartridges/lantern-1.crank")==0) removals++;
+        else assert(strstr(path,"-lantern.sav.a") || strstr(path,"-lantern.sav.b"));
+        return unlink(path);
+    }
     if (library_case && !strcmp(library_case,"ray")) {
         assert(!strcmp(path,"Cartridges/raydash-1.crank") && !removals++);
         return unlink(path);
@@ -405,6 +416,8 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         tap(0);
     }
     if (relay_stage) {
+        // Rename failure also exercises the no-replace fallback.
+        int failures=full_at==SPACE_RENAME ? 2 : 1;
         int resumed=!strcmp(relay_stage,"wake");
         int retry=resumed || !strcmp(relay_stage,"retry");
         int win=retry || !strcmp(relay_stage,"full") || !strcmp(relay_stage,"win");
@@ -433,7 +446,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             tap(kButtonA);
             expect_prompt(201,111,"000200",2);
             if (full_at) {
-                assert(space_errors==1);
+                assert(space_errors==failures);
                 expect_prompt(105,185,"SAVE UNAVAILABLE",2);
                 if (retry) full_at=SPACE_OK;
                 if (resumed) {
@@ -444,7 +457,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             }
         }
         tap(kButtonB);
-        if (win) assert(space_errors==(retry ? 1 : full_at ? 2 : 0));
+        if (win) assert(space_errors==failures*(retry ? 1 : full_at ? 2 : 0));
         if (shorten || full_at) expect_prompt(105,185,"SAVE UNAVAILABLE",2);
         event(&api,kEventTerminate,0);
         assert(!live && !handles);
@@ -463,7 +476,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         event(&api,kEventTerminate,0);
         assert(!handles);
         dlclose(lib);
-        if (fault("exit-retry")) assert(renames==2);
+        if (fault("exit-retry")) assert(renames==3); // Direct and fallback failed, exit retried.
         printf("Offline menu: Ricochet %d scored 100, prior BEST checked=%d\n",revision,records);
         return 0;
     }

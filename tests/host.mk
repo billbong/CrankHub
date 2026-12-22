@@ -1,5 +1,5 @@
-# Compile the same three host suites with and without instrumentation.
-HOST_BINS := build/test-tide build/test-hub build/test-feed
+# Compile the same four host suites with and without instrumentation.
+HOST_BINS := build/test-tide build/test-hub build/test-feed build/test-state
 SAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 MONO_FLAGS := -I$(MONO) -I$(MONO)/optional
 HOST_FLAGS := $(FLAGS) -O2 $(CFLAGS)
@@ -9,13 +9,15 @@ HOST_DEPS := $(HEADERS) tests/host.mk Makefile
 test: check-docs timing-fixture cartridges $(HOST_BINS)
 	python3 scripts/feed.py
 	./build/test-feed
+	./build/test-state
 	./build/test-hub
 	./build/test-tide
 	PYTHONPATH=scripts python3 tests/release/release_test.py
 	PYTHONPATH=scripts python3 tests/catalog/cartridge_test.py
 	PYTHONPATH=scripts python3 tests/catalog/publish.py
 
-sanitize: timing-fixture cartridges build/tide-sanitize build/hub-sanitize build/feed-sanitize
+sanitize: timing-fixture cartridges build/tide-sanitize build/hub-sanitize build/feed-sanitize build/state-sanitize
+	./build/state-sanitize
 	./build/tide-sanitize
 	./build/hub-sanitize
 	./build/feed-sanitize
@@ -26,13 +28,17 @@ check-docs:
 timing-fixture:
 	python3 scripts/cartridge.py tests/games/tempo
 
-build/tide-sanitize build/hub-sanitize build/feed-sanitize: private HOST_FLAGS := $(FLAGS) $(SAN_FLAGS)
+build/tide-sanitize build/hub-sanitize build/feed-sanitize build/state-sanitize: private HOST_FLAGS := $(FLAGS) $(SAN_FLAGS)
 
 build/test-tide build/tide-sanitize: $(TIDE_SRC) tests/games/tide.c build/waves.inc $(HOST_DEPS)
 	$(CC) $(HOST_FLAGS) $(LUA_CFLAGS) $(filter %.c,$^) $(LUA_LIBS) -lm -o $@
 
 build/test-hub build/hub-sanitize: $(HUB_SRC) tests/games/hub.c tests/games/sprites.c tests/games/starter.h $(EMBEDDED) $(HOST_DEPS)
 	$(CC) $(HOST_FLAGS) $(LUA_CFLAGS) $(filter %.c,$^) $(LUA_LIBS) -lm -o $@
+
+build/test-state build/state-sanitize: tests/saves/state.c src/save.c $(HOST_DEPS)
+	@mkdir -p build
+	$(CC) $(HOST_FLAGS) $(filter %.c,$^) -o $@
 
 build/test-feed build/feed-sanitize: tests/catalog/feed.c $(FEED_SRC) src/feed_pins.inc $(HOST_DEPS)
 	@mkdir -p build

@@ -58,7 +58,7 @@ end
 
     def play(case, source=("-", "-"), directory=storage):
         result = run([module, "--library", hub, case, *source], cwd=directory)
-        assert result.returncode == (42 if case == "cut" else 0), case
+        assert result.returncode == (42 if case in ("cut", "save-cut") else 0), case
 
     def usage(count):
         used = sum(p.stat().st_size for p in carts.iterdir())
@@ -88,6 +88,15 @@ end
     play("old")
     assert save.read_bytes() == original and (carts / old[0]).read_bytes() == old[1]
     play("deny", update, copytree(storage, work / "denied"))
+    interrupted = copytree(storage, work / "no-replace")
+    play("save-cut", update, interrupted)
+    record = interrupted / "Saves" / save.name
+    undo = record.with_suffix(".sav.undo")
+    assert not record.exists() and undo.read_bytes() == original
+    play("restart-save", directory=interrupted)
+    assert not undo.exists() and int.from_bytes(record.read_bytes()[84:88], "little") == 10
+    assert int.from_bytes(record.read_bytes()[152:156], "little") == 70
+    print("Legacy progress survived interrupted no-replace migration and resumed offline")
     play("retry", update)
     expected = {p.name: data for p, data in [*games, new]}
     assert content() == expected

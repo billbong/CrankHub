@@ -101,7 +101,8 @@ static SDFile *open_file(const char *file, FileOptions option) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
         if (offline) {
-            assert(!strcmp(file,"Cartridges/raydash-1.crank") || !strcmp(file,"Cartridges/undertow-2.crank") ||
+            assert(!strncmp(file,"Cartridges/lantern-",19) ||
+                   !strcmp(file,"Cartridges/raydash-1.crank") || !strcmp(file,"Cartridges/undertow-2.crank") ||
                    !strncmp(file,"Cartridges/probe",16) || !strcmp(file,"Cartridges/sungrid-1.crank") ||
                    (relay_stage && !strncmp(file,"Cartridges/relay-",17)) ||
                    (revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||

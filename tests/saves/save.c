@@ -163,7 +163,7 @@ static int replace_record(const char *stage,const char *path) {
     return rename(stage,path)==0;
 }
 
-static const SaveFiles files={read_record,stage_record,replace_record,NULL};
+static const SaveFiles files={read_record,stage_record,replace_record,NULL,NULL};
 #else
 static SaveFiles files;
 #endif

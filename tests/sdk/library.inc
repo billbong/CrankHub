@@ -124,11 +124,11 @@ static void ocean_replay(int resume) {
     assert(!opens);
 }
 
-static void ray_install(void) {
+static void install_row(int row) {
     tap(kButtonUp);
     tap(kButtonA);
     for (int i=0;i<20;i++) tap(0);
-    for (int i=0;i<4;i++) tap(kButtonDown);
+    for (int i=0;i<row;i++) tap(kButtonDown);
     tap(kButtonA);
     for (int i=0;i<50;i++) tap(0);
     assert(!active);
@@ -143,9 +143,12 @@ static void ray_record(void) {
     assert(renames==before);
 }
 
+#include "lantern_save.inc"
+
 static void library_steps(void) {
+    if (!strncmp(library_case,"lamp",4)) { lantern_save(); return; }
     if (!strcmp(library_case,"ray")) {
-        ray_install();
+        install_row(4);
         tap(kButtonA);
         constellations(0);
         tap(kButtonB);
@@ -156,7 +159,7 @@ static void library_steps(void) {
         expect_prompt(-1,96,"NO INSTALLED GAMES",2);
         tap(kButtonB);
         tap(kButtonB);
-        ray_install();
+        install_row(4);
         ray_record();
         assert(opens==4 && removals==1);
         return;
@@ -195,6 +198,11 @@ static void library_steps(void) {
         assert(live && !opens);
         expect_prompt(333,6,"000000",1);
         tap(kButtonB);
+        return;
+    }
+    if (!strcmp(library_case,"restart-save")) {
+        tap(kButtonLeft);
+        probe_game(19,10,1);
         return;
     }
     int old=!strcmp(library_case,"old");
@@ -304,5 +312,6 @@ static void library_steps(void) {
         assert(access("Saves",F_OK)!=0);
     }
     close_details();
+    if (!strcmp(library_case,"save-cut")) interrupt=2;
     probe_game(19,first ? 2 : 10,!first);
 }

@@ -66,8 +66,12 @@ static int prior(const SaveBuild *current,unsigned rev,const uint8_t *digest) {
     return 0;
 }
 
+static int retire(const char *path) {
+    return disk->unlink && disk->unlink(path,0)==0;
+}
+
 const SaveFiles *pd_save_files(const struct playdate_file *api) {
-    static const SaveFiles files={read_record,stage,replace,prior};
+    static const SaveFiles files={read_record,stage,replace,prior,retire};
     FileStat st;
     disk=api;
     if (disk->stat("Saves",&st)==0) return st.isdir ? &files : NULL;

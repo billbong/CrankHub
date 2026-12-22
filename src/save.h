@@ -1,6 +1,7 @@
 #ifndef HUB_SAVE_H
 #define HUB_SAVE_H
 #include <stdint.h>
+#include "game_memory.h"
 #include <stddef.h>
 
 // Internal only. Caller supplies a verified package and approved publisher.
@@ -11,7 +12,7 @@ typedef struct {
     uint8_t digest[64];
 } SaveBuild;
 
-typedef enum { SAVE_ERROR=-1, SAVE_MISSING=0, SAVE_OK=1, SAVE_RECOVERED=2 } SaveResult;
+typedef enum { SAVE_ERROR=-1, SAVE_MISSING=0, SAVE_OK=1, SAVE_RECOVERED=2, SAVE_RESTORED=3 } SaveResult;
 
 // Single writer. Read requires an exact size. Missing means confirmed absent.
 // Write must flush and close. Replace must atomically rename or leave old intact.
@@ -21,11 +22,20 @@ typedef struct {
     int (*replace)(const char *,const char *);
     // Confirm a damaged older record against independent installation evidence.
     int (*prior)(const SaveBuild *,unsigned,const uint8_t *);
+    // Retire only inactive generations or verified, superseded rollback files.
+    int (*retire)(const char *);
 } SaveFiles;
 
 // Read-only metadata. Never migrate a record just to display its revision.
-typedef struct { unsigned revision,best,milestone; } SaveInfo;
+typedef struct { unsigned revision,best,milestone,version; } SaveInfo;
 SaveResult save_inspect(const SaveFiles *,const SaveBuild *,SaveInfo *);
+
+typedef struct {
+    GameMemory memory;
+    unsigned best,milestone,generation;
+} SaveState;
+SaveResult state_open(const SaveFiles *,const SaveBuild *,unsigned version,SaveState *);
+int state_store(const SaveFiles *,const SaveBuild *,SaveState *);
 
 // Only the verified launcher may activate, migrate or recover a save.
 // Ordinary reads and checkpoints never initiate recovery.

@@ -89,6 +89,12 @@ check-capacity: device module-runner
 	PYTHONPATH=scripts python3 tests/catalog/compatibility.py
 	PYTHONPATH=scripts python3 tests/catalog/undertow.py
 	PYTHONPATH=scripts python3 tests/catalog/raydash.py
+	PYTHONPATH=scripts python3 tests/catalog/lantern.py
+
+.PHONY: check-lantern
+check-lantern: device module-runner
+	$(MAKE) local-game GAME=lantern
+	./build/module --lantern build/local/lantern/lantern-1.crank build/local/lantern/Lantern.pdx/pdex.so
 
 .PHONY: check-raydash
 check-raydash: device module-runner

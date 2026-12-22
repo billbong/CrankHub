@@ -6,6 +6,7 @@ help:
 	@echo "  make test sanitize           Host regression suite and sanitizers"
 	@echo "  make check-docs              Check local links and entry points"
 	@echo "  make check-game GAME=relay   Validate a trusted Lua game"
+	@echo "  make check-lantern           Sail through the scrolling map on both hosts (SDK)"
 	@echo "  make check-raydash           Replay swept contacts on both hosts (SDK)"
 	@echo "  make check-undertow          Replay the sprite game on both hosts (SDK)"
 	@echo "  make publish-game GAME=id    Publish a reviewed game to origin/catalog"
@@ -40,7 +41,7 @@ package: smoke catalog
 	python3 scripts/package.py
 
 ifeq ($(GITHUB_ACTIONS),true)
-package: docker-test check-undertow check-raydash check-capacity
+package: docker-test check-undertow check-raydash check-lantern check-capacity
 endif
 
 docker-test:

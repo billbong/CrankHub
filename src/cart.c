@@ -148,11 +148,17 @@ static int l_sprite(lua_State *L) {
     return 1;
 }
 
-static int l_blit(lua_State *L) {
-    if (lua_gettop(L)!=3 || lua_type(L,1)!=LUA_TUSERDATA || !lua_getmetatable(L,1)) stop(L);
-    lua_rawgetp(L,LUA_REGISTRYINDEX,&sprite_type);
+static void *handle(lua_State *L,int index,const char *type) {
+    if (lua_type(L,index)!=LUA_TUSERDATA || !lua_getmetatable(L,index)) stop(L);
+    lua_rawgetp(L,LUA_REGISTRYINDEX,type);
     if (!lua_rawequal(L,-1,-2)) stop(L);
-    const Sprite *s=lua_touserdata(L,1);
+    lua_pop(L,2);
+    return lua_touserdata(L,index);
+}
+
+static int l_blit(lua_State *L) {
+    if (lua_gettop(L)!=3) stop(L);
+    const Sprite *s=handle(L,1,&sprite_type);
     LuaRuntime *rt=charge(L,64+16*s->height);
     unsigned frame=rt->ticks/s->period%s->frames;
     blit(integer(L,2,-800,800),integer(L,3,-480,480),s->rows+frame*s->height,s->height);
@@ -163,6 +169,98 @@ static void contact(lua_State *L,int args) {
     LuaRuntime *rt=runtime(L);
     if (!rt->updating || !rt->work || lua_gettop(L)!=args) stop(L);
     rt->work--;
+}
+
+// Palette sprites are pinned by the map's Lua uservalue. The map and all
+// native backing storage die with the session and count against CART_HEAP.
+static const char map_type;
+enum { TILE=16, MAP_CELLS=4096, PALETTE=8 };
+typedef struct {
+    int width,height;
+    const Sprite *tiles[PALETTE];
+    uint8_t cells[];
+} Map;
+
+static int l_tilemap(lua_State *L) {
+    LuaRuntime *rt=runtime(L);
+    int count=lua_gettop(L)-2;
+    if (rt->updating || rt->drawing || count<1 || count>PALETTE ||
+        lua_type(L,2)!=LUA_TSTRING) stop(L);
+    int width=integer(L,1,1,128);
+    size_t n;
+    const char *cells=lua_tolstring(L,2,&n);
+    if (!n || n>MAP_CELLS || n%width || n/width>128 || n>rt->work) stop(L);
+    rt->work-=n;
+    Map *map=lua_newuserdatauv(L,sizeof(Map)+n,1);
+    map->width=width;
+    map->height=(int)n/width;
+    lua_createtable(L,count,0);
+    for (int i=0;i<count;i++) {
+        map->tiles[i]=handle(L,i+3,&sprite_type);
+        lua_pushvalue(L,i+3);
+        lua_rawseti(L,-2,i+1);
+    }
+    lua_setiuservalue(L,-2,1);
+    for (size_t i=0;i<n;i++) {
+        int tile=cells[i]=='.' ? 0 : cells[i]-'A'+1;
+        if (cells[i]!='.' && (tile<1 || tile>count)) stop(L);
+        map->cells[i]=(uint8_t)tile;
+    }
+    lua_rawgetp(L,LUA_REGISTRYINDEX,&map_type);
+    lua_setmetatable(L,-2);
+    return 1;
+}
+
+static int l_tileat(lua_State *L) {
+    contact(L,3);
+    const Map *m=handle(L,1,&map_type);
+    int x=integer(L,2,-4096,4096),y=integer(L,3,-4096,4096);
+    lua_pushinteger(L,x<0 || y<0 || x>=m->width*TILE || y>=m->height*TILE ?
+        -1 : m->cells[y/TILE*m->width+x/TILE]);
+    return 1;
+}
+
+static int origin(int center,int world,int span) {
+    if (world<=span || center<=span/2) return 0;
+    return center+span/2>world ? world-span : center-span/2;
+}
+
+static int l_viewport(lua_State *L) {
+    if (lua_gettop(L)!=3) stop(L);
+    const Map *m=handle(L,1,&map_type);
+    int x=origin(integer(L,2,-4096,4096),m->width*TILE,WIDTH);
+    int y=origin(integer(L,3,-4096,4096),m->height*TILE,HEIGHT);
+    int endx=(x+WIDTH+TILE-1)/TILE,endy=(y+HEIGHT+TILE-1)/TILE;
+    if (endx>m->width) endx=m->width;
+    if (endy>m->height) endy=m->height;
+    LuaRuntime *rt=charge(L,320*(endx-x/TILE)*(endy-y/TILE));
+    for (int j=y/TILE;j<endy;j++) for (int i=x/TILE;i<endx;i++) {
+        unsigned index=m->cells[j*m->width+i];
+        if (!index) continue;
+        const Sprite *s=m->tiles[index-1];
+        unsigned f=rt->ticks/s->period%s->frames;
+        blit(i*TILE-x,j*TILE-y,s->rows+f*s->height,s->height);
+    }
+    lua_pushinteger(L,x);
+    lua_pushinteger(L,y);
+    return 2;
+}
+
+static int l_saveformat(lua_State *L) {
+    LuaRuntime *rt=runtime(L);
+    if (rt->drawing || rt->updating || rt->memory.version || lua_gettop(L)!=1) stop(L);
+    rt->memory.version=integer(L,1,1,65535);
+    return 0;
+}
+
+static int l_memory(lua_State *L) {
+    LuaRuntime *rt=runtime(L);
+    int count=lua_gettop(L);
+    if (!rt->updating || !rt->memory.version || (count!=1 && count!=2)) stop(L);
+    int at=integer(L,1,1,GAME_WORDS)-1;
+    if (count==2) rt->memory.words[at]=integer(L,2,INT32_MIN,INT32_MAX);
+    lua_pushinteger(L,rt->memory.words[at]);
+    return 1;
 }
 
 static int l_hitboxes(lua_State *L) {
@@ -235,6 +333,13 @@ static int init(lua_State *L) {
     lua_register(L,"polar",l_polar); lua_register(L,"arc",l_arc);
     lua_newtable(L);
     lua_rawsetp(L,LUA_REGISTRYINDEX,&sprite_type);
+    lua_newtable(L);
+    lua_rawsetp(L,LUA_REGISTRYINDEX,&map_type);
+    lua_register(L,"tilemap",l_tilemap);
+    lua_register(L,"tileat",l_tileat);
+    lua_register(L,"viewport",l_viewport);
+    lua_register(L,"saveformat",l_saveformat);
+    lua_register(L,"memory",l_memory);
     lua_register(L,"sprite",l_sprite); lua_register(L,"blit",l_blit);
     lua_register(L,"hitboxes",l_hitboxes); lua_register(L,"hitcircles",l_hitcircles);
     lua_register(L,"sweepcircle",l_sweepcircle);

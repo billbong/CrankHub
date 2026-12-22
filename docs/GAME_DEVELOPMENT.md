@@ -57,6 +57,7 @@ Each of 1–8 steps specifies `ticks:degrees:buttons`. Hold 1–150 ticks at 0�
 | Study | Run |
 | --- | --- |
 | [Raydash](../games/raydash/main.lua) · dashes, mine contact, charge exhaustion and six maps | `make check-raydash` |
+| [Lantern](../games/lantern/main.lua) · scrolling, salvage, aiming across north and retry | `make check-lantern` |
 | [Undertow](../games/undertow/main.lua) · mine and wall contacts, close calls and retry | `make check-undertow` |
 | [Beacon](../games/beacon/main.lua) · crank and A under a fresh ID | `make check-local-game` |
 | Vertical input, held directions and cancellation | `make check-local-dpad` |
@@ -101,6 +102,24 @@ Aim with the crank. A jumps up to 100 pixels along the dotted line. A mine anywh
 Run `make check-undertow` with the SDK to build both outputs under `build/local/undertow/` and replay them. Install Undertow through GitHub in the Hub. Crank past 12 gates in Shelf, Rift and Abyss. The mines drift in Rift and the current speeds up in Abyss. Each gate is worth 100 points. Skim a live mine for 50 extra. A spends a pulse to clear the current mine. Two skims recharge it. Up at the start resumes the deepest unlocked area with zero points. A retries after a hit. B returns to the Hub or pauses active standalone play.
 
 For the first gate, compare `make preview-local GAME=undertow STEPS='95:103:- 1:103:-'` with `make preview-local GAME=undertow STEPS='96:104:- 6:104:-'`. The first run hits a mine on tick 96. The second clears it by one pixel and awards 150 points on tick 102. Run `make -C crankbench undertow-budget` for six Linux host timings after warm-up, excluding the result overlay, SDK and display transfer.
+
+## Scrolling maps
+
+[Lantern](../games/lantern/main.lua) uses **runtime 4** (Hub 0.23 or newer) for maps and game memory. Set `"runtime": 4` in game.json for either feature.
+
+- Initialize with `local map = tilemap(width, cells, sprite1, ...)`. A cell is 16 × 16 pixels. Supply 1–8 sprites and a single row-major string without separators. A dot leaves a cell empty. Letters A through H select the corresponding supplied sprites, anchored at the cell’s top left. Each axis is 1–128 cells, with at most 4,096 cells per map. Each cell consumes one unit of the shared 16,384 sprite pixel construction budget. Maps are immutable and keep their sprites alive.
+- In update, `tileat(map, x, y)` uses world pixels and returns −1 outside the map, 0 for empty or the sprite index 1–8. Each call uses one of the 256 contact queries. The game decides which tiles block movement.
+- In draw, `local ox, oy = viewport(map, x, y)` draws the visible tiles around the requested world center. The camera stops at map edges, anchoring smaller maps at zero. Subtract the returned origin when drawing actors. Screen labels need no adjustment. Both calls accept integer coordinates from −4096 through 4096. A viewport charges 320 work units per visible cell including partial and empty cells, at most 26 × 16 cells.
+
+Try `make preview-local GAME=lantern STEPS='1:90:- 112:90:R 1:90:A 110:180:R 50:180:R 120:225:D'`. Follow the chart east around the breakwater to reach the lower channel. Towers award 300 points each and salvage adds 100 each. Run `make -C crankbench lantern-budget` for a six-pass Linux replay of the full 1,200-point route.
+
+## Game memory
+
+Call `saveformat(1)` once during initialization to opt in. Choose a format number from 1 through 65535. During update, `memory(index)` reads one of 64 signed 32-bit integers indexed from 1. `memory(index, value)` writes and returns the new value. Initial values are zero. Read restored data on the first update, check game-specific bounds and explicitly clear finished runs. Lantern uses words 1–4 for x, y, next tower and cargo bits.
+
+Memory survives retries. Only a verified Hub installation persists these words across launches. In standalone or unverified USB play they are session-local. The Hub checkpoints changes on docking, a result or a clean exit. Updating words each tick does not write each tick.
+
+Keep the number stable while the layout stays compatible. For an incompatible change, raise both the game revision and format number. The Hub backs up the previous checkpoint, clears the custom words and retains best score and milestone. Dropping the declaration or going backwards blocks saving. See [save safety](ARCHITECTURE.md#save-safety) and the [install and recovery replay](../tests/catalog/lantern.py).
 
 ## Cartridge format 1
 

@@ -2,7 +2,7 @@
 
 ## Next
 
-**Save durability.** Exercise repeated personal bests and milestone saves with a device filesystem that refuses replacement. Test a safe recovery path for interrupted writes before changing storage behavior. Preserve active records, backups and verified receipts. Keep Relay local.
+**Connected areas.** Use the existing map and save APIs to cross between two areas, change an obstacle and return after an offline restart. Test both hosts, including camera bounds and a resume at each crossing. Measure peak allocation and active frame work in CrankBench before adding any new engine services.
 
 ## Open work
 
@@ -13,8 +13,8 @@
 | Reinstallation | On hardware, remove the downloaded games, reinstall Skywire then Sungrid without restarting and check the offline record. Note any exact error and OS version. Check repeated score improvements across restarts for device-specific save rename failures. |
 | Storage | Check whether repeated updates leave enough obsolete receipts to warrant a safe cleanup policy. Preserve proof for every installed game and all backups. |
 | Authoring | Test Beacon’s second target and Relay’s final arc at 353° and 7° and just outside. Keep Relay local until publication is agreed. |
-| Hardware, optional | Use the CrankBench diagnostics to measure frame intervals on the busiest Raydash map against the 50 FPS target and 30 FPS floor. Check power cycling, LAN and interrupted Wi-Fi. Capture three offline Ricochet runs on one device. Measure stack, heap, cold loading and repeated restarts separately. |
-| Engine | Undertow and Raydash exercise sprites. Use the next game to test moving targets and the order of multiple contacts before adding impact times to the swept-circle API. Defer pixel-perfect tests, samples, particles, physics and group AI until games demonstrate a need. |
+| Hardware, optional | Use the CrankBench diagnostics to measure frame intervals while scrolling Lantern and on the busiest Raydash map against the 50 FPS target and 30 FPS floor. Check power cycling, LAN and interrupted Wi-Fi. Capture three offline Ricochet runs on one device. Measure stack, heap, cold loading and repeated restarts separately. |
+| Engine | Undertow and Raydash exercise sprites. Use a future action game to test moving targets and the order of multiple contacts before adding impact times to the swept-circle API. Defer pixel-perfect tests, samples, particles, physics and group AI until games demonstrate a need. |
 
 ## Decisions before release
 

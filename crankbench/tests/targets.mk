@@ -52,10 +52,10 @@ lua-memory-pdx: module-runner cartridges
 backend-sizes: build/bench
 	@python3 crankbench/tests/backend_sizes.py
 
-.PHONY: undertow-budget
-undertow-budget: build/undertow-budget
-	@python3 scripts/cartridge.py games/undertow >/dev/null
-	@./build/undertow-budget
+.PHONY: undertow-budget lantern-budget
+undertow-budget lantern-budget: build/game-budget
+	@python3 scripts/cartridge.py games/$(patsubst %-budget,%,$@) >/dev/null
+	@./build/game-budget $(patsubst %-budget,%,$@)
 
-build/undertow-budget: $(HUB_SRC) crankbench/tests/undertow.c $(HOST_DEPS) $(EMBEDDED) crankbench/tests/targets.mk
+build/game-budget: $(HUB_SRC) crankbench/tests/game_budget.c $(HOST_DEPS) $(EMBEDDED) crankbench/tests/targets.mk
 	@$(CC) $(FLAGS) -O2 $(CFLAGS) $(LUA_CFLAGS) $(filter %.c,$^) $(LUA_LIBS) -lm -o $@

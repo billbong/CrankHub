@@ -26,7 +26,7 @@ After switching toolchains or flags, use a fresh checkout or clean generated out
 | Documentation | `make check-docs` | Internal links, anchors and agent entry points |
 | Shared C or Lua | `make test sanitize` | Host games, replay parity, package integrity, ASan and UBSan |
 | Device or SDK glue | `make smoke` | ARM build, Linux SDK module, download checks and exclusion of diagnostics |
-| Catalog, storage or saves | `make check-library` | Runtime selection, Raydash, Undertow, 20-game navigation, updates, deletion, offline reopening, Sungrid, record migration and retry |
+| Catalog, storage or saves | `make check-library` | Runtime selection, Lantern, Raydash, Undertow, 20-game navigation, updates, deletion, offline reopening, Sungrid, record migration, interrupted writes and retry |
 | Game behavior | [Targeted replays](GAME_DEVELOPMENT.md#replay) | Input, frames, score and audio across hosts |
 | Distribution | `make package`, `make game-zips` | Hub ZIP and separate showcase test ZIPs |
 | LAN server | `make docker-test` | Loopback mirror on a free port, file equality, denied source access and teardown |
@@ -46,7 +46,7 @@ Publish each finished, sufficiently tested player-facing game by default. Keep t
 2. Run `make publish-game GAME=sungrid` with Git push access to the intended origin. This publishes immediately. The [command](../scripts/publish_game.py) checks startup, reads the latest branch and pushes the listing and payload together. An upgrade removes the previous payload for that ID in the same commit. Git history retains it. Other games stay intact. Identical runs do nothing. A conflicting push requires a retry. The catalog holds up to 20 games.
 3. Reopen Downloads → GitHub, install, launch, quit and restart offline. Commit the game source separately. No Hub rebuild, manual checksum, key or change to PROJECTS is needed.
 
-The main branch feed and PROJECTS are reproducible three-game replay and LAN fixtures. The publisher keeps the newest package per ID at the catalog tip. When requirements rise it records a [pointer to the previous commit](ARCHITECTURE.md#downloads-and-installation) for clients from 0.21 onward. Use `make check-capacity` to exercise a disposable Git history, a blocked game, a compatible upgrade and a damaged record. To replay live downloads, copy the catalog feed to a temporary directory. Run `PYTHONPATH=scripts python3 tests/catalog/raydash.py /path/to/feed` and repeat with `undertow.py`.
+The main branch feed and PROJECTS are reproducible three-game replay and LAN fixtures. The publisher keeps the newest package per ID at the catalog tip. When requirements rise it records a [pointer to the previous commit](ARCHITECTURE.md#downloads-and-installation) for clients from 0.21 onward. Use `make check-capacity` to exercise a disposable Git history, a blocked game, a compatible upgrade and a damaged record. To replay live downloads, copy the catalog feed to a temporary directory. Run `PYTHONPATH=scripts python3 tests/catalog/lantern.py /path/to/feed` and repeat with `raydash.py` and `undertow.py`.
 
 Earlier Hubs only know fixed filenames. The publisher generates `library.txt` for 0.20 (levels 1 and 2) and a shared six-game `live.txt` for 0.18 and 0.19 (level 1). These clients cannot display a sideload prompt or follow history. Keep the frozen `index.txt` and `dev-1.txt` unchanged. Older pinned downloads can become unavailable when superseded. Retain installation receipts on device.
 

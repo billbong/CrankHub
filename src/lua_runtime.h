@@ -2,6 +2,7 @@
 #define CRANK_LUA_RUNTIME_H
 #include <stdint.h>
 #include <stddef.h>
+#include "game_memory.h"
 typedef struct {
     void *state;
     size_t live, peak, limit;
@@ -10,6 +11,7 @@ typedef struct {
     const uint8_t *stamp;
     int drawing,updating;
     unsigned milestone;
+    GameMemory memory;
 } LuaRuntime;
 
 void *lua_track(void *ud,void *ptr,size_t old,size_t size);

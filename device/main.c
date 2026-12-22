@@ -132,7 +132,9 @@ static void inspect_cartridge(void) {
     else if (status==SAVE_MISSING) strcpy(arcade.save,"NO SAVE YET");
     else if (status!=SAVE_OK) strcpy(arcade.save,"SAVE UNAVAILABLE  S01");
     else {
-        snprintf(arcade.save,sizeof arcade.save,"SAVE R%04u",info.revision);
+        if (info.version) snprintf(arcade.save,sizeof arcade.save,"SAVE R%04u  FORMAT %u",
+                                  info.revision,info.version);
+        else snprintf(arcade.save,sizeof arcade.save,"SAVE R%04u",info.revision);
         snprintf(arcade.record,sizeof arcade.record,"BEST %06u    MILESTONE %u",info.best,info.milestone);
     }
 }
@@ -175,8 +177,9 @@ static void installed(void) {
 static struct {
     const SaveFiles *files;
     SaveBuild build;
+    SaveState state;
     unsigned best,peak,milestone;
-    int create,pending,warning,recovered,retry;
+    int create,pending,warning,recovered,restored,retry,docked;
 } progress;
 
 // Bind only after Lua has initialized and rendered a successful first frame.
@@ -189,12 +192,20 @@ static void bind_progress(void) {
         if (progress.build.revision) progress.warning=150;
         return;
     }
-    SaveResult result=save_activate(fs,&progress.build,&progress.best,&progress.milestone);
+    SaveResult result;
+    LuaRuntime *rt=&session.game.lua;
+    if (rt->memory.version) {
+        result=state_open(fs,&progress.build,rt->memory.version,&progress.state);
+        progress.best=progress.state.best;
+        progress.milestone=progress.state.milestone;
+        if (result!=SAVE_ERROR) rt->memory=progress.state.memory;
+    } else result=save_activate(fs,&progress.build,&progress.best,&progress.milestone);
     if (result==SAVE_ERROR) {
         progress.warning=150;
         return;
     }
-    if (result==SAVE_RECOVERED) progress.recovered=150;
+    if (result==SAVE_RECOVERED || result==SAVE_RESTORED) progress.recovered=150;
+    progress.restored=result==SAVE_RESTORED;
     session.game.lua.milestone=progress.milestone;
     progress.peak=progress.best;
     progress.files=fs;
@@ -204,8 +215,16 @@ static void bind_progress(void) {
 static void checkpoint(void) {
     if (!progress.files) return;
     unsigned milestone=session.game.lua.milestone;
-    if (progress.peak<=progress.best && milestone<=progress.milestone) return;
-    if (save_checkpoint(progress.files,&progress.build,progress.peak,milestone,progress.create)) {
+    const GameMemory *memory=&session.game.lua.memory;
+    if (progress.peak<=progress.best && milestone<=progress.milestone &&
+        !memcmp(memory->words,progress.state.memory.words,sizeof memory->words)) return;
+    int ok;
+    if (memory->version) {
+        SaveState next={*memory,progress.peak,milestone,progress.state.generation};
+        ok=state_store(progress.files,&progress.build,&next);
+        if (ok) progress.state=next;
+    } else ok=save_checkpoint(progress.files,&progress.build,progress.peak,milestone,progress.create);
+    if (ok) {
         progress.milestone=milestone;
         progress.best=progress.peak;
         progress.create=0;
@@ -327,7 +346,9 @@ static int update(void *ud) {
             if (progress.pending) bind_progress();
             if (progress.files) {
                 if ((unsigned)session.score>progress.peak) progress.peak=session.score;
-                if (previous==SAIL && session.phase!=SAIL) checkpoint();
+                if ((previous==SAIL && session.phase!=SAIL) ||
+                    (session.game.lua.memory.version && in.docked && !progress.docked)) checkpoint();
+                progress.docked=in.docked;
                 if (session.phase==SAIL && in.docked) {
                     text(166,133,"BEST",1,1);
                     number(198,133,progress.best,6,1,1);
@@ -344,7 +365,7 @@ static int update(void *ud) {
     } else if (progress.recovered && view==GAME) {
         progress.recovered--;
         box(44,181,312,22,0);
-        centered(185,"BACKUP KEPT   NEW SAVE",2,1);
+        centered(185,progress.restored ? "PREVIOUS SAVE RESTORED" : "BACKUP KEPT   NEW SAVE",2,1);
     }
     pd->graphics->markUpdatedRows(0,HEIGHT-1);
     return 1;
