@@ -3,9 +3,10 @@ import base64
 import hashlib
 from pathlib import Path
 
-from cartridge import HEADER, products
+from cartridge import HEADER, products, runtime
 
-INDEX = "library.txt"
+INDEX = "runtime.txt"
+PREVIOUS = "library.txt"
 LEGACY = "live.txt"
 LIMIT = 20
 LAN = "dev-1.txt"
@@ -27,12 +28,31 @@ def render(packages, namespace=NAMESPACE):
     return b"".join(lines), payloads
 
 
-def live(packages):
+def legacy(packages):
     body, files = render(packages)
     body = body.replace(b"CRANKDEV1", b"CRANKDEV2", 1)
     index = body + hashlib.sha512(body).hexdigest().encode() + b"\n"
     if len(index) > 4096:
         raise ValueError("Catalog exceeds Hub limit")
+    return index, files
+
+
+def row(path, data, ref="-"):
+    body, _ = render([(path, data)])
+    return f"{runtime(data)}|{ref}|".encode() + body.splitlines()[2]
+
+
+def live(packages, history=None):
+    packages = list(packages)
+    _, files = render(packages)
+    lines = [NAMESPACE, b"CRANKDEV3"]
+    for path, data in packages:
+        lines.append(row(path, data))
+        lines.extend((history or {}).get(path.name.split("-")[0], []))
+    body = b"\n".join(lines) + b"\n"
+    index = body + hashlib.sha512(body).hexdigest().encode() + b"\n"
+    if len(index) > 13312:
+        raise ValueError("Runtime catalog exceeds Hub limit")
     return index, files
 
 
@@ -47,7 +67,8 @@ if __name__ == "__main__":
     index, files = render(packages)
     files[LAN] = index
     files[INDEX] = live(packages)[0]
-    files[LEGACY] = live(packages[:6])[0]
+    files[PREVIOUS] = legacy(packages)[0]
+    files[LEGACY] = legacy(packages[:6])[0]
     for name, data in files.items():
         if (Path("feed") / name).read_bytes() != data:
             raise ValueError(f"{name} differs from the local test fixture")

@@ -9,7 +9,7 @@ root = Path.cwd()
 module = root / "build/module"
 hub = root / "device/CrankHub.pdx/pdex.so"
 feed = Path(argv[1] if len(argv) > 1 else "feed").resolve()
-index = (feed / "library.txt").read_bytes()
+index = (feed / "runtime.txt").read_bytes()
 sky, sun, ric = ("skywire-1.crank", "sungrid-1.crank", "ricochet-1.crank")
 games = {name: b64decode((feed / (name + ".txt")).read_bytes()) for name in (sky, sun, ric)}
 

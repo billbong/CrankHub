@@ -114,5 +114,5 @@ with TemporaryDirectory() as storage:
     run(["build/download-test", "--short-proof", storage], check=True)
     for folder in (carts, Path(storage) / "Evidence"):
         assert [p.name for p in folder.iterdir()] == ["skywire-1.crank"]
-    assert (Path(storage) / "Evidence/skywire-1.crank").read_bytes() == (root / "feed/library.txt").read_bytes()
+    assert (Path(storage) / "Evidence/skywire-1.crank").read_bytes() == (root / "feed/runtime.txt").read_bytes()
     assert (carts / "skywire-1.crank").read_bytes() == installed

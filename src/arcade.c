@@ -296,7 +296,10 @@ void arcade_draw(const Arcade *a, uint8_t *pixels) {
             text(150,v+8,labels[i],2,!active);
         }
         centered(195,a->usage,1,1);
-        if (a->skipped) centered(208,"FILE SKIPPED / CHECK PACKAGES",1,1);
+        if (a->skipped) {
+            text(28,208,a->available,1,1);
+            text(186,208,"FILE SKIPPED / CHECK PACKAGES",1,1);
+        } else centered(208,a->available,1,1);
         centered(224,"UP / DOWN    A  SELECT    B  LIBRARY",1,1);
         return;
     }

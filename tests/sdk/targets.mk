@@ -81,9 +81,11 @@ check-save-update: module-runner device download-test
 .PHONY: check-undertow
 check-undertow: device module-runner
 	$(MAKE) local-game GAME=undertow
-	./build/module --undertow build/local/undertow/undertow-1.crank build/local/undertow/Undertow.pdx/pdex.so
+	./build/module --undertow build/local/undertow/undertow-2.crank build/local/undertow/Undertow.pdx/pdex.so
 
 .PHONY: check-capacity
 check-capacity: device module-runner
 	PYTHONPATH=scripts python3 tests/catalog/library.py
 	python3 tests/catalog/reinstall.py
+	PYTHONPATH=scripts python3 tests/catalog/compatibility.py
+	PYTHONPATH=scripts python3 tests/catalog/undertow.py

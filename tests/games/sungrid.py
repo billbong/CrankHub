@@ -14,7 +14,7 @@ hub = root / "device/CrankHub.pdx/pdex.so"
 module = root / "build/module"
 name = "sungrid-1.crank"
 package = (root / "build/local/sungrid" / name).read_bytes()
-index = (feed / "library.txt").read_bytes()
+index = (feed / "runtime.txt").read_bytes()
 row = f"{name}|SUNGRID|{len(package)}|{sha512(package).hexdigest()}\n".encode()
 
 with TemporaryDirectory() as tmp:
@@ -28,7 +28,7 @@ with TemporaryDirectory() as tmp:
     assert row in index
     invalid = storage / "invalid"
     invalid.mkdir()
-    (invalid / "library.txt").write_bytes(index.replace(row, b""))
+    (invalid / "runtime.txt").write_bytes(index.replace(row, b""))
     replay("--catalog", invalid, "modified")
     assert not list(carts.iterdir()) and not (storage / "Evidence").exists()
 

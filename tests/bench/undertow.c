@@ -22,14 +22,14 @@ static int compare(const void *a,const void *b) {
 int main(void) {
     static uint8_t bytes[PACKAGE_LIMIT+1],pixels[PIXELS_BYTES];
     Package game;
-    FILE *f=fopen("build/undertow-1.crank","rb");
+    FILE *f=fopen("build/undertow-2.crank","rb");
     assert(f);
     size_t size=fread(bytes,1,sizeof bytes,f);
     assert(feof(f) && !ferror(f) && !fclose(f));
-    assert(package_parse(&game,bytes,size,"undertow-1.crank"));
+    assert(package_parse(&game,bytes,size,"undertow-2.crank"));
     puts("host_run,active_frames,p50_us,p95_us,p99_us,max_us,max_draw_work,peak_lua_bytes");
-    const int route[]={104,70,110,96};
-    enum { ACTIVE=123*4-1 }; // Exclude the results overlay.
+    const int route[]={104,70,110,96,79,103,96,87,106,74,126,71};
+    enum { ACTIVE=123*8+93*4-1 }; // Exclude the results overlay.
     for (int run=0;run<=6;run++) {
         Session s={0};
         Cue cue;
@@ -38,7 +38,7 @@ int main(void) {
         assert(session_package(&s,&game,7));
         assert(session_frame(&s,(Input){0},pixels,&cue));
         for (int i=0;i<=ACTIVE;i++) {
-            Input input={.ms=20u*(i+1),.angle=route[i/123]};
+            Input input={.ms=20u*(i+1),.angle=route[i<984 ? i/123 : 8+(i-984)/93]};
             uint64_t start=ns();
             int ok=session_frame(&s,input,pixels,&cue);
             uint64_t elapsed=ns()-start;
@@ -49,7 +49,7 @@ int main(void) {
                 if (used>work) work=used;
             }
         }
-        assert(s.score==600);
+        assert(s.score==1800);
         size_t peak=s.game.lua.peak;
         assert(session_close(&s));
         if (!run) continue;

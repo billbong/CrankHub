@@ -2,14 +2,14 @@
 
 ## Next
 
-**Runtime compatibility.** Use a local sprite game to test how authors declare required bindings. Prevent unsupported games and upgrades from appearing on older Hubs while keeping one latest payload per ID. Test a fresh install and a prior playable build with a save. Keep Undertow local and the API provisional.
+**Save durability.** Exercise repeated personal bests and milestone saves with a device filesystem that refuses replacement. Test a safe recovery path for interrupted writes before changing storage behavior. Preserve active records, backups and verified receipts. Keep Relay local.
 
 ## Open work
 
 | Area | Next useful evidence |
 | --- | --- |
 | Regression tests | Extend the generated 20-game coverage to replace remaining title-specific assumptions in installation and save tests. Keep gameplay replays for individual titles. |
-| Catalog | Check stale GitHub responses after an upgrade removes a payload. Offer a clear refresh path when a cached listing returns HTTP 404. |
+| Catalog | Check stale GitHub responses after an upgrade removes a payload. Verify the HTTP 404 refresh hint against live cache delays. Revisit the catalog byte budget before adding more runtime levels. |
 | Reinstallation | On hardware, remove the downloaded games, reinstall Skywire then Sungrid without restarting and check the offline record. Note any exact error and OS version. Check repeated score improvements across restarts for device-specific save rename failures. |
 | Storage | Check whether repeated updates leave enough obsolete receipts to warrant a safe cleanup policy. Preserve proof for every installed game and all backups. |
 | Authoring | Test Beacon’s second target and Relay’s final arc at 353° and 7° and just outside. Keep Relay local until publication is agreed. |

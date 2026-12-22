@@ -186,6 +186,16 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         dlclose(lib);
         return 0;
     }
+    if (catalog_case && !strcmp(catalog_case,"recover-old")) {
+        tap(kButtonLeft);
+        tap(kButtonA);
+        expect_prompt(-1,185,"BACKUP KEPT   NEW SAVE",2);
+        tap(kButtonB);
+        assert(!opens && !live);
+        event(&api,kEventTerminate,0);
+        dlclose(lib);
+        return 0;
+    }
     if (usage_line || catalog_case) {
         if (usage_line) {
             for (int i=1;i<=2;i++) {
@@ -201,7 +211,32 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             tap(kButtonA);
             for (int i=0;i<20;i++) tap(0);
             assert(opens==1 && !active);
-            if (!strcmp(catalog_case,"modified")) {
+            if (!strcmp(catalog_case,"blocked") || archive_ref) {
+                expect_prompt(-1,102,"SIDELOAD THE LATEST CRANKHUB",2);
+                tap(kButtonB);
+                if (archive_ref) {
+                    expect_prompt(-1,201,"HIGHEST COMPATIBLE VERSION / NEWER ON LATEST HUB",1);
+                    tap(kButtonA);
+                    for (int i=0;i<50;i++) tap(0);
+                    assert(opens==2 && !active);
+                    tap(kButtonDown);
+                    expect_prompt(215,99,"0002",1);
+                    tap(kButtonB);
+                    fail_rename=!strcmp(catalog_case,"backup-fail");
+                    tap(kButtonA);
+                    expect_prompt(148,130,"A LAUNCH",2);
+                    if (fail_rename) expect_prompt(308,188,"S01",1);
+                    tap(kButtonB);
+                } else {
+                    expect_prompt(-1,201,"SIDELOAD LATEST CRANKHUB TO PLAY",1);
+                    tap(kButtonA);
+                    expect_prompt(-1,102,"SIDELOAD THE LATEST CRANKHUB",2);
+                    tap(kButtonA);
+                    tap(kButtonB);
+                    tap(kButtonB);
+                    assert(opens==1 && !active);
+                }
+            } else if (!strcmp(catalog_case,"modified")) {
                 expect_prompt(-1,84,"CATALOG NOT VERIFIED",2);
                 tap(kButtonB);
                 assert(opens==1 && !active);

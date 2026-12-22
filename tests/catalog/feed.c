@@ -22,6 +22,8 @@ int main(void) {
     n=read_file("feed/" LAN_INDEX,buf);
     assert(feed_parse(&feed,buf,n) && feed_evidence(&feed,buf,n));
     assert(!feed_github(&feed,buf,n));
+    n=read_file("feed/library.txt",buf);
+    assert(!feed_github(&feed,buf,n) && feed_evidence(&feed,buf,n));
     n=read_file("feed/" FEED_INDEX,buf);
     assert(!feed_parse(&feed,buf,n) && feed_evidence(&feed,buf,n));
     for (size_t i=0;i<n;i+=11) assert(!feed_github(&feed,buf,i));
@@ -40,6 +42,9 @@ int main(void) {
         assert(feed_unpack(entry,buf,n));
         snprintf(file,sizeof file,"build/%s",entry->name);
         assert(read_file(file,orig)==entry->size && !memcmp(buf,orig,entry->size));
+        Listing mismatch=*entry;
+        mismatch.runtime=2;
+        assert(!feed_check(&mismatch,orig,entry->size));
         orig[137]^=1;
         assert(!feed_check(entry,orig,entry->size));
     }

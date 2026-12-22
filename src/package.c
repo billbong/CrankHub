@@ -30,6 +30,15 @@ static int field(const char *s,size_t width,int title) {
     return 1;
 }
 
+// Keep the format readable by 0.20, which already supports sprite games.
+unsigned package_runtime(const Package *p) {
+    static const char marker[]="-- CrankHub runtime ";
+    const size_t n=sizeof marker-1;
+    if (p->length<n || memcmp(p->source,marker,n)) return 1;
+    if (p->length<=n+2 || p->source[n]<'2' || p->source[n]>'9' || p->source[n+1]!='\n') return 0;
+    return (unsigned)(p->source[n]-'0');
+}
+
 int package_parse(Package *p,const uint8_t *b,size_t n,const char *file) {
     if (!p || !b || !package_name(file) || n<=HEADER_BYTES+STAMP_BYTES+4 || n>PACKAGE_LIMIT) return 0;
     if (memcmp(b,"CRK\1",4) || b[4]!=1 || b[5]!=0) return 0;
@@ -51,6 +60,9 @@ int package_parse(Package *p,const uint8_t *b,size_t n,const char *file) {
     const char *src=(const char *)b+HEADER_BYTES+STAMP_BYTES;
     if ((uint8_t)*src==0x1b || memchr(src,0,length) || crc32_bytes(b,n-4)!=c.checksum) return 0;
     memcpy(c.stamp,b+HEADER_BYTES,STAMP_BYTES);
-    *p=(Package){c,src,length};
+    Package result={c,src,length};
+    unsigned level=package_runtime(&result);
+    if (!level || level>HUB_RUNTIME) return 0;
+    *p=result;
     return 1;
 }

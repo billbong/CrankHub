@@ -7,9 +7,10 @@
 #define REMOTE_PATH "/billbong/CrankHub/catalog/feed/"
 #define TEMP_FILE "Cartridges/.crankhub.part"
 
-typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, LIST, RETRY, PROBLEM } Step;
+typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, NOTICE, LIST, RETRY, PROBLEM } Step;
 typedef struct {
     unsigned offered,latest;
+    int blocked,fallback;
     const char *local_title;
 } Offer;
 
@@ -23,7 +24,7 @@ static struct {
     unsigned began, used, limit;
     float last, turn;
     int tracking;
-    const char *reason;
+    const char *reason,*code;
     char host[40], path[128];
     Feed feed;
     Offer offers[FEED_LIMIT];
@@ -63,21 +64,22 @@ int downloads_verified(const uint8_t *bytes,size_t size) {
     return feed_check(&d.feed.items[d.row],bytes,size);
 }
 
-static void fail(const char *reason) {
+static void fail(const char *code,const char *reason) {
+    d.code=code;
     downloads_close();
     d.step=PROBLEM;
     d.reason=reason;
 }
 
-static void interrupted(const char *reason) {
-    fail(reason);
+static void interrupted(const char *code,const char *reason) {
+    fail(code,reason);
     if (d.package) d.step=RETRY;
 }
 
 static void access_reply(bool allowed,void *context) {
     if ((uintptr_t)context!=generation || d.step!=ASK) return;
     if (allowed) d.step=CONNECT;
-    else fail("ACCESS DENIED");
+    else fail("N01","ACCESS DENIED");
 }
 
 static void finished(HTTPConnection *c) {
@@ -89,7 +91,7 @@ static void finished(HTTPConnection *c) {
 }
 
 static void begin(int package,unsigned now) {
-    if (!d.http) { fail("NETWORK UNAVAILABLE"); return; }
+    if (!d.http) { fail("N02","NETWORK UNAVAILABLE"); return; }
     d.package=package;
     d.began=now;
     d.done=d.status=d.used=0;
@@ -97,12 +99,15 @@ static void begin(int package,unsigned now) {
     if (d.local) {
         if (!(ip[0]==10 || (ip[0]==192 && ip[1]==168) ||
               (ip[0]==172 && ip[1]>=16 && ip[1]<=31))) {
-            fail("USE A PRIVATE LAN IP");
+            fail("N03","USE A PRIVATE LAN IP");
             return;
         }
         snprintf(d.host,sizeof d.host,"%u.%u.%u.%u",ip[0],ip[1],ip[2],ip[3]);
     } else strcpy(d.host,REMOTE);
-    snprintf(d.path,sizeof d.path,"%s%s%s",d.local ? "/feed/" : REMOTE_PATH,
+    const char *ref=d.feed.items[d.row].ref;
+    if (package && !d.local && *ref)
+        snprintf(d.path,sizeof d.path,"/billbong/CrankHub/%s/feed/%s.txt",ref,downloads_name());
+    else snprintf(d.path,sizeof d.path,"%s%s%s",d.local ? "/feed/" : REMOTE_PATH,
              package ? downloads_name() : (d.local ? LAN_INDEX : FEED_INDEX),package ? ".txt" : "");
     d.step=ASK;
     generation++;
@@ -113,7 +118,7 @@ static void begin(int package,unsigned now) {
 
 static void connect_http(unsigned now) {
     d.conn=d.http->newConnection(d.host,d.local ? 8080 : 443,!d.local);
-    if (!d.conn) { interrupted("CANNOT CONNECT"); return; }
+    if (!d.conn) { interrupted("N04","CANNOT CONNECT"); return; }
     d.http->setConnectTimeout(d.conn,22000);
     d.http->setReadTimeout(d.conn,8000);
     d.http->setReadBufferSize(d.conn,32768);
@@ -122,7 +127,7 @@ static void connect_http(unsigned now) {
     d.http->setConnectionClosedCallback(d.conn,finished);
     d.step=TRANSFER;
     d.began=now;
-    if (d.http->get(d.conn,d.path,NULL,0)!=NET_OK) interrupted("REQUEST FAILED");
+    if (d.http->get(d.conn,d.path,NULL,0)!=NET_OK) interrupted("N05","REQUEST FAILED");
 }
 
 // The feed parser has already checked the canonical id-revision.crank
@@ -130,7 +135,7 @@ static void connect_http(unsigned now) {
 static Offer compare_offer(const Listing *entry) {
     const char *dash=strchr(entry->name,'-');
     size_t len=(size_t)(dash-entry->name);
-    Offer o={0};
+    Offer o={.blocked=entry->runtime>HUB_RUNTIME,.fallback=entry->ref[0]!=0};
     for (const char *p=dash+1;*p!='.';p++) o.offered=o.offered*10+(*p-'0');
     for (int i=0;i<d.arcade->count;i++) {
         const Cover *c=&d.arcade->covers[i];
@@ -144,6 +149,7 @@ static Offer compare_offer(const Listing *entry) {
 }
 
 static const char *offer_label(Offer o) {
+    if (o.blocked) return "NEW HUB";
     if (o.latest==o.offered) return "INSTALLED";
     if (!o.latest) return "GET";
     return o.offered>o.latest ? "UPDATE" : "LOCAL NEWER";
@@ -215,12 +221,18 @@ void downloads_usage(const struct playdate_file *file,Arcade *arcade) {
     Budget b;
     inventory(&b,file,0);
     char amount[20];
-    if (b.error==scan_error) strcpy(amount,"UNKNOWN");
-    else if (b.error || b.part>b.remaining || b.proof>b.remaining-b.part) strcpy(amount,">32 MIB");
-    else {
-        unsigned used=CONTENT_LIMIT-b.remaining+b.part+b.proof;
-        if (used && used<1024) strcpy(amount,"<1 KIB");
+    if (b.error==scan_error) {
+        strcpy(amount,"UNKNOWN");
+        strcpy(arcade->available,"FREE SPACE UNKNOWN");
+    } else {
+        int over=b.error || b.part>b.remaining || b.proof>b.remaining-b.part;
+        unsigned left=over ? 0 : b.remaining-b.part-b.proof;
+        unsigned used=CONTENT_LIMIT-left;
+        if (over) strcpy(amount,">32 MIB");
+        else if (used && used<1024) strcpy(amount,"<1 KIB");
         else snprintf(amount,sizeof amount,"%u KIB",used/1024);
+        if (left<1024) snprintf(arcade->available,sizeof arcade->available,"%u BYTES FREE",left);
+        else snprintf(arcade->available,sizeof arcade->available,"%u KIB FREE",left/1024);
     }
     snprintf(arcade->usage,sizeof arcade->usage,"GAMES %s / 32 MIB    SLOTS %d / %d",
              amount,arcade->count,SLOT_LIMIT);
@@ -247,12 +259,12 @@ static int retained(const char *path,const Listing *item) {
     uint8_t bytes[FEED_MAX+1];
     Feed prior;
     int n=read_back(path,bytes,FEED_MAX);
-    if (n<=0 || (unsigned)n!=st.size || !feed_evidence(&prior,bytes,n) ||
+    if (n<=0 || (unsigned)n!=st.size || !feed_receipt(&prior,bytes,n,item->name) ||
         memcmp(bytes,d.evidence,64)) return 0;
     for (int i=0;i<prior.count;i++) {
         const Listing *old=&prior.items[i];
         if (!strcmp(old->name,item->name))
-            return old->size==item->size && !strcmp(old->title,item->title) &&
+            return (!old->runtime || old->runtime==item->runtime) && old->size==item->size && !strcmp(old->title,item->title) &&
                 !memcmp(old->digest,item->digest,sizeof old->digest);
     }
     return 0;
@@ -273,7 +285,7 @@ static int fits(const Listing *item,const char *proof,int *reuse) {
         if (tight && !valid) b.error=limit_error;
         if (reuse) *reuse=valid;
     }
-    if (b.error) fail(b.error);
+    if (b.error) fail(b.error==limit_error ? "D11" : "D12",b.error);
     return !b.error;
 }
 
@@ -291,23 +303,23 @@ static int install(const Listing *item) {
     snprintf(path,sizeof path,"Cartridges/%s",item->name);
     snprintf(proof,sizeof proof,"Evidence/%s",item->name);
     FileStat st;
-    if (d.file->stat(path,&st)==0) { fail(conflict_error); return 0; }
+    if (d.file->stat(path,&st)==0) { fail("D06",conflict_error); return 0; }
     if (d.file->stat("Evidence",&st)==0 ? !st.isdir : d.file->mkdir("Evidence")!=0) {
-        fail(proof_error);
+        fail("D08",proof_error);
         return 0;
     }
     int reuse=0;
     if (!fits(item,proof,&reuse)) return 0;
     // Reuse the transfer buffer for readback. The catalog stays independent.
-    if (!stage(TEMP_FILE,d.wire,item->size)) fail(game_error);
+    if (!stage(TEMP_FILE,d.wire,item->size)) fail("D07",game_error);
     else if (read_back(TEMP_FILE,d.wire,item->size)!=(int)item->size ||
-             !feed_check(item,d.wire,item->size)) fail(verify_error);
-    else if (!reuse && !stage(TEMP_PROOF,d.evidence,d.evidence_size)) fail(proof_error);
+             !feed_check(item,d.wire,item->size)) fail("D09",verify_error);
+    else if (!reuse && !stage(TEMP_PROOF,d.evidence,d.evidence_size)) fail("D08",proof_error);
     else if (!reuse && (read_back(TEMP_PROOF,d.wire,d.evidence_size)!=(int)d.evidence_size ||
-                        memcmp(d.wire,d.evidence,d.evidence_size))) fail(verify_error);
-    else if (d.file->stat(path,&st)==0) fail(conflict_error);
-    else if (!reuse && d.file->rename(TEMP_PROOF,proof)!=0) fail("RECEIPT RENAME FAILED");
-    else if (d.file->rename(TEMP_FILE,path)!=0) fail("GAME RENAME FAILED");
+                        memcmp(d.wire,d.evidence,d.evidence_size))) fail("D09",verify_error);
+    else if (d.file->stat(path,&st)==0) fail("D06",conflict_error);
+    else if (!reuse && d.file->rename(TEMP_PROOF,proof)!=0) fail("D04","RECEIPT RENAME FAILED");
+    else if (d.file->rename(TEMP_FILE,path)!=0) fail("D05","GAME RENAME FAILED");
     else return 1;
     if (!reuse) d.file->unlink(TEMP_PROOF,0);
     d.file->unlink(TEMP_FILE,0);
@@ -315,41 +327,42 @@ static int install(const Listing *item) {
 }
 
 static int poll_http(unsigned now) {
-    if (now-d.began>45000) { interrupted("REQUEST TIMED OUT"); return 0; }
+    if (now-d.began>45000) { interrupted("N06","REQUEST TIMED OUT"); return 0; }
     HTTPConnection *c=d.conn;
     PDNetErr err=d.http->getError(c);
-    if (err!=NET_OK && err!=NET_CONNECTION_CLOSED && err!=NET_BUSY && err!=NET_READ_BUSY) { interrupted("CHECK WIFI OR SERVER"); return 0; }
+    if (err!=NET_OK && err!=NET_CONNECTION_CLOSED && err!=NET_BUSY && err!=NET_READ_BUSY) { interrupted("N07","CHECK WIFI OR SERVER"); return 0; }
     int status=d.http->getResponseStatus(c);
     if (status>0) d.status=status;
-    if (d.status && d.status!=200) { fail("HTTP REQUEST FAILED"); return 0; }
+    if (d.status && d.status!=200) { fail("N08","HTTP REQUEST FAILED"); return 0; }
     size_t available=d.http->getBytesAvailable(c);
-    if (available>d.limit-d.used) { fail("RESPONSE TOO LARGE"); return 0; }
+    if (available>d.limit-d.used) { fail("N09","RESPONSE TOO LARGE"); return 0; }
     if (available) {
         unsigned n=available>2048 ? 2048 : (unsigned)available;
         int got=d.http->read(c,d.wire+d.used,n);
-        if (got<=0 || got>(int)n) { interrupted("READ ERROR"); return 0; }
+        if (got<=0 || got>(int)n) { interrupted("N10","READ ERROR"); return 0; }
         d.used+=(unsigned)got;
         return 0;
     }
     if (!d.done && err!=NET_CONNECTION_CLOSED) return 0;
     downloads_close();
-    if (d.status!=200 || !d.used || (d.package && d.used<d.limit)) { interrupted("INCOMPLETE RESPONSE"); return 0; }
+    if (d.status!=200 || !d.used || (d.package && d.used<d.limit)) { interrupted("N11","INCOMPLETE RESPONSE"); return 0; }
     if (!d.package) {
         if (!(d.local ? feed_parse : feed_github)(&d.feed,d.wire,d.used)) {
-            fail("CATALOG NOT VERIFIED");
+            fail("D01","CATALOG NOT VERIFIED");
             return 0;
         }
         memcpy(d.evidence,d.wire,d.used);
         d.evidence_size=d.used;
         d.row=0;
+        d.step=LIST;
         for (int i=d.feed.count-1;i>=0;i--) {
             Offer o=d.offers[i]=compare_offer(&d.feed.items[i]);
-            if (o.offered>o.latest) d.row=i;
+            if (!o.blocked && o.offered>o.latest) d.row=i;
+            if (o.blocked || o.fallback) d.step=NOTICE;
         }
-        d.step=LIST;
     } else {
         const Listing *item=&d.feed.items[d.row];
-        if (!feed_unpack(item,d.wire,d.used)) fail("BAD GAME DOWNLOAD");
+        if (!feed_unpack(item,d.wire,d.used)) fail("D02","BAD GAME DOWNLOAD");
         else if (install(item)) return 1;
     }
     return 0;
@@ -357,9 +370,10 @@ static int poll_http(unsigned now) {
 
 static void start_game(unsigned now) {
     Offer o=d.offers[d.row];
+    if (o.blocked) { d.step=NOTICE; return; }
     if (o.offered<=o.latest) return;
-    if (!o.latest && d.arcade->count>=SLOT_LIMIT) fail(slots_error);
-    else if (d.arcade->skipped) fail("CHECK SKIPPED CARTRIDGES");
+    if (!o.latest && d.arcade->count>=SLOT_LIMIT) fail("D10",slots_error);
+    else if (d.arcade->skipped) fail("D03","CHECK SKIPPED CARTRIDGES");
     else {
         char proof[64];
         snprintf(proof,sizeof proof,"Evidence/%s",downloads_name());
@@ -395,6 +409,13 @@ static void draw(uint8_t *pixels) {
         centered(160,"LEFT / RIGHT  FIELD    UP / DOWN OR CRANK  VALUE",1,1);
         footer="A  CONNECT    B  BACK";
         break;
+    case NOTICE:
+        centered(63,"NEWER GAMES AVAILABLE",2,1);
+        centered(102,"SIDELOAD THE LATEST CRANKHUB",2,1);
+        centered(137,"GITHUB / BILLBONG / CRANKHUB / RELEASES",1,1);
+        centered(166,"YOU CAN KEEP PLAYING THIS VERSION",1,1);
+        footer="A / B   CONTINUE TO CATALOG";
+        break;
     case RETRY: {
         char label[32];
         snprintf(label,sizeof label,"%s R%04u",d.feed.items[d.row].title,d.offers[d.row].offered);
@@ -414,7 +435,10 @@ static void draw(uint8_t *pixels) {
         else if (d.reason==conflict_error) centered(119,"CHECK CARTRIDGES IN DATA DISK MODE",1,1);
         else if (d.reason==game_error || d.reason==proof_error)
             centered(119,"CHECK DISK SPACE AND RETRY",1,1);
-        else if (d.status>=300 && d.status<=599) number(182,116,d.status,3,2,1);
+        else if (d.status>=300 && d.status<=599) {
+            number(182,116,d.status,3,2,1);
+            if (d.status==404) centered(146,"OPEN THE CATALOG AGAIN TO REFRESH",1,1);
+        }
         footer="A  SOURCES    B  LIBRARY";
         break;
     case LIST: {
@@ -436,14 +460,17 @@ static void draw(uint8_t *pixels) {
         }
         {
             Offer o=d.offers[d.row];
-            if (o.latest) {
+            if (o.blocked) centered(201,"SIDELOAD LATEST CRANKHUB TO PLAY",1,1);
+            else if (o.fallback) centered(201,"HIGHEST COMPATIBLE VERSION / NEWER ON LATEST HUB",1,1);
+            else if (o.latest) {
                 char detail[56];
                 const char *hint=o.offered==o.latest ? "IN LIBRARY" : o.offered<o.latest ?
                     "NEWER THAN CATALOG" : "REPLACE OLD COPIES / KEEP SAVE";
                 snprintf(detail,sizeof detail,"LOCAL R%04u   %s",o.latest,hint);
                 centered(201,detail,1,1);
             } else centered(201,"NEW GAME / USES ONE SLOT",1,1);
-            footer=o.offered<=o.latest ? "UP / DOWN    B  BACK" :
+            footer=o.blocked ? "UP / DOWN    A  UPDATE INFO    B  BACK" :
+                   o.offered<=o.latest ? "UP / DOWN    B  BACK" :
                    o.latest ? "UP / DOWN    A  UPDATE    B  BACK" : "UP / DOWN    A  INSTALL    B  BACK";
         }
         break;
@@ -457,12 +484,14 @@ static void draw(uint8_t *pixels) {
         footer="B  CANCEL";
         break;
     }
+    if (d.step==PROBLEM || d.step==RETRY) centered(185,d.code,1,1);
     line(15,215,385,215,1);
     centered(224,footer,1,1);
 }
 
 int downloads_frame(Input in,uint8_t *pixels) {
-    if (in.b) {
+    if (d.step==NOTICE && (in.a || in.b)) d.step=LIST;
+    else if (in.b) {
         if (d.step==LIST || d.step==ADDRESS) d.step=SOURCE;
         else { downloads_close(); return -1; }
     } else switch (d.step) {
@@ -489,7 +518,7 @@ int downloads_frame(Input in,uint8_t *pixels) {
         ip[d.octet]=(ip[d.octet]+change-in.vertical)&255;
         if (in.a) begin(0,in.ms);
         break;
-    case ASK: break;
+    case NOTICE: case ASK: break;
     case CONNECT: connect_http(in.ms); break;
     case TRANSFER: if (poll_http(in.ms)) return 1; break;
     case LIST:

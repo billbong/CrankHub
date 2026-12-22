@@ -48,6 +48,7 @@ static void refill(void) {
     assert(removals==3);
     tap(kButtonB);
     expect_prompt(-1,195,"GAMES 0 KIB / 32 MIB    SLOTS 0 / 20",1);
+    expect_prompt(-1,208,"32768 KIB FREE",1);
     tap(kButtonB);
     for (int sun=0;sun<=1;sun++) {
         game=sun ? "sungrid-1.crank" : "skywire-1.crank";
@@ -64,9 +65,63 @@ static void refill(void) {
     }
     tap(kButtonB);
     expect_prompt(-1,195,"GAMES 6 KIB / 32 MIB    SLOTS 2 / 20",1);
+    expect_prompt(-1,208,"32761 KIB FREE",1);
+}
+
+static void ocean_replay(int resume) {
+    if (!resume) {
+        tap(kButtonUp);
+        tap(kButtonA);
+        for (int i=0;i<20;i++) tap(0);
+        tap(kButtonUp); // Wrap from Skywire to the fourth game.
+        tap(kButtonA);
+        for (int i=0;i<65;i++) tap(0);
+        assert(opens==2 && !active && opened==1);
+        tap(kButtonA);
+        expect_prompt(10,8,"SHELF",2);
+        for (int gate=0;gate<12;gate++) {
+            degrees=route_depths[gate];
+            for (int t=0;t<(gate<8 ? 123 : 93);t++) tap(0);
+        }
+        expect_prompt(-1,78,"ALL CLEAR",3);
+        expect_prompt(201,111,"001800",2);
+        tap(kButtonB);
+        return;
+    }
+    tap(kButtonLeft);
+    tap(kButtonA);
+    docked=1;
+    tap(0);
+    expect_prompt(198,133,"001800",1);
+    docked=0;
+    tap(0);
+    tap(0);
+    expect_prompt(36,218,"UP TO RESUME AT ABYSS",1);
+    held=kButtonUp;
+    tap(kButtonUp);
+    held=0;
+    expect_prompt(10,8,"ABYSS",2);
+    expect_prompt(134,8,"09",2);
+    // Pulse through the centre on gates 9 and 12, recharge with two skims.
+    for (int i=8;i<12;i++) {
+        int pulse=i==8 || i==11;
+        degrees=i==8 ? 122 : i==11 ? 87 : route_depths[i];
+        for (int t=i==8 ? 2 : 1;t<=93;t++) {
+            tap(t==50 ? kButtonA : 0);
+            if (t==50 && pulse) expect_prompt(84,218,"MINE CLEARED   WATCH THE WALLS",1);
+            if (t==78 && !pulse) expect_prompt(100,216,"CLOSE CALL +50",2);
+        }
+    }
+    expect_prompt(201,111,"000500",2);
+    tap(kButtonB);
+    assert(!opens);
 }
 
 static void library_steps(void) {
+    if (!strcmp(library_case,"dive") || !strcmp(library_case,"resume")) {
+        ocean_replay(!strcmp(library_case,"resume"));
+        return;
+    }
     if (!strcmp(library_case,"refill")) { refill(); return; }
     if (!strcmp(library_case,"reopen")) {
         tap(kButtonLeft);

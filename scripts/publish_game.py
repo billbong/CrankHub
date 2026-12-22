@@ -10,30 +10,48 @@ import cartridge
 import feed
 
 
-def read_catalog(folder):
+def load_catalog(folder):
     path = folder / feed.INDEX
     if not path.exists() and not path.is_symlink():
-        path = folder / feed.LEGACY  # First publication from a pre-0.20 branch.
+        path = folder / feed.PREVIOUS
+        if not path.exists() and not path.is_symlink():
+            path = folder / feed.LEGACY
     if path.is_symlink() or not path.is_file():
         raise ValueError("Missing live catalog")
     index = path.read_bytes()
-    games = {}
+    games, history = {}, {}
+    modern = path.name == feed.INDEX
     for line in index.splitlines()[2:-1]:
-        name = line.partition(b"|")[0].decode("ascii")
+        if modern:
+            level, ref, listing = line.split(b"|", 2)
+        else:
+            ref, listing = b"-", line
+        name = listing.partition(b"|")[0].decode("ascii")
         if not re.fullmatch(r"[a-z][a-z0-9]{0,14}-[1-9][0-9]{0,3}\.crank", name):
             raise ValueError("Invalid catalog filename")
+        ident = name.split("-")[0]
+        if ref != b"-":
+            if not re.fullmatch(rb"[a-f0-9]{40}", ref) or ident not in games:
+                raise ValueError("Invalid history reference")
+            history.setdefault(ident, []).append(line)
+            continue
         payload = folder / (name + ".txt")
         if payload.is_symlink():
             raise ValueError("Unexpected link")
         data = base64.b64decode(payload.read_bytes().removesuffix(b"\n"), validate=True)
         games[name.split("-")[0]] = (Path(name), data)
-    if feed.live(games.values())[0] != index:
+    rebuilt = feed.live(games.values(), history) if modern else feed.legacy(games.values())
+    if rebuilt[0] != index:
         raise ValueError("Inconsistent catalog or payload")
-    return games
+    return games, history
+
+
+def read_catalog(folder):
+    return load_catalog(folder)[0]
 
 
 def stage(folder, game, package):
-    games = read_catalog(folder)
+    games, history = load_catalog(folder)
     name, data = package
     old, previous = games.get(game, (None, None))
     same = old == Path(name) and previous == data
@@ -43,10 +61,27 @@ def stage(folder, game, package):
         payload = folder / (name + ".txt")
         if payload.is_symlink() or payload.exists():
             raise ValueError("Published filenames are immutable")
+        # Only keep a pointer when the new build drops support for a runtime.
+        # Older pointers it supersedes disappear even if requirements fall.
+        level = cartridge.runtime(data)
+        prior = [line for line in history.get(game, []) if int(line[:1]) < level]
+        if old and cartridge.runtime(previous) < level:
+            ref = run(["git", "rev-parse", "HEAD"], cwd=folder, check=True,
+                      capture_output=True, text=True).stdout.strip()
+            saved = run(["git", "show", f"{ref}:feed/{old.name}.txt"], cwd=folder,
+                        check=True, capture_output=True).stdout
+            if saved != base64.b64encode(previous) + b"\n":
+                raise ValueError("Previous build must be committed before raising the runtime")
+            prior.insert(0, feed.row(old, previous, ref))
+        history[game] = prior
         games[game] = (Path(name), data)
-    index, files = feed.live(games.values())
-    # Keep 0.18 and 0.19 on a compatible window of the same revisions.
-    outputs = {feed.INDEX: index, feed.LEGACY: feed.live(list(games.values())[:6])[0]}
+    index, files = feed.live(games.values(), history)
+    outputs = {feed.INDEX: index}
+    # Existing clients have fixed payload paths. 0.18 and 0.19 share a URL.
+    for filename, level, limit in ((feed.PREVIOUS, 2, 20), (feed.LEGACY, 1, 6)):
+        compatible = [pair for pair in games.values() if cartridge.runtime(pair[1]) <= level]
+        if compatible:
+            outputs[filename] = feed.legacy(compatible[:limit])[0]
     if not same:
         outputs[payload.name] = files[payload.name]
     changed = False

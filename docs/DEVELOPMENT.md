@@ -26,7 +26,7 @@ After switching toolchains or flags, use a fresh checkout or clean generated out
 | Documentation | `make check-docs` | Internal links, anchors and agent entry points |
 | Shared C or Lua | `make test sanitize` | Host games, replay parity, package integrity, ASan and UBSan |
 | Device or SDK glue | `make smoke` | ARM build, Linux SDK module, download and report checks |
-| Catalog, storage or saves | `make check-library` | 20-game navigation, updates, deletion, offline reopening, Sungrid, record migration and retry |
+| Catalog, storage or saves | `make check-library` | Runtime selection, Undertow, 20-game navigation, updates, deletion, offline reopening, Sungrid, record migration and retry |
 | Game behavior | [Targeted replays](GAME_DEVELOPMENT.md#replay) | Input, frames, score and audio across hosts |
 | Distribution | `make package`, `make game-zips` | Hub ZIP and separate showcase test ZIPs |
 | LAN server | `make docker-test` | Loopback mirror on a free port, file equality, denied source access and teardown |
@@ -38,7 +38,7 @@ The [root Makefile](../Makefile) owns builds. [Host tests](../tests/host.mk), [S
 
 ## Catalog
 
-The Hub fetches [library.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/library.txt) on each explicit GitHub request. The [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) is authoritative. GitHub caches can delay visibility. Keep write access restricted to trusted publishers. See [installation and save safety](ARCHITECTURE.md#downloads-and-installation).
+The Hub fetches [runtime.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/runtime.txt) on each explicit GitHub request. The [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) is authoritative. GitHub caches can delay visibility. Keep write access restricted to trusted publishers. See [installation and save safety](ARCHITECTURE.md#downloads-and-installation).
 
 Publish each finished, sufficiently tested player-facing game by default. Keep technical fixtures and prototypes local. Respect explicit holds such as Relay.
 
@@ -46,7 +46,9 @@ Publish each finished, sufficiently tested player-facing game by default. Keep t
 2. Run `make publish-game GAME=sungrid` with Git push access to the intended origin. This publishes immediately. The [command](../scripts/publish_game.py) checks startup, reads the latest branch and pushes the listing and payload together. An upgrade removes the previous payload for that ID in the same commit. Git history retains it. Other games stay intact. Identical runs do nothing. A conflicting push requires a retry. The catalog holds up to 20 games.
 3. Reopen Downloads → GitHub, install, launch, quit and restart offline. Commit the game source separately. No Hub rebuild, manual checksum, key or change to PROJECTS is needed.
 
-The main branch feed and PROJECTS are local replay and LAN fixtures. Keep existing fixtures reproducible. Keep `live.txt` synchronized with the first six current games for Hubs 0.18 and 0.19. Keep the earlier frozen indexes `index.txt` and `dev-1.txt` unchanged. Their pinned downloads can become unavailable when a payload is superseded. Existing installations retain offline receipts. Check API compatibility before publication.
+The main branch feed and PROJECTS are reproducible three-game replay and LAN fixtures. The publisher keeps the newest package per ID at the catalog tip. When requirements rise it records a [pointer to the previous commit](ARCHITECTURE.md#downloads-and-installation) for clients from 0.21 onward. Use `make check-capacity` to exercise a disposable Git history, a blocked game, a compatible upgrade and a damaged record. To replay the live fourth title, copy the catalog feed to a temporary directory and run `PYTHONPATH=scripts python3 tests/catalog/undertow.py /path/to/feed`.
+
+Earlier Hubs only know fixed filenames. The publisher generates `library.txt` for 0.20 (levels 1 and 2) and a shared six-game `live.txt` for 0.18 and 0.19 (level 1). These clients cannot display a sideload prompt or follow history. Keep the frozen `index.txt` and `dev-1.txt` unchanged. Older pinned downloads can become unavailable when superseded. Retain installation receipts on device.
 
 **Private mirror** · Use the matching release checkout with Docker Compose v2. Set `CRANK_BIND` to the host’s LAN IPv4 address, then run `docker compose up -d --build --wait`. Without it, Compose binds all IPv4 interfaces. Use a trusted network and keep port 8080 private. In Downloads choose Docker, select an octet with Left or Right and adjust it with the crank or Up and Down. A connects. Stop with `docker compose down`. A mismatched snapshot is refused.
 

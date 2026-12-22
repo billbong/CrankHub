@@ -69,7 +69,8 @@ int main(int argc,char **argv) {
         game=argv[4];
         return offline_replay(api,argv[2],0);
     }
-    if (argc==5 && !strcmp(argv[1],"--catalog")) {
+    if ((argc==5 || argc==6) && !strcmp(argv[1],"--catalog")) {
+        if (argc==6) archive_ref=argv[5];
         feed_dir=argv[3];
         catalog_case=argv[4];
         game="ricochet-2.crank";

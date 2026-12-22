@@ -12,6 +12,20 @@ HEADER = struct.Struct("<4sBBHI16s10s18s8x")
 PROJECTS = ("skywire", "ricochet", "sungrid")
 
 
+RUNTIME = 2
+MARKER = b"-- CrankHub runtime "
+
+
+def runtime(data):
+    source = data[128:-4]
+    if not source.startswith(MARKER):
+        return 1
+    value = source[len(MARKER):].partition(b"\n")[0]
+    if not re.fullmatch(rb"[2-9]", value):
+        raise ValueError("Bad runtime declaration")
+    return int(value)
+
+
 def build(project, *, allow_shared=True):
     project = Path(project)
     meta = json.loads((project / "game.json").read_text())
@@ -33,6 +47,15 @@ def build(project, *, allow_shared=True):
         src += b"\n" + (project / meta["shared"]).read_bytes()
     if not 1 <= len(src) <= 16384 or b"\0" in src or src.startswith(b"\x1b"):
         raise ValueError("Expected 1..16384 bytes of Lua source")
+    level = meta.get("runtime", 1)
+    if type(level) is not int or not 1 <= level <= RUNTIME or src.startswith(MARKER):
+        raise ValueError("Invalid runtime level")
+    if level < 2 and re.search(rb"\b(sprite|blit|hitboxes|hitcircles)\s*\(", src):
+        raise ValueError("Sprites and contacts require runtime 2")
+    if level > 1:
+        src = MARKER + str(level).encode() + b"\n" + src
+        if len(src) > 16384:
+            raise ValueError("Runtime declaration exceeds source limit")
     header = HEADER.pack(b"CRK\1", 1, 0, len(src), rev, game.encode(), title.encode(), hint.encode())
     body = header + stamp + src
     return f"{game}-{rev}.crank", body + struct.pack("<I", zlib.crc32(body))

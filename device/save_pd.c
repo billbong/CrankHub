@@ -1,6 +1,7 @@
 #include "save_pd.h"
 #include "feed.h"
 #include <string.h>
+#include <stdio.h>
 
 static const struct playdate_file *disk;
 
@@ -52,8 +53,21 @@ static int replace(const char *from,const char *to) {
     return disk->rename(from,to)==0;
 }
 
+static int prior(const SaveBuild *current,unsigned rev,const uint8_t *digest) {
+    char path[64];
+    snprintf(path,sizeof path,"Evidence/%s-%u.crank",current->id,rev);
+    const char *name=path+sizeof("Evidence/")-1;
+    uint8_t wire[FEED_MAX];
+    Feed feed;
+    int n=read_data(path,wire,sizeof wire);
+    if (n<=0 || !feed_receipt(&feed,wire,n,name) || memcmp(wire,current->publisher,64)) return 0;
+    for (int i=0;i<feed.count;i++)
+        if (!strcmp(feed.items[i].name,name)) return !memcmp(feed.items[i].digest,digest,64);
+    return 0;
+}
+
 const SaveFiles *pd_save_files(const struct playdate_file *api) {
-    static const SaveFiles files={read_record,stage,replace};
+    static const SaveFiles files={read_record,stage,replace,prior};
     FileStat st;
     disk=api;
     if (disk->stat("Saves",&st)==0) return st.isdir ? &files : NULL;
@@ -69,7 +83,7 @@ static int identity(SaveBuild *out,const uint8_t approved[64],const char *name,
     if (!disk || !package || !package_name(name)) return 0;
     strcat(path,name);
     int n=read_data(path,wire,sizeof wire);
-    if (n<=0 || !feed_evidence(&feed,wire,n) ||
+    if (n<=0 || !feed_receipt(&feed,wire,n,name) ||
         (approved && memcmp(approved,wire,64))) return 0;
     for (int i=0;i<feed.count;i++) {
         Listing *entry=&feed.items[i];

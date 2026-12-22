@@ -9,7 +9,7 @@ ROOT = Path(os.environ.get("FEED_DIR", "feed"))
 
 class Mirror(BaseHTTPRequestHandler):
     def do_GET(self):
-        if not re.fullmatch(r"/feed/(index|live|library|dev-[1-9][0-9]{0,3}|[a-z][a-z0-9]{0,14}-[1-9][0-9]{0,3}\.crank)\.txt", self.path):
+        if not re.fullmatch(r"/feed/(index|live|library|runtime|dev-[1-9][0-9]{0,3}|[a-z][a-z0-9]{0,14}-[1-9][0-9]{0,3}\.crank)\.txt", self.path):
             return self.send_error(404)
         path = ROOT / self.path.split("/")[-1]
         if path.is_symlink() or not path.is_file() or path.stat().st_size > 24000:

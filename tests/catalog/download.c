@@ -340,7 +340,13 @@ int main(int argc,char **argv) {
         if (mode==DAMAGE) expect_problem("BAD GAME DOWNLOAD");
         if (mode==READ_FAIL) expect_problem("FILE VERIFICATION FAILED");
         if (mode==NO_RENAME) expect_problem("GAME RENAME FAILED");
-        if (mode==PROOF_RENAME) expect_problem("RECEIPT RENAME FAILED");
+        if (mode==PROOF_RENAME) {
+            expect_problem("RECEIPT RENAME FAILED");
+            uint8_t ref[PIXELS_BYTES];
+            canvas(ref,0);
+            centered(185,"D04",1,1);
+            assert(!memcmp(ref+185*STRIDE,pixels+185*STRIDE,7*STRIDE));
+        }
         if (has_file) expect_problem("GAME FILE ALREADY EXISTS");
         assert(!handle && !active && commits==previous+(mode==NORMAL && !has_file));
         downloads_close();

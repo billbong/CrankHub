@@ -1,11 +1,11 @@
 # Handoff
 
-**Hub** · [CrankHub 0.20.1, build 23](https://github.com/billbong/CrankHub/releases/tag/v0.20.1). The [development catalog](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet and Sungrid. Keep Relay and Undertow local.
+**Hub** · [CrankHub 0.21.0, build 24](https://github.com/billbong/CrankHub/releases/tag/v0.21.0). [GitHub Downloads](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet, Sungrid and Undertow. Keep Relay local.
 
-**Reinstall fix** · The 0.20.0 Linux module showed the disk space hint when a simulated device refused to rename over a retained Sungrid receipt. The exact device error is unknown. [Installation](ARCHITECTURE.md#downloads-and-installation) now reuses a verified match, budgets only necessary staging bytes and distinguishes write, verification, rename and quota errors. Saves, backups and the 20-game limit are unchanged.
+**Decisions** · Offer the highest [compatible revision](ARCHITECTURE.md#downloads-and-installation) with an optional sideload prompt. Keep one current payload per ID. Players choose installs and removals. Options shows free library space and slots. Protect a damaged older save with a verified backup before resetting. Keep error codes on screen and send no telemetry.
 
-**Verified on Linux** · SDK 3.1.2 passed `make test sanitize`, `make -j2 GITHUB_ACTIONS=true package` and `make check-library`. The [menu replay](../tests/catalog/reinstall.py) removed all downloads, installed Skywire then Sungrid in one session and recovered BEST 500 offline. The GitHub files passed through mock HTTP. Tests cover retained and missing receipts, different builds, interrupted installs and the exact 32 MiB boundary. Physical Playdate confirmation, timing and power loss remain open.
+**Verified on Linux** · SDK 3.1.2, host tests and sanitizers, CI package checks, Docker and `make check-library`. [Compatibility replay](../tests/catalog/compatibility.py) covered a blocked game, history selection, upgrade, backup failure and retry. [Undertow](../tests/catalog/undertow.py) reached 1,800 points via the fourth GitHub row and resumed Abyss offline. Six host runs peaked at 23,767 Lua bytes and 46,936 draw units. Device timing, physical writes and power loss remain unverified.
 
 ## Next task
 
-Test [runtime compatibility](ROADMAP.md#next) with a game requiring the [provisional sprite API](GAME_DEVELOPMENT.md#sprites-and-contacts). Keep incompatible games out of older clients' listings and verify upgrades preserve the last playable build and record. No format freeze.
+Test [repeated save replacement](ROADMAP.md#next) under device filesystem constraints. Keep both game and record playable through failed writes.

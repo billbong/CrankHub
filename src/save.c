@@ -125,9 +125,11 @@ SaveResult save_activate(const SaveFiles *fs,const SaveBuild *b,unsigned *best,u
     int damaged=0;
     SaveResult result=fetch(fs,b,&r,&damaged);
     if (damaged) {
-        // A bad checksum cannot prove an older revision's identity. Require
-        // the exact authenticated build and repeat the read before backup.
-        if (!active(&r,b) || !matches(fs,r.path,r.data) || !preserve(fs,&r) ||
+        // Never trust a damaged record alone to identify an older build.
+        unsigned rev=get(r.data+REV);
+        if (!active(&r,b) && (rev>=b->revision || !fs->prior ||
+            !fs->prior(b,rev,r.data+DIGEST))) return SAVE_ERROR;
+        if (!matches(fs,r.path,r.data) || !preserve(fs,&r) ||
             !commit(fs,&r,b,0,1)) return SAVE_ERROR;
         *best=*milestone=0;
         return SAVE_RECOVERED;

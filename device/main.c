@@ -547,8 +547,9 @@ static int update(void *ud) {
     if (view==HUB) arcade_draw(&arcade,pixels);
     if (progress.warning && (view==GAME || (view==HUB && arcade.page!=OPTIONS))) {
         progress.warning--;
-        box(98,181,204,22,0);
+        box(98,181,240,22,0);
         text(105,185,"SAVE UNAVAILABLE",2,1);
+        text(308,188,"S01",1,1);
     } else if (progress.recovered && view==GAME) {
         progress.recovered--;
         box(44,181,312,22,0);

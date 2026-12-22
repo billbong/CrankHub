@@ -97,14 +97,14 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "**Reinstall fix** · A matching catalog receipt is now verified and reused. This avoids a "
-             "failed file replacement that could prompt you to check disk space after removing a game. "
-             "Write, verification, rename and library limit errors have separate messages.\n\n"
-             "Choose **Up → GitHub → A** to reinstall. Keep your saves and backups in place. "
-             "Press B in the library to check usage under the 20-game and 32 MiB limits.\n\n"
-             "Tested through the packaged Linux Hub with simulated device file errors. Removing all "
-             "downloaded games, installing Skywire then Sungrid and reopening offline preserved BEST 500. "
-             "Physical Playdate confirmation is pending.\n\n"
+             "**Undertow** joins the GitHub catalog. Open **Up → GitHub → A** and select the fourth game. "
+             "Crank through 12 gates, use A to clear a mine and skim two live mines to recharge. "
+             "Press Up at the start to resume an unlocked area with zero points.\n\n"
+             "**Compatible downloads** · Press A or B to dismiss a sideload notice. "
+             "The Hub offers the newest supported revision. NEW HUB means no compatible download exists.\n\n"
+             "Options shows free library space and installed slots. Download and save errors include short codes. "
+             "A damaged older record with verified identity is backed up before a fresh save is created.\n\n"
+             "Tested through packaged Linux modules with SDK callbacks. Physical Playdate confirmation is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

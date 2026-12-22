@@ -19,6 +19,8 @@ typedef struct {
     SaveResult (*read)(const char *,uint8_t *,size_t);
     int (*write)(const char *,const uint8_t *,size_t);
     int (*replace)(const char *,const char *);
+    // Confirm a damaged older record against independent installation evidence.
+    int (*prior)(const SaveBuild *,unsigned,const uint8_t *);
 } SaveFiles;
 
 // Only the verified launcher may activate, migrate or recover a save.
