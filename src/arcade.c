@@ -2,6 +2,7 @@
 #include "ink.h"
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 void home(Arcade *a, int error) {
@@ -231,13 +232,14 @@ static void cabinet(int x,int id,int t,int active,const Arcade *a) {
 }
 
 static void manage(const Arcade *a) {
-    const Cover *c=&a->covers[a->selected-GAME_COUNT];
+    int slot=a->selected-GAME_COUNT;
+    const Cover *c=&a->covers[slot];
     char id[sizeof c->id];
     for (size_t i=0;i<sizeof id;i++) {
         char ch=c->id[i];
         id[i]=ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
     }
-    centered(12,"REMOVE CARTRIDGE",2,1);
+    centered(12,"REMOVE GAME",2,1);
     line(18,37,382,37,1);
     plate(26,49,110,62,6,1);
     plate(28,51,106,58,5,0);
@@ -249,7 +251,14 @@ static void manage(const Arcade *a) {
     text(158,99,"REVISION",1,1);
     number(215,99,c->revision,4,1,1);
     centered(127,"SAVES AND BACKUPS STAY",2,1);
-    centered(150,"ONLY THIS VERSION WILL BE REMOVED",1,1);
+    char size[56];
+    snprintf(size,sizeof size,"%u BYTES",a->size[slot]);
+    text(264,99,size,1,1);
+    if (a->copies[slot]>1) {
+        snprintf(size,sizeof size,"REMOVE ALL %u COPIES / %u BYTES TOTAL",
+                 a->copies[slot],a->total[slot]);
+        centered(150,size,1,1);
+    } else centered(150,"REMOVE THIS GAME FROM THE LIBRARY",1,1);
     for (int i=0;i<2;i++) {
         int x=29+i*178,selected=a->option==i;
         plate(x,172,164,32,6,1);

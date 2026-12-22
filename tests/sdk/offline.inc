@@ -25,7 +25,7 @@ static int offline_rename(const char *from,const char *to) {
 static SDFile *offline_open(const char *name,FileOptions mode) {
     if (!strncmp(name,"Saves/",6)) assert(access("Evidence",F_OK)==0);
     if (catalog_case && (!strcmp(name,"Cartridges/.crankhub.part") || !strcmp(name,"Evidence/.index.part")))
-        return fopen(name,mode==kFileWrite ? "wbx" : "rb");
+        return fopen(name,mode==kFileWrite ? "wb" : "rb");
     if (!strncmp(name,"Cartridges/",11)) return open_file(name,mode);
     if (mode==kFileReadData && strstr(name,".sav") && !strstr(name,".bak")) {
         save_reads++;
@@ -61,9 +61,26 @@ static int offline_list(const char *path,void (*visit)(const char *,void *),void
 // In disposable libraries keep the removed bytes available for comparison.
 static int removals;
 static int offline_unlink(const char *path,int recursive) {
-    assert(manage_case && !recursive && !handles && !removals);
-    assert(!strcmp(path,relay_stage ? "Cartridges/relay-3.crank" :
-                        revision==1 ? "Cartridges/ricochet-1.crank" : "Cartridges/skywire-1.crank"));
+    assert(!recursive && !handles);
+    if (library_case) {
+        assert(!strcmp(path,!strcmp(library_case,"middle") ? "Cartridges/probe09-1.crank" :
+                      removals ? "Cartridges/probe19-10.crank" : "Cartridges/probe19-2.crank"));
+        removals++;
+        if (!strcmp(library_case,"deny")) return -1;
+        return unlink(path);
+    }
+    if (catalog_case) {
+        assert(!strcmp(path,"Cartridges/ricochet-1.crank"));
+        return unlink(path);
+    }
+    if (relay_stage) {
+        char expected[48];
+        snprintf(expected,sizeof expected,"Cartridges/relay-%d.crank",++removals);
+        assert(!strcmp(path,expected));
+        return unlink(path);
+    }
+    assert(manage_case && !removals);
+    assert(!strcmp(path,revision==1 ? "Cartridges/ricochet-1.crank" : "Cartridges/skywire-1.crank"));
     removals++;
     if (!strcmp(manage_case,"denied")) return -1;
     assert(access("held-package",F_OK)!=0);
@@ -72,9 +89,8 @@ static int offline_unlink(const char *path,int recursive) {
 
 static void manage_replay(int count) {
     const char *title=relay_stage ? "RELAY" : count==1 ? "RICOCHET" : "SKYWIRE";
-    if (count==6) for (int i=0;i<3;i++) tap(kButtonLeft);
     tap(kButtonDown);
-    expect_prompt(-1,12,"REMOVE CARTRIDGE",2);
+    expect_prompt(-1,12,"REMOVE GAME",2);
     expect_prompt(158,51,title,3);
     expect_prompt(181,82,title,1);
     expect_prompt(215,99,relay_stage ? "0003" : "0001",1);
@@ -92,32 +108,32 @@ static void manage_replay(int count) {
     broken=!strcmp(manage_case,"unreadable") ? 2 : 0;
     tap(kButtonA);
     int rejected=broken || !strcmp(manage_case,"changed");
-    assert(removals==!rejected);
+    assert(removals==(relay_stage ? count : !rejected));
     if (rejected || !strcmp(manage_case,"denied")) {
         expect_prompt(142,110,"REMOVAL FAILED",2);
         tap(kButtonB);
         expect_prompt(241,12,"DOWN INFO",1);
         return;
     }
-    assert(opened==2*count); // Recheck followed by discovery of count - 1 files.
-    if (count==1) {
+    assert(opened==2*count); // Original selection rechecked, then survivors rediscovered.
+    if (count==1 || relay_stage) {
         expect_prompt(241,12,"LIBRARY",1);
         return;
     }
     tap(kButtonDown);
-    expect_prompt(158,51,relay_stage ? "RELAY" : "RICOCHET",3);
-    expect_prompt(215,99,count==6 ? "0004" : relay_stage ? "0002" : "0001",1);
+    expect_prompt(158,51,"RICOCHET",3);
+    expect_prompt(215,99,"0001",1);
     tap(kButtonB);
-    if (!relay_stage) {
-        tap(kButtonA);
-        assert(live);
-        expect_prompt(148,130,"A LAUNCH",2);
-        docked=1;
-        tap(0);
-        expect_prompt(198,133,"000100",1);
-        tap(kButtonB);
-    }
+    tap(kButtonA);
+    assert(live);
+    expect_prompt(148,130,"A LAUNCH",2);
+    docked=1;
+    tap(0);
+    expect_prompt(198,133,"000100",1);
+    tap(kButtonB);
 }
+
+#include "library.inc"
 
 static int offline_replay(PlaydateAPI api,const char *module,int records) {
     struct playdate_http http={.requestAccess=offline_request,.newConnection=offline_connect};
@@ -125,7 +141,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     api.network=&network;
     struct playdate_file disk=mock;
     disk.open=offline_open;
-    if (manage_case) disk.unlink=offline_unlink;
+    if (manage_case || catalog_case || library_case) disk.unlink=offline_unlink;
     disk.rename=offline_rename;
     disk.read=offline_read;
     disk.close=offline_close;
@@ -138,6 +154,13 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
     int (*event)(PlaydateAPI *,PDSystemEvent,uint32_t)=dlsym(lib,"eventHandlerShim");
     assert(event);
     event(&api,kEventInit,0);
+    if (library_case) {
+        library_steps();
+        event(&api,kEventTerminate,0);
+        assert(!live && !handles && !active);
+        dlclose(lib);
+        return 0;
+    }
     if (sungrid_offline) {
         assert(opened==1);
         tap(kButtonLeft);
@@ -184,7 +207,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             int update=!strcmp(catalog_case,"update");
             if (!strcmp(catalog_case,"cancel") || !strcmp(catalog_case,"exit") ||
                 !strcmp(catalog_case,"back") || retry) {
-                expect_prompt(-1,201,"LOCAL R0001   KEEPS OLD VERSION / USES ONE SLOT",1);
+                expect_prompt(-1,201,"LOCAL R0001   REPLACE OLD COPIES / KEEP SAVE",1);
                 mode=PARTIAL;
                 tap(kButtonA);
                 tap(0);
@@ -224,7 +247,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
             }
             if (update || retry) {
                 if (retry) expect_prompt(-1,153,"RETRY FROM THE START",1);
-                else expect_prompt(-1,201,"LOCAL R0001   KEEPS OLD VERSION / USES ONE SLOT",1);
+                else expect_prompt(-1,201,"LOCAL R0001   REPLACE OLD COPIES / KEEP SAVE",1);
                 tap(kButtonA);
                 for (int i=0;i<30;i++) tap(0);
                 assert(opens==(retry ? 4 : 2) && !active);
@@ -243,7 +266,9 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                 tap(0);
                 assert(opens==1 && !active);
             } else if (!strcmp(catalog_case,"older")) {
-                expect_prompt(-1,201,"LOCAL R0002   OLDER / NEWER SAVES UNAVAILABLE",1);
+                expect_prompt(-1,201,"LOCAL R0002   NEWER THAN CATALOG",1);
+                tap(kButtonA);
+                tap(0);
                 tap(kButtonB);
                 assert(opens==1);
             }
@@ -253,7 +278,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         dlclose(lib);
         return 0;
     }
-    int count=revision ? revision : 2;
+    int count=replaced_game ? 1 : revision ? revision : 2;
     assert(callback && opened==count && !handles && !live);
     tap(kButtonLeft);
     if (manage_case) {

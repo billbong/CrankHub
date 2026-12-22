@@ -1,13 +1,11 @@
 # Handoff
 
-**Hub** · [CrankHub 0.19.0, build 21](https://github.com/billbong/CrankHub/releases/tag/v0.19.0). The [development catalog](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet and Sungrid. Development builds need no signing key.
+**Hub** · [CrankHub 0.20.0, build 22](https://github.com/billbong/CrankHub/releases/tag/v0.20.0). The [development catalog](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet and Sungrid. Keep Relay and Undertow local. See [publication](DEVELOPMENT.md#catalog) before shipping a game.
 
-**Playable prototype** · [Undertow](GAME_DEVELOPMENT.md#sprites-and-contacts) exercises provisional native sprites and contacts. Keep it local. It requires the new bindings. The same cartridge produced 683 matching gameplay frames across both SDK modules, excluding navigation text. The 103° hit, 104° skim, wall hit, retries and 600-point finish matched.
+**Library decision** · One cabinet per ID, newest valid revision only. Twenty external games share 32 MiB. Down shows size and removal scope. Options shows totals. Updates replace older copies after verification. Removal preserves progress. See [storage and installation](ARCHITECTURE.md#downloads-and-installation).
 
-**Limits** · Keep format 1 for now. Undertow uses 3,469 source bytes and 3,601 package bytes. On Linux x86-64 with GCC 14.2 `-O2` and Lua 5.4.8, six runs of `make undertow-budget` peaked at 17,242 Lua bytes and 41,960 drawing units. Median per-run p95 was 14.7 µs across 491 active frames per run. These host results cannot establish device FPS.
+**Verified on Linux** · SDK 3.1.2 passed `make test sanitize`, `make -j2 package` with CI checks and `make check-library`. [Twenty generated games](../tests/catalog/library.py) exercised four catalog pages, a full library, interruption between renames, offline recovery, revision 2 to 10, removal and reinstall. The live GitHub files passed the Sungrid replay through mock SDK networking. ARM GCC 14.2.1 allocated 2,664 static bytes for Arcade, 3,328 for the file snapshot and 80 for the newest-file map, independent of occupancy. Device timing, runtime memory and physical power loss remain unmeasured.
 
 ## Next task
 
-Plan [library grouping](ROADMAP.md#next) with Bill. Recommended default is one cabinet per game, latest installed revision first, with individual versions and their sizes under Details. Keep total storage in Options. Test removal, cancellation, offline launch and reinstall with the same record. If the UI choice is pending, start with the listed regression fixtures.
-
-**Verified on Linux** · SDK 3.1.2 passed `make test sanitize`, `make -j2 package` (includes smoke), `make check-undertow`, `make check-library` and `make docker-test`. Replayed the live Sungrid files through mock SDK networking and reopened offline. Physical Playdate results remain optional and open.
+Test [runtime compatibility](ROADMAP.md#next) with a game requiring the [provisional sprite API](GAME_DEVELOPMENT.md#sprites-and-contacts). Keep incompatible games out of older clients' listings and verify upgrades preserve the last playable build and record. No format freeze.

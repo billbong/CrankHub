@@ -1,6 +1,7 @@
 # Linux SDK mock and launcher entry points. Run mutating replays in sequence.
 .PHONY: check-library
 check-library:
+	$(MAKE) check-capacity
 	$(MAKE) check-offline
 	$(MAKE) check-sungrid
 	$(MAKE) check-saves
@@ -81,3 +82,7 @@ check-save-update: module-runner device download-test
 check-undertow: device module-runner
 	$(MAKE) local-game GAME=undertow
 	./build/module --undertow build/local/undertow/undertow-1.crank build/local/undertow/Undertow.pdx/pdex.so
+
+.PHONY: check-capacity
+check-capacity: device module-runner
+	PYTHONPATH=scripts python3 tests/catalog/library.py

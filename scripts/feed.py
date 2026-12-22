@@ -5,7 +5,9 @@ from pathlib import Path
 
 from cartridge import HEADER, products
 
-INDEX = "live.txt"
+INDEX = "library.txt"
+LEGACY = "live.txt"
+LIMIT = 20
 LAN = "dev-1.txt"
 # Preserve the existing save path prefix as an opaque namespace.
 NAMESPACE = b"5fcd3034e9781f5fef76587aaefdfa6b114c294741f32ea168631308700b2a4c"
@@ -19,8 +21,9 @@ def render(packages, namespace=NAMESPACE):
         digest = hashlib.sha512(data).hexdigest().encode()
         lines.append(b"|".join([path.name.encode(), title, str(len(data)).encode(), digest]) + b"\n")
         payloads[path.name + ".txt"] = base64.b64encode(data) + b"\n"
-    if not 1 <= len(payloads) <= 6 or len(payloads) != len(lines) - 1:
-        raise ValueError("Expected 1..6 distinct filenames")
+    ids = {name.split("-")[0] for name in payloads}
+    if not 1 <= len(ids) <= LIMIT or len(ids) != len(lines) - 1:
+        raise ValueError("Expected 1..20 distinct game IDs")
     return b"".join(lines), payloads
 
 
@@ -28,7 +31,7 @@ def live(packages):
     body, files = render(packages)
     body = body.replace(b"CRANKDEV1", b"CRANKDEV2", 1)
     index = body + hashlib.sha512(body).hexdigest().encode() + b"\n"
-    if len(index) > 1400:
+    if len(index) > 4096:
         raise ValueError("Catalog exceeds Hub limit")
     return index, files
 
@@ -44,6 +47,7 @@ if __name__ == "__main__":
     index, files = render(packages)
     files[LAN] = index
     files[INDEX] = live(packages)[0]
+    files[LEGACY] = live(packages[:6])[0]
     for name, data in files.items():
         if (Path("feed") / name).read_bytes() != data:
             raise ValueError(f"{name} differs from the local test fixture")

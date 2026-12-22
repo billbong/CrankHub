@@ -80,8 +80,8 @@ static void expect_digit(int x, int value) {
 }
 
 static FILE *usb;
-static int offline,revision,usage_scans;
-static const char *usage_line,*catalog_case;
+static int offline,revision,usage_scans,replaced_game;
+static const char *usage_line,*catalog_case,*library_case;
 static int sungrid_offline;
 static const char *relay_stage,*recovery,*manage_case;
 static const char *axis_path, *axis_name;
@@ -123,7 +123,7 @@ static SDFile *open_file(const char *file, FileOptions option) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
         if (offline) {
-            assert(!strcmp(file,"Cartridges/sungrid-1.crank") ||
+            assert(!strncmp(file,"Cartridges/probe",16) || !strcmp(file,"Cartridges/sungrid-1.crank") ||
                    (relay_stage && !strncmp(file,"Cartridges/relay-",17)) ||
                    (revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
                    !strcmp(file,"Cartridges/skywire-1.crank") ||

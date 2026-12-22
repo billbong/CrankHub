@@ -225,24 +225,34 @@ static PDButtons blocked;
 // then stays immutable for the entire session, including retries.
 static uint8_t bytes[WIRE_MAX+1];
 static Package loaded;
-static char paths[SLOT_LIMIT][sizeof "Cartridges/"+NAME_BYTES];
-static int candidates;
+// Separate the number of playable IDs from legacy USB copies. Keep a
+// bounded snapshot for confirmation and one spare entry during an update.
+enum { FILE_LIMIT=64, PREFIX=sizeof "Cartridges/"-1 };
+typedef struct {
+    char path[PREFIX+NAME_BYTES];
+    uint32_t checksum;
+    int slot;
+} Cartridge;
+static Cartridge files[FILE_LIMIT];
+static int newest[SLOT_LIMIT],candidates,overflow;
 
 static void collect(const char *name,void *ud) {
     (void)ud;
     size_t n=strlen(name);
     if (n<6 || strcmp(name+n-6,".crank")) return;
-    if (!package_name(name) || candidates>=SLOT_LIMIT) {
-        arcade.skipped=1;
-        return;
-    }
+    if (!package_name(name)) { arcade.skipped=1; return; }
+    if (candidates>=FILE_LIMIT) { overflow=arcade.skipped=1; return; }
     int at=candidates++;
-    while (at && strcmp(name,paths[at-1]+sizeof "Cartridges/"-1)<0) {
-        memcpy(paths[at],paths[at-1],sizeof paths[0]);
+    while (at && strcmp(name,files[at-1].path+PREFIX)<0) {
+        files[at]=files[at-1];
         at--;
     }
-    strcpy(paths[at],"Cartridges/");
-    strcat(paths[at],name);
+    files[at]=(Cartridge){.path="Cartridges/",.slot=-1};
+    strcat(files[at].path,name);
+}
+
+static const char *cart_path(int slot) {
+    return files[newest[slot]].path;
 }
 
 static int read_package(const char *path) {
@@ -260,36 +270,78 @@ static int read_package(const char *path) {
 }
 
 static void discover(void) {
-    arcade.count=arcade.skipped=candidates=0;
+    arcade.count=arcade.skipped=candidates=overflow=0;
     pd->file->mkdir("Cartridges");
-    if (pd->file->listfiles("Cartridges",collect,NULL,0)!=0) {
+    if (pd->file->listfiles("Cartridges",collect,NULL,0)!=0 || overflow) {
         arcade.skipped=1;
         return;
     }
+    // Canonical filenames keep equal IDs adjacent, but 10 sorts before 2.
     for (int i=0;i<candidates;i++) {
-        if (!read_package(paths[i])) { arcade.skipped=1; continue; }
-        if (arcade.count!=i) memcpy(paths[arcade.count],paths[i],sizeof paths[0]);
-        arcade.covers[arcade.count++]=loaded.cover;
+        Cartridge *f=&files[i];
+        if (!read_package(f->path)) { arcade.skipped=1; continue; }
+        int slot=arcade.count-1;
+        if (slot<0 || strcmp(arcade.covers[slot].id,loaded.cover.id)) {
+            if (arcade.count==SLOT_LIMIT) { arcade.skipped=1; continue; }
+            slot=arcade.count++;
+            arcade.copies[slot]=arcade.total[slot]=0;
+        }
+        f->slot=slot;
+        f->checksum=loaded.cover.checksum;
+        unsigned size=HEADER_BYTES+STAMP_BYTES+loaded.length+4;
+        arcade.total[slot]+=size;
+        arcade.copies[slot]++;
+        if (arcade.copies[slot]==1 || loaded.cover.revision>arcade.covers[slot].revision) {
+            arcade.covers[slot]=loaded.cover;
+            arcade.size[slot]=size;
+            newest[slot]=i;
+        }
     }
+    if (candidates==FILE_LIMIT) arcade.skipped=1; // No room for an incoming revision.
 }
 
-// Only the confirmed cabinet's original file may be removed. Leave proof,
-// saves and recovery copies in their own directories for future reinstalls.
-static void remove_cartridge(void) {
-    int index=arcade.selected-GAME_COUNT;
-    home(&arcade,0);
-    if (index<0 || index>=arcade.count || !pd->file->unlink ||
-        !read_package(paths[index]) ||
-        strcmp(loaded.cover.id,arcade.covers[index].id) ||
-        loaded.cover.revision!=arcade.covers[index].revision ||
-        loaded.cover.checksum!=arcade.covers[index].checksum ||
-        pd->file->unlink(paths[index],0)!=0) {
-        arcade.page=REMOVE_ERROR;
-        return;
+// Validate the entire original selection before removing anything. Keep
+// the playable version until last so a failed cleanup cannot reveal an old one.
+static int remove_copies(int slot) {
+    if (slot<0 || slot>=arcade.count || overflow || !pd->file->unlink) return 0;
+    for (int i=0;i<candidates;i++) if (files[i].slot==slot) {
+        if (!read_package(files[i].path) || loaded.cover.checksum!=files[i].checksum ||
+            strcmp(loaded.cover.id,arcade.covers[slot].id)) return 0;
     }
-    discover();
+    for (int i=0;i<candidates;i++) if (files[i].slot==slot && i!=newest[slot])
+        if (pd->file->unlink(files[i].path,0)!=0) return -1;
+    return pd->file->unlink(cart_path(slot),0)==0 ? 1 : -1;
+}
+
+static void remove_cartridge(void) {
+    int slot=arcade.selected-GAME_COUNT;
+    home(&arcade,0);
+    int removed=remove_copies(slot);
+    if (removed) discover();
     if (!arcade.count) arcade.selected=BLACKTIDE;
-    else if (index>=arcade.count) arcade.selected=GAME_COUNT+arcade.count-1;
+    else if (slot>=arcade.count) arcade.selected=GAME_COUNT+arcade.count-1;
+    if (removed!=1) arcade.page=REMOVE_ERROR;
+}
+
+// Retire the pre-download snapshot only after both renames and final readback.
+// A failed cleanup leaves the new version playable and all remaining bytes counted.
+static void installed(void) {
+    const char *name=downloads_name();
+    char path[PREFIX+NAME_BYTES]="Cartridges/";
+    strcat(path,name);
+    int slot=-1;
+    for (int i=0;i<arcade.count;i++) {
+        size_t n=strlen(arcade.covers[i].id);
+        if (!strncmp(name,arcade.covers[i].id,n) && name[n]=='-') slot=i;
+    }
+    if (slot>=0 && read_package(path) && loaded.cover.revision>arcade.covers[slot].revision &&
+        downloads_verified(bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4))
+        remove_copies(slot);
+    arcade.selected=BLACKTIDE;
+    discover();
+    for (int i=0;i<arcade.count;i++)
+        if (!strcmp(cart_path(i)+PREFIX,name)) arcade.selected=GAME_COUNT+i;
+    if (arcade.selected==BLACKTIDE) home(&arcade,1);
 }
 
 static struct {
@@ -304,7 +356,7 @@ static void bind_progress(void) {
     progress.pending=0;
     int index=arcade.selected-GAME_COUNT;
     const SaveFiles *fs=pd_save_official(pd->file,&progress.build,
-        paths[index]+sizeof "Cartridges/"-1,bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4);
+        cart_path(index)+PREFIX,bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4);
     if (!fs) {
         if (progress.build.revision) progress.warning=150;
         return;
@@ -341,7 +393,7 @@ static int launch(unsigned seed) {
     memset(&progress,0,sizeof progress);
     int index=arcade.selected-GAME_COUNT;
     if (index<0) return session_start(&session,(GameId)arcade.selected,seed);
-    if (index>=arcade.count || !read_package(paths[index])
+    if (index>=arcade.count || !read_package(cart_path(index))
         || loaded.cover.checksum!=arcade.covers[index].checksum) return 0;
     progress.pending=session_package(&session,&loaded,seed);
     return progress.pending;
@@ -466,14 +518,7 @@ static int update(void *ud) {
         int result=downloads_frame(in,pixels);
         if (result) {
             leave(0);
-            if (result>0) {
-                arcade.selected=BLACKTIDE;
-                discover();
-                for (int i=0;i<arcade.count;i++)
-                    if (!strcmp(paths[i]+sizeof "Cartridges/"-1,downloads_name()))
-                        arcade.selected=GAME_COUNT+i;
-                if (arcade.selected==BLACKTIDE) home(&arcade,1);
-            }
+            if (result>0) installed();
         }
     }
     if (view==GAME) {

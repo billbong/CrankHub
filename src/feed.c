@@ -71,7 +71,7 @@ static int parse(Feed *out,const uint8_t *wire,size_t size,enum Source source) {
             if (!memcmp(hash,legacy[i],64)) p=wire+204;
     if (!p) return 0;
     while (p<end) {
-        if (out->count>=SLOT_LIMIT) return 0;
+        if (out->count>=FEED_LIMIT) return 0;
         Listing *entry=&out->items[out->count];
         char bytes[6];
         if (!field(entry->name,sizeof entry->name,&p,end) || !package_name(entry->name)
@@ -84,7 +84,12 @@ static int parse(Feed *out,const uint8_t *wire,size_t size,enum Source source) {
         if (entry->size<=132 || entry->size>PACKAGE_LIMIT || end-p<129 || p[128]!='\n'
             || !unhex(entry->digest,p,64)) return 0;
         p+=129;
-        for (int i=0;i<out->count;i++) if (!strcmp(entry->name,out->items[i].name)) return 0;
+        // Listings are unique by game ID. Keep older receipts readable.
+        size_t prefix=(size_t)(strchr(entry->name,'-')-entry->name)+1;
+        for (int i=0;i<out->count;i++) {
+            const char *other=out->items[i].name;
+            if (!strcmp(entry->name,other) || (source!=RECEIPT && !strncmp(entry->name,other,prefix))) return 0;
+        }
         out->count++;
     }
     return out->count>0;

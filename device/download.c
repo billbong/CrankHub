@@ -10,7 +10,7 @@
 typedef enum { SOURCE, ADDRESS, ASK, CONNECT, TRANSFER, LIST, RETRY, PROBLEM } Step;
 typedef struct {
     unsigned offered,latest;
-    int present;
+    const char *local_title;
 } Offer;
 
 static struct {
@@ -26,7 +26,7 @@ static struct {
     const char *reason;
     char host[40], path[128];
     Feed feed;
-    Offer offers[SLOT_LIMIT];
+    Offer offers[FEED_LIMIT];
     uint8_t evidence[FEED_MAX];
     unsigned evidence_size;
     HTTPConnection *conn;
@@ -57,6 +57,10 @@ void downloads_open(PlaydateAPI *api,Arcade *arcade,uint8_t buffer[WIRE_MAX+1]) 
 
 const char *downloads_name(void) {
     return d.feed.items[d.row].name;
+}
+
+int downloads_verified(const uint8_t *bytes,size_t size) {
+    return feed_check(&d.feed.items[d.row],bytes,size);
 }
 
 static void fail(const char *reason) {
@@ -131,16 +135,18 @@ static Offer compare_offer(const Listing *entry) {
     for (int i=0;i<d.arcade->count;i++) {
         const Cover *c=&d.arcade->covers[i];
         if (strlen(c->id)!=len || memcmp(entry->name,c->id,len)) continue;
-        if (c->revision==o.offered) o.present=1;
-        if (c->revision>o.latest) o.latest=c->revision;
+        if (c->revision>o.latest) {
+            o.latest=c->revision;
+            o.local_title=c->title;
+        }
     }
     return o;
 }
 
 static const char *offer_label(Offer o) {
-    if (o.present) return "INSTALLED";
+    if (o.latest==o.offered) return "INSTALLED";
     if (!o.latest) return "GET";
-    return o.offered>o.latest ? "UPDATE" : "OLDER";
+    return o.offered>o.latest ? "UPDATE" : "LOCAL NEWER";
 }
 
 #define TEMP_PROOF "Evidence/.index.part"
@@ -156,7 +162,7 @@ typedef struct {
 } Budget;
 
 static const char limit_error[]="32 MIB GAME LIMIT";
-static const char slots_error[]="ALL 6 GAME SLOTS FULL";
+static const char slots_error[]="ALL 20 GAME SLOTS FULL";
 static const char write_error[]="CHECK STORAGE OR FILE";
 static const char scan_error[]="CANNOT CHECK GAME STORAGE";
 
@@ -296,7 +302,7 @@ static int poll_http(unsigned now) {
         d.row=0;
         for (int i=d.feed.count-1;i>=0;i--) {
             Offer o=d.offers[i]=compare_offer(&d.feed.items[i]);
-            if (!o.present && o.offered>o.latest) d.row=i;
+            if (o.offered>o.latest) d.row=i;
         }
         d.step=LIST;
     } else {
@@ -309,7 +315,9 @@ static int poll_http(unsigned now) {
 }
 
 static void start_game(unsigned now) {
-    if (d.arcade->count>=SLOT_LIMIT) fail(slots_error);
+    Offer o=d.offers[d.row];
+    if (o.offered<=o.latest) return;
+    if (!o.latest && d.arcade->count>=SLOT_LIMIT) fail(slots_error);
     else if (d.arcade->skipped) fail("CHECK SKIPPED CARTRIDGES");
     else if (fits(&d.feed.items[d.row],0)) begin(1,now);
 }
@@ -362,28 +370,37 @@ static void draw(uint8_t *pixels) {
         else if (d.status>=300 && d.status<=599) number(182,116,d.status,3,2,1);
         footer="A  SOURCES    B  LIBRARY";
         break;
-    case LIST:
-        for (int i=0;i<d.feed.count;i++) {
-            int y=47+i*25,active=i==d.row;
+    case LIST: {
+        enum { PAGE_ROWS=6 };
+        int first=d.row/PAGE_ROWS*PAGE_ROWS;
+        if (d.feed.count>PAGE_ROWS) {
+            number(321,20,first/PAGE_ROWS+1,1,1,1);
+            text(331,20,"/",1,1);
+            number(341,20,(d.feed.count+PAGE_ROWS-1)/PAGE_ROWS,1,1,1);
+        }
+        for (int i=first;i<d.feed.count && i<first+PAGE_ROWS;i++) {
+            int y=47+(i-first)*25,active=i==d.row;
             Offer o=d.offers[i];
             box(40,y,320,23,active);
-            text(53,y+4,d.feed.items[i].title,2,!active);
+            text(53,y+4,o.offered<o.latest ? o.local_title : d.feed.items[i].title,2,!active);
             text(190,y+8,"R",1,!active);
-            number(196,y+8,o.offered,4,1,!active);
+            number(196,y+8,o.offered<o.latest ? o.latest : o.offered,4,1,!active);
             text(260,y+8,offer_label(o),1,!active);
         }
         {
             Offer o=d.offers[d.row];
             if (o.latest) {
                 char detail[56];
-                const char *hint=o.present ? "IN LIBRARY" : o.offered<o.latest ?
-                    "OLDER / NEWER SAVES UNAVAILABLE" : "KEEPS OLD VERSION / USES ONE SLOT";
+                const char *hint=o.offered==o.latest ? "IN LIBRARY" : o.offered<o.latest ?
+                    "NEWER THAN CATALOG" : "REPLACE OLD COPIES / KEEP SAVE";
                 snprintf(detail,sizeof detail,"LOCAL R%04u   %s",o.latest,hint);
                 centered(201,detail,1,1);
             } else centered(201,"NEW GAME / USES ONE SLOT",1,1);
-            footer=o.present ? "UP / DOWN    B  BACK" : "UP / DOWN    A  INSTALL    B  BACK";
+            footer=o.offered<=o.latest ? "UP / DOWN    B  BACK" :
+                   o.latest ? "UP / DOWN    A  UPDATE    B  BACK" : "UP / DOWN    A  INSTALL    B  BACK";
         }
         break;
+    }
     default:
         centered(75,d.step==ASK ? "ALLOW ACCESS" : d.package ? "GETTING GAME" : "GETTING CATALOG",2,1);
         box(66,111,268,13,1); box(68,113,264,9,0);
@@ -430,7 +447,7 @@ int downloads_frame(Input in,uint8_t *pixels) {
     case TRANSFER: if (poll_http(in.ms)) return 1; break;
     case LIST:
         d.row=(d.row+d.feed.count+in.vertical)%d.feed.count;
-        if (in.a && !d.offers[d.row].present) start_game(in.ms);
+        if (in.a) start_game(in.ms);
         break;
     case RETRY: if (in.a) start_game(in.ms); break;
     case PROBLEM: if (in.a) d.step=SOURCE; break;

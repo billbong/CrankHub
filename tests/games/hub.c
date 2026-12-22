@@ -53,7 +53,7 @@ static void library(void) {
     assert(a.selected==BLACKTIDE);
     browse(&a,(Input){.b=1});
     assert(a.page==OPTIONS);
-    strcpy(a.usage,"GAMES 5 KIB / 32 MIB    SLOTS 2 / 6");
+    strcpy(a.usage,"GAMES 5 KIB / 32 MIB    SLOTS 2 / 20");
     arcade_draw(&a,pixels);
     save("build/options.pbm");
     browse(&a,(Input){.a=1});

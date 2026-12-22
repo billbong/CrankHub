@@ -36,7 +36,8 @@ int main(int argc,char **argv) {
         revision=atoi(argv[3]);
         relay_stage=argv[4];
         if (argc==6) {
-            if (!strcmp(argv[5],"open")) full_at=SPACE_OPEN;
+            if (!strcmp(argv[5],"single")) replaced_game=1;
+            else if (!strcmp(argv[5],"open")) full_at=SPACE_OPEN;
             else if (!strcmp(argv[5],"write")) full_at=SPACE_WRITE;
             else if (!strcmp(argv[5],"flush")) full_at=SPACE_FLUSH;
             else if (!strcmp(argv[5],"rename")) full_at=SPACE_RENAME;
@@ -44,6 +45,15 @@ int main(int argc,char **argv) {
         }
 
         return offline_replay(api,argv[2],revision>1 && strcmp(relay_stage,"legacy"));
+    }
+    if (argc==6 && !strcmp(argv[1],"--library")) {
+        library_case=argv[3];
+        if (strcmp(argv[4],"-")) {
+            catalog_case="library";
+            feed_dir=argv[4];
+            game=argv[5];
+        }
+        return offline_replay(api,argv[2],0);
     }
     if (argc==4 && !strcmp(argv[1],"--usage")) {
         usage_line=argv[3];
@@ -68,8 +78,8 @@ int main(int argc,char **argv) {
     }
     if (argc==4 && !strcmp(argv[1],"--manage")) {
         manage_case=argv[3];
-        if (!strcmp(manage_case,"relay") || !strcmp(manage_case,"middle")) {
-            revision=!strcmp(manage_case,"middle") ? 6 : 3;
+        if (!strcmp(manage_case,"relay")) {
+            revision=3;
             relay_stage="manage";
         } else if (!strcmp(manage_case,"last")) revision=1;
         else if (strcmp(manage_case,"cancel") && strcmp(manage_case,"changed") && strcmp(manage_case,"denied") &&
@@ -91,7 +101,8 @@ int main(int argc,char **argv) {
             revision=2;
             return offline_replay(api,argv[2],0);
         }
-        revision=!strcmp(argv[3],"updated") ? 2 : 1;
+        replaced_game=!strcmp(argv[3],"replaced");
+        revision=replaced_game || !strcmp(argv[3],"updated") ? 2 : 1;
         return offline_replay(api,argv[2],strcmp(argv[3],"first")!=0);
     }
     if (argc==3 && (!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--records")))

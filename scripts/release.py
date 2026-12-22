@@ -97,14 +97,15 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "Cartridges can now draw animated monochrome sprites with transparent pixels and test "
-             "rectangle and circle collisions. Existing games and saves use the same format.\n\n"
-             f"Try [Undertow](https://github.com/billbong/CrankHub/blob/{tag}/docs/GAME_DEVELOPMENT.md#sprites-and-contacts) "
-             "from source with `make check-undertow`. Dive past four moving mine gates. "
-             "This local prototype is separate from the ZIP and download catalog.\n\n"
-             "For a catalog game, press **Up → GitHub → A** in the library, allow network access and select Sungrid. "
-             "Press A to install, then A at its cabinet. Use the crank to select a lamp and A to flip a cross. "
-             "Press B to leave and reopen offline. Physical Playdate performance remains unmeasured.\n\n"
+             "Keep up to **20 downloaded or USB games** alongside the two built-ins. "
+             "One cabinet launches the newest installed revision of each game. "
+             "Press B in the library to check slots and storage under the 32 MiB cap.\n\n"
+             "Choose **Up → GitHub → A** and use Up or Down to browse. Press A to install or update. "
+             "Updates replace old copies in the same slot once verified. Leave room for staging.\n\n"
+             "Press **Down** on a game to check its ID, revision and size. **Right → A** removes all "
+             "its local cartridge copies. B cancels. Saves and backups stay on the device. "
+             "Reinstall a verified copy to resume. Back up unique USB games before removal or replacement.\n\n"
+             "Tested through the packaged Linux SDK modules. Physical Playdate performance remains unmeasured.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

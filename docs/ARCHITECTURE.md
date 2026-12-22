@@ -27,9 +27,13 @@ Only an explicit request in the Hub may contact GitHub or the private LAN mirror
 
 GitHub HTTPS supplies a fresh [catalog](../src/feed.c) per request. Branch writers control the games. The generated list checksum detects truncation and accidental damage. It cannot authenticate a publisher. The fixed prefix identifies the existing save namespace. The plain HTTP LAN mirror accepts only its compiled snapshot. Each row pins a filename, title, size and digest. The payload is single-line base64 with a final LF. A shared buffer holds the transfer or active package. Browsing uses static metadata. Launch rechecks the chosen file before executing Lua. Local storage assumes a trusted writer.
 
-Both sources enforce six external slots and **32 MiB of logical disk usage** including installed cartridges, nested assets and temporary downloads. Exclude saves, backups and committed evidence. Report usage only on entry to Options. Check projected peak bytes before transfer and again before writing, including stale parts that coexist until overwritten. Never reserve space or evict games. Physical free space remains a separate constraint.
+Both sources enforce 20 external game IDs and **32 MiB of logical disk usage** including installed cartridges, nested assets and temporary downloads. Exclude saves, backups and committed evidence. Report usage only on entry to Options. Check projected peak bytes before transfer and again before writing, including stale parts that coexist until overwritten. Never reserve space or evict games. Physical free space remains a separate constraint.
 
-Stage both files and check readback. Rename the index to `Evidence/<package>` before publishing the new cartridge. A failure in between may leave inert evidence. Earlier revisions remain playable. Explicit removal rechecks the displayed ID, revision and checksum and unlinks only that cartridge. Keep is the default, including after wake.
+Stage both files and check readback. Rename the index to `Evidence/<package>` before publishing the new cartridge. A failure in between may leave inert evidence. The old game stays playable through cancellation or a failed commit. After a successful update, verify the new file against the listing before retiring the previous copies. A failed cleanup can leave extra bytes on disk.
+
+Discovery groups validated files by ID and chooses the highest numeric revision. Each cabinet holds the active byte count and the total for all copies. The bounded scan handles 64 canonical filenames, with room required for one incoming file. A larger USB collection requires cleanup in Data Disk mode. A skipped file blocks downloads. The 20-ID limit is separate from the 20-row, 4,096-byte GitHub feed. Downloads draws six rows per page and blocks matching and older offers.
+
+Removal defaults to KEEP, including after wake. Explicit confirmation rechecks every selected filename, ID and checksum before unlinking any file. Remove older copies first and the newest last. A filesystem failure can leave a partial set. Refresh the library after unlink attempts. Neither removal nor cleanup touches saves, backups, receipts or other game IDs.
 
 ## Save safety
 

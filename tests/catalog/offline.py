@@ -10,7 +10,7 @@ with TemporaryDirectory() as storage:
     carts.mkdir()
 
     def usage(amount, count):
-        line = f"GAMES {amount} / 32 MIB    SLOTS {count} / 6"
+        line = f"GAMES {amount} / 32 MIB    SLOTS {count} / 20"
         run([root / "build/module", "--usage", root / "device/CrankHub.pdx/pdex.so", line],
             cwd=storage, check=True)
 
@@ -114,5 +114,5 @@ with TemporaryDirectory() as storage:
     run(["build/download-test", "--short-proof", storage], check=True)
     for folder in (carts, Path(storage) / "Evidence"):
         assert [p.name for p in folder.iterdir()] == ["skywire-1.crank"]
-    assert (Path(storage) / "Evidence/skywire-1.crank").read_bytes() == (root / "feed/live.txt").read_bytes()
+    assert (Path(storage) / "Evidence/skywire-1.crank").read_bytes() == (root / "feed/library.txt").read_bytes()
     assert (carts / "skywire-1.crank").read_bytes() == installed

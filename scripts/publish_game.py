@@ -12,6 +12,8 @@ import feed
 
 def read_catalog(folder):
     path = folder / feed.INDEX
+    if not path.exists() and not path.is_symlink():
+        path = folder / feed.LEGACY  # First publication from a pre-0.20 branch.
     if path.is_symlink() or not path.is_file():
         raise ValueError("Missing live catalog")
     index = path.read_bytes()
@@ -33,20 +35,31 @@ def read_catalog(folder):
 def stage(folder, game, package):
     games = read_catalog(folder)
     name, data = package
-    if game in games:
-        old, previous = games[game]
-        if old.name == name and previous == data:
-            return False
-        if int(old.stem.split("-")[1]) >= int(Path(name).stem.split("-")[1]):
+    old, previous = games.get(game, (None, None))
+    same = old == Path(name) and previous == data
+    if not same:
+        if old and int(old.stem.split("-")[1]) >= int(Path(name).stem.split("-")[1]):
             raise ValueError("Increase the game revision")
-    payload = folder / (name + ".txt")
-    if payload.is_symlink() or payload.exists():
-        raise ValueError("Published filenames are immutable")
-    games[game] = (Path(name), data)
+        payload = folder / (name + ".txt")
+        if payload.is_symlink() or payload.exists():
+            raise ValueError("Published filenames are immutable")
+        games[game] = (Path(name), data)
     index, files = feed.live(games.values())
-    payload.write_bytes(files[payload.name])
-    (folder / feed.INDEX).write_bytes(index)
-    return True
+    # Keep 0.18 and 0.19 on a compatible window of the same revisions.
+    outputs = {feed.INDEX: index, feed.LEGACY: feed.live(list(games.values())[:6])[0]}
+    if not same:
+        outputs[payload.name] = files[payload.name]
+    changed = False
+    for filename, content in outputs.items():
+        target = folder / filename
+        if target.is_symlink():
+            raise ValueError("Unexpected feed link")
+        if not target.exists() or target.read_bytes() != content:
+            target.write_bytes(content)
+            changed = True
+    if old and not same:
+        (folder / (old.name + ".txt")).unlink()
+    return changed
 
 
 def publish(game):
@@ -70,7 +83,7 @@ def publish(game):
             if not stage(folder, game, package):
                 print(name, "already published")
                 return
-            run(["git", "add", "--", feed.INDEX, name + ".txt"], cwd=folder, check=True)
+            run(["git", "add", "-A", "--", "."], cwd=folder, check=True)
             run(["git", "commit", "-m", "Publish " + name], cwd=tree, check=True)
             run(["git", "push", "origin", "HEAD:refs/heads/catalog"], cwd=tree, check=True)
         finally:

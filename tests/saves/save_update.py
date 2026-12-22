@@ -79,21 +79,17 @@ with TemporaryDirectory() as tmp:
         assert snapshot(menu) == before
     catalog("retry", 2)
     retried = snapshot(menu)
-    run([root / "build/module", "--revision", device / "CrankHub.pdx/pdex.so", "updated"],
+    run([root / "build/module", "--revision", device / "CrankHub.pdx/pdex.so", "replaced"],
         cwd=menu, check=True)
     assert snapshot(menu) == retried
     print("Partial game: cancel, terminate, disconnect, timeout, explicit retry and offline BEST 100 passed")
     menu = copytree(storage, work / "uninterrupted")
     catalog("update", 2)
     assert snapshot(menu) == retried
-    both = snapshot(menu)
-    assert both[Path("Cartridges") / packages[1]] == before[Path("Cartridges") / packages[1]]
-    assert int.from_bytes(both[save.relative_to(storage)][84:88], "little") == 2
-    catalog("installed", 2)
-    catalog("installed", 1)  # Exact filename wins even with a later version.
-    assert snapshot(menu) == both
-    (menu / "Cartridges" / packages[1]).rename(work / "held-first")
     newer = snapshot(menu)
+    assert not (menu / "Cartridges" / packages[1]).exists()
+    assert int.from_bytes(newer[save.relative_to(storage)][84:88], "little") == 2
+    catalog("installed", 2)
     catalog("older", 1)
     assert snapshot(menu) == newer
     run([installer, "--compare", menu, packages[10]], cwd=work / "10", check=True)
@@ -265,44 +261,24 @@ with TemporaryDirectory() as tmp:
             assert relay("resume") == (2, 2)
         else:
             assert relay("base") == (2, 2)
-            # Keep the lower revisions, active record and recovery copy intact.
+            # Legacy USB copies share one cabinet. Remove the complete game.
             active, = (storage / "Saves").glob("*.sav")
             active.with_name(active.name + ".0001.bak").write_bytes(flipped(active.read_bytes(), 152))
             before = snapshot()
-            # Fill the other three slots with USB revisions, then remove
-            # revision 3 in the middle and check the new selection (4).
-            full = copytree(storage, work / "full-library")
-            for extra in (4, 5, 6):
-                manifest.write_text(json.dumps({**meta, "revision": extra}))
-                usb_name, usb_data = cartridge.build(project, allow_shared=False)
-                (full / "Cartridges" / usb_name).write_bytes(usb_data)
-            all_six = snapshot(full)
-            run([root / "build/module", "--manage", device / "CrankHub.pdx/pdex.so", "middle"],
-                cwd=full, check=True)
-            expected = all_six.copy()
-            expected[Path("held-package")] = expected.pop(Path("Cartridges") / name)
-            assert snapshot(full) == expected
-            (full / "held-package").rename(work / "held-middle")
-            run([installer, "--revision", full, name], cwd=folder.parent, check=True)
-            assert snapshot(full) == all_six
-            print("Full library: removed Relay 3, selected 4 and restored all six revisions")
-
             for keep_proof in (True, False):
+                library = copytree(storage, work / f"reinstall-{keep_proof}")
                 run([root / "build/module", "--manage", device / "CrankHub.pdx/pdex.so", "relay"],
-                    cwd=storage, check=True)
-                held = storage / "held-package"
-                assert held.read_bytes() == before[Path("Cartridges") / name]
-                held.rename(work / f"held-cart-{keep_proof}")
-                expected = before.copy()
-                expected.pop(Path("Cartridges") / name)
-                assert snapshot() == expected
+                    cwd=library, check=True)
+                expected = {p: data for p, data in before.items() if p.parts[0] != "Cartridges"}
+                assert snapshot(library) == expected and not list((library / "Cartridges").iterdir())
                 if not keep_proof:
-                    (storage / "Evidence" / name).rename(work / "held-proof")
-                run([installer, "--revision", storage, name], cwd=folder.parent, check=True)
-                assert snapshot() == before
-                assert relay("base") == (2, 2)
-                assert snapshot() == before
-            print("Relay reinstall: BEST 100 and BASE retained in one unchanged save")
+                    (library / "Evidence" / name).rename(work / "held-proof")
+                run([installer, "--revision", library, name], cwd=folder.parent, check=True)
+                expected[Path("Cartridges") / name] = before[Path("Cartridges") / name]
+                assert snapshot(library) == expected
+                assert relay("base", library, "single") == (2, 2)
+                assert snapshot(library) == expected
+            print("Removed all three Relay copies, reinstalled latest and retained BEST 100 and BASE")
             (storage / "Evidence").rename(storage / "held")
             unsigned = snapshot()
             assert relay("legacy") == (2, 2)

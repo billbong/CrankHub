@@ -40,7 +40,7 @@ package: smoke catalog
 	python3 scripts/package.py
 
 ifeq ($(GITHUB_ACTIONS),true)
-package: docker-test check-undertow
+package: docker-test check-undertow check-capacity
 endif
 
 docker-test:

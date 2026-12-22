@@ -26,27 +26,27 @@ After switching toolchains or flags, use a fresh checkout or clean generated out
 | Documentation | `make check-docs` | Internal links, anchors and agent entry points |
 | Shared C or Lua | `make test sanitize` | Host games, replay parity, package integrity, ASan and UBSan |
 | Device or SDK glue | `make smoke` | ARM build, Linux SDK module, download and report checks |
-| Catalog, storage or saves | `make check-library` | Offline reopening, Sungrid, record migration, failure handling and retry |
+| Catalog, storage or saves | `make check-library` | 20-game navigation, updates, deletion, offline reopening, Sungrid, record migration and retry |
 | Game behavior | [Targeted replays](GAME_DEVELOPMENT.md#replay) | Input, frames, score and audio across hosts |
 | Distribution | `make package`, `make game-zips` | Hub ZIP and separate showcase test ZIPs |
 | LAN server | `make docker-test` | Loopback mirror on a free port, file equality, denied source access and teardown |
 | Measurement | [Benchmark skill](../.agents/skills/crankhub-benchmark/SKILL.md) | Replays, hardware CSV, timing and memory |
 
-Use `make check-offline`, `make check-sungrid`, `make check-saves`, `make check-save-pd` or `make check-save-update` to isolate a library failure. The first two use the packaged Linux Hub. SDK callbacks simulate network and storage faults. A fresh process checks offline startup. Physical power loss and device speed require separate observations.
+Use `make check-capacity`, `make check-offline`, `make check-sungrid`, `make check-saves`, `make check-save-pd` or `make check-save-update` to isolate a library failure. The first three use the packaged Linux Hub. SDK callbacks simulate network and storage faults. A fresh process checks offline startup. Physical power loss and device speed require separate observations.
 
 The [root Makefile](../Makefile) owns builds. [Host tests](../tests/host.mk), [SDK tests](../tests/sdk/targets.mk) and [diagnostics](../tests/bench/targets.mk) own their targets. The SDK runner includes private fixtures for the mock, showcase games, local projects and offline sessions. Keep replay state isolated per process.
 
 ## Catalog
 
-The Hub fetches [live.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/live.txt) on each explicit GitHub request. The [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) is authoritative. GitHub caches can delay visibility. Keep write access restricted to trusted publishers. See [installation and save safety](ARCHITECTURE.md#downloads-and-installation).
+The Hub fetches [library.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/library.txt) on each explicit GitHub request. The [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) is authoritative. GitHub caches can delay visibility. Keep write access restricted to trusted publishers. See [installation and save safety](ARCHITECTURE.md#downloads-and-installation).
 
 Publish each finished, sufficiently tested player-facing game by default. Keep technical fixtures and prototypes local. Respect explicit holds such as Relay.
 
 1. Review and test a self-contained [game](GAME_DEVELOPMENT.md). Use a new ID or increase its revision. Check the target Hub supports its Lua API.
-2. Run `make publish-game GAME=sungrid` with Git push access to the intended origin. This publishes immediately. The [command](../scripts/publish_game.py) checks startup, reads the latest branch and pushes the listing and payload together. It preserves older files and other games. Identical runs do nothing. A conflicting push requires a retry. The catalog holds up to six games.
+2. Run `make publish-game GAME=sungrid` with Git push access to the intended origin. This publishes immediately. The [command](../scripts/publish_game.py) checks startup, reads the latest branch and pushes the listing and payload together. An upgrade removes the previous payload for that ID in the same commit. Git history retains it. Other games stay intact. Identical runs do nothing. A conflicting push requires a retry. The catalog holds up to 20 games.
 3. Reopen Downloads → GitHub, install, launch, quit and restart offline. Commit the game source separately. No Hub rebuild, manual checksum, key or change to PROJECTS is needed.
 
-The main branch feed and PROJECTS are local replay and LAN fixtures. Keep existing fixtures reproducible. Older Hubs still request `index.txt` or `dev-1.txt`. Preserve both and every published payload.
+The main branch feed and PROJECTS are local replay and LAN fixtures. Keep existing fixtures reproducible. Keep `live.txt` synchronized with the first six current games for Hubs 0.18 and 0.19. Keep the earlier frozen indexes `index.txt` and `dev-1.txt` unchanged. Their pinned downloads can become unavailable when a payload is superseded. Existing installations retain offline receipts. Check API compatibility before publication.
 
 **Private mirror** · Use the matching release checkout with Docker Compose v2. Set `CRANK_BIND` to the host’s LAN IPv4 address, then run `docker compose up -d --build --wait`. Without it, Compose binds all IPv4 interfaces. Use a trusted network and keep port 8080 private. In Downloads choose Docker, select an octet with Left or Right and adjust it with the crank or Up and Down. A connects. Stop with `docker compose down`. A mismatched snapshot is refused.
 

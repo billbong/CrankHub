@@ -171,13 +171,13 @@ static void expect_problem(const char *reason) {
 // Published Ricochet 10 versus local revisions. No test may fetch a payload.
 static void compare_rows(PlaydateAPI *api) {
     Input a={.a=1},idle={0};
-    const char *labels[]={"GET","UPDATE","OLDER","INSTALLED","UPDATE","UPDATE"};
+    const char *labels[]={"GET","UPDATE","LOCAL NEWER","INSTALLED","UPDATE","GET"};
     for (int i=0;i<6;i++) {
         arcade=(Arcade){.count=2};
         arcade.covers[0]=(Cover){.id="ricochetx",.revision=11};
         arcade.covers[1]=(Cover){.id="rico",.revision=1};
-        if (i) arcade.covers[1]=(Cover){.id="ricochet",.revision=9};
-        if (i==2 || i==3) arcade.covers[0]=(Cover){.id="ricochet",.revision=11};
+        if (i && i!=5) arcade.covers[1]=(Cover){.id="ricochet",.revision=9};
+        if (i==2) arcade.covers[0]=(Cover){.id="ricochet",.revision=11};
         if (i==3) arcade.covers[1].revision=10;
         if (i==4) arcade.skipped=1;
         if (i==5) arcade.count=SLOT_LIMIT;
@@ -187,19 +187,19 @@ static void compare_rows(PlaydateAPI *api) {
         assert(opens==i+1 && !active);
         uint8_t ref[PIXELS_BYTES];
         canvas(ref,1);
-        text(190,55,"R0010",1,0);
+        text(190,55,i==2 ? "R0011" : "R0010",1,0);
         text(260,55,labels[i],1,0);
         for (int y=55;y<62;y++) assert(!memcmp(ref+y*STRIDE+23,pixels+y*STRIDE+23,20));
-        if (i>=3) {
+        if (i>=2) {
             cycle(a);
             cycle(idle);
             if (i==4) expect_problem("CHECK SKIPPED CARTRIDGES");
-            if (i==5) expect_problem("ALL 6 GAME SLOTS FULL");
+            if (i==5) expect_problem("ALL 20 GAME SLOTS FULL");
         }
         assert(opens==i+1 && !active && !stages && !commits);
         downloads_close();
     }
-    puts("Catalog GET, UPDATE, OLDER, INSTALLED, skipped and full library passed");
+    puts("Catalog GET, UPDATE, LOCAL NEWER, INSTALLED, skipped and full library passed");
 }
 
 int main(int argc,char **argv) {
@@ -236,7 +236,7 @@ int main(int argc,char **argv) {
         for (int j=0;j<25;j++) if (cycle(idle)) break;
         assert(!handle && !active && done==commits);
         if (quota || slots || grow || stat_error) {
-            expect_problem(slots ? "ALL 6 GAME SLOTS FULL" :
+            expect_problem(slots ? "ALL 20 GAME SLOTS FULL" :
                            stat_error ? "CANNOT CHECK GAME STORAGE" : "32 MIB GAME LIMIT");
             assert(opens==1+grow && !stages && !commits && !cleanup);
         } else {

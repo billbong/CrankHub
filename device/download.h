@@ -10,4 +10,5 @@ void downloads_close(void);
 // Returns -1 on cancel, 0 while browsing, 1 when a new cabinet needs indexing.
 int downloads_frame(Input in,uint8_t *pixels);
 const char *downloads_name(void);
+int downloads_verified(const uint8_t *bytes,size_t size);
 #endif

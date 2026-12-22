@@ -2,17 +2,15 @@
 
 ## Next
 
-1. **Library grouping.** Decide with Bill how to expose earlier revisions and free space. Prototype a cabinet per game with a revision picker in Details. Retain the ability to identify and remove exactly one version, cancel safely and reinstall with progress intact.
-2. **Runtime compatibility.** Before publishing games that require new bindings, keep older clients on a compatible feed. Test a new game and an upgrade on a Hub without the required API. Preserve the previous playable build and save. Keep Undertow local.
+**Runtime compatibility.** Use a local sprite game to test how authors declare required bindings. Prevent unsupported games and upgrades from appearing on older Hubs while keeping one latest payload per ID. Test a fresh install and a prior playable build with a save. Keep Undertow local and the API provisional.
 
 ## Open work
 
 | Area | Next useful evidence |
 | --- | --- |
-| Regression tests | Use small generated games for catalog, installation and save tests. Verify that releasing a new game revision leaves unrelated tests unchanged. Keep gameplay replays for individual titles. |
-| Catalog | Page listings independently of installed games before the seventh listing. Preserve the 0.18 feed. |
-| Capacity | Bill approved 20 local installation slots under the existing 32 MiB cap. Version 0.19 supports six. Count each installed revision separately and check peak storage during updates. Test navigation and memory with all 20 slots occupied. |
-| Installation | Interrupt between the evidence and package renames. Restart offline, launch the prior game and retry installation with the same save. |
+| Regression tests | Extend the generated 20-game coverage to replace remaining title-specific assumptions in installation and save tests. Keep gameplay replays for individual titles. |
+| Catalog | Check stale GitHub responses after an upgrade removes a payload. Offer a clear refresh path when a cached listing returns HTTP 404. |
+| Storage | Check whether repeated updates leave enough obsolete receipts to warrant a safe cleanup policy. Preserve proof for every installed game and all backups. |
 | Authoring | Test Beacon’s second target and Relay’s final arc at 353° and 7° and just outside. Keep Relay local until publication is agreed. |
 | Hardware, optional | Measure frame intervals in the busiest scene of a sprite-heavy game against the 50 FPS target and 30 FPS floor. Check power cycling, LAN and interrupted Wi-Fi. Capture three offline Ricochet runs on one device. Measure stack, heap, cold loading and repeated restarts separately. |
 | Engine | Try the provisional sprite API in a second game before stabilizing it. Measure source size, heap, dense scenes and missed contacts during rapid movement. Defer pixel-perfect tests, samples, particles, physics and group AI until games demonstrate a need. |

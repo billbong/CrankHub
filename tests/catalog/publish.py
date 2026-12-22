@@ -5,8 +5,9 @@ from shutil import copytree
 from subprocess import run
 from tempfile import TemporaryDirectory
 
+import cartridge
 import feed
-from publish_game import read_catalog
+from publish_game import read_catalog, stage
 
 root = Path.cwd()
 with TemporaryDirectory() as tmp:
@@ -20,6 +21,7 @@ with TemporaryDirectory() as tmp:
     git("config", "user.name", "Test")
     git("config", "user.email", "test@example.invalid")
     copytree("feed", repo / "feed")
+    (repo / "feed" / feed.INDEX).unlink()  # Start at the older six-game format.
     git("add", "feed")
     git("commit", "-m", "Seed")
     git("clone", "--bare", ".", remote)
@@ -50,8 +52,25 @@ with TemporaryDirectory() as tmp:
     items = read_catalog(folder)
     assert list(items) == ["skywire", "ricochet", "sungrid", "beacon"]
     assert items["beacon"][0].name == "beacon-2.crank"
-    assert (folder / "beacon-1.crank.txt").exists()
+    assert not (folder / "beacon-1.crank.txt").exists()
+    assert git("show", first.strip().decode() + ":feed/beacon-1.crank.txt")
+    assert (folder / feed.LEGACY).read_bytes() == (folder / feed.INDEX).read_bytes()
     for path in Path("feed").glob("*.txt"):
-        if path.name != feed.INDEX:
+        if path.name not in (feed.INDEX, feed.LEGACY):
             assert (folder / path.name).read_bytes() == path.read_bytes()
-    print("Catalog publish, repeat, revision conflict, upgrade and retained files passed")
+    for number in range(5, 21):
+        ident = f"game{number}"
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "id": ident}))
+        assert stage(folder, ident, cartridge.build(game))
+    items = read_catalog(folder)
+    assert len(items) == 20
+    assert (folder / feed.LEGACY).read_bytes() == feed.live(list(items.values())[:6])[0]
+    assert len((folder / feed.LEGACY).read_bytes()) <= 1400
+    manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "id": "extra"}))
+    try:
+        stage(folder, "extra", cartridge.build(game))
+    except ValueError:
+        assert read_catalog(folder) == items and not (folder / "extra-2.crank.txt").exists()
+    else:
+        raise AssertionError("Accepted game 21")
+    print("Catalog migration, idempotence, latest-only revision, 20 games and six-game compatibility passed")
