@@ -141,6 +141,30 @@ with TemporaryDirectory() as tmp:
     assets.rename(work / "held-assets")
     print("Ricochet: slots, staging errors, 32 MiB boundary and offline recovery passed")
     assert save.read_bytes() == before[save.relative_to(storage)]
+    # With room only for the package, an exact retained listing suffices.
+    # Neither a corrupt receipt nor a valid list for a different build counts.
+    target = storage / "Cartridges" / packages[2]
+    receipt = storage / "Evidence" / packages[2]
+    data, proof = target.read_bytes(), receipt.read_bytes()
+    target.rename(work / "held-revision")
+    other, _ = feed.live([(Path(packages[2]), data[:-1] + bytes([data[-1] ^ 1]))])
+    assets.mkdir()
+    with asset.open("wb") as f:
+        f.truncate(exact + len(proof))
+    for bad in (proof[:-1], other):
+        receipt.write_bytes(bad)
+        install(2, "--quota")
+        assert receipt.read_bytes() == bad and not target.exists()
+    receipt.write_bytes(proof)
+    with asset.open("r+b") as f:
+        f.truncate(exact + len(proof) + 1)
+    install(2, "--quota")
+    with asset.open("r+b") as f:
+        f.truncate(exact + len(proof))
+    install(2, "--reuse")
+    assert target.read_bytes() == data and receipt.read_bytes() == proof
+    assets.rename(work / "held-reinstall-assets")
+    print("Reinstall at exactly 32 MiB, one-byte overflow and mismatched receipts passed")
     installed = snapshot()
     pending = Path("Saves/pending.tmp")
     assert pending not in installed

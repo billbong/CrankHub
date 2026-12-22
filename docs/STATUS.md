@@ -1,10 +1,10 @@
 # Handoff
 
-**Hub** · [CrankHub 0.20.0, build 22](https://github.com/billbong/CrankHub/releases/tag/v0.20.0). The [development catalog](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet and Sungrid. Keep Relay and Undertow local. See [publication](DEVELOPMENT.md#catalog) before shipping a game.
+**Hub** · [CrankHub 0.20.1, build 23](https://github.com/billbong/CrankHub/releases/tag/v0.20.1). The [development catalog](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet and Sungrid. Keep Relay and Undertow local.
 
-**Library decision** · One cabinet per ID, newest valid revision only. Twenty external games share 32 MiB. Down shows size and removal scope. Options shows totals. Updates replace older copies after verification. Removal preserves progress. See [storage and installation](ARCHITECTURE.md#downloads-and-installation).
+**Reinstall fix** · The 0.20.0 Linux module showed the disk space hint when a simulated device refused to rename over a retained Sungrid receipt. The exact device error is unknown. [Installation](ARCHITECTURE.md#downloads-and-installation) now reuses a verified match, budgets only necessary staging bytes and distinguishes write, verification, rename and quota errors. Saves, backups and the 20-game limit are unchanged.
 
-**Verified on Linux** · SDK 3.1.2 passed `make test sanitize`, `make -j2 package` with CI checks and `make check-library`. [Twenty generated games](../tests/catalog/library.py) exercised four catalog pages, a full library, interruption between renames, offline recovery, revision 2 to 10, removal and reinstall. The live GitHub files passed the Sungrid replay through mock SDK networking. ARM GCC 14.2.1 allocated 2,664 static bytes for Arcade, 3,328 for the file snapshot and 80 for the newest-file map, independent of occupancy. Device timing, runtime memory and physical power loss remain unmeasured.
+**Verified on Linux** · SDK 3.1.2 passed `make test sanitize`, `make -j2 GITHUB_ACTIONS=true package` and `make check-library`. The [menu replay](../tests/catalog/reinstall.py) removed all downloads, installed Skywire then Sungrid in one session and recovered BEST 500 offline. The GitHub files passed through mock HTTP. Tests cover retained and missing receipts, different builds, interrupted installs and the exact 32 MiB boundary. Physical Playdate confirmation, timing and power loss remain open.
 
 ## Next task
 

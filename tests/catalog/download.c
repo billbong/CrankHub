@@ -72,13 +72,22 @@ static int stat_file(const char *path,FileStat *out) {
         }
         return 0;
     }
-    if (!strcmp(path,"Evidence")) return -1;
+    if (!strcmp(path,"Evidence") || !strncmp(path,"Evidence/",9)) return -1;
     assert(!strcmp(path,"Cartridges/ricochet-1.crank"));
     return has_file ? 0 : -1;
 }
 static SDFile *open_file(const char *path, FileOptions option) {
     if (option==kFileWrite) stages++;
-    proof=!strcmp(path,"Evidence/.index.part");
+    if (storage && !strncmp(path,"Evidence/",9) && !strcmp(path+9,game)) {
+        assert(!handle && option==kFileReadData);
+        char name[4096];
+        storage_path(name,sizeof name,path);
+        FILE *f=fopen(name,"rb");
+        assert(f);
+        index_size=fread(index_bytes,1,sizeof index_bytes,f);
+        assert(!fclose(f));
+        proof=1;
+    } else proof=!strcmp(path,"Evidence/.index.part");
     assert(!handle && (proof || !strcmp(path,"Cartridges/.crankhub.part")));
     if (proof) {
         if (option==kFileWrite) index_size=0;
@@ -123,6 +132,7 @@ static int remove_file(const char *name,int recursive) {
 static int move_file(const char *src,const char *dest) {
     if (!strcmp(src,"Evidence/.index.part")) {
         assert(!handle && !has_file && !strncmp(dest,"Evidence/",9) && !strcmp(dest+9,game));
+        if (mode==PROOF_RENAME) return -1;
         if (storage) {
             char name[4096];
             storage_path(name,sizeof name,dest);
@@ -213,13 +223,14 @@ int main(int argc,char **argv) {
         game=argv[3];
         if (!strcmp(argv[1],"--compare")) { compare_rows(&api); return 0; }
         int quota=!strcmp(argv[1],"--quota"),slots=!strcmp(argv[1],"--slots");
+        int reuse=!strcmp(argv[1],"--reuse");
         int retry_grow=!strcmp(argv[1],"--retry-grow");
         grow=retry_grow || !strcmp(argv[1],"--grow");
         stat_error=!strcmp(argv[1],"--bad-stat");
         if (slots) arcade.count=SLOT_LIMIT;
         if (!strcmp(argv[1],"--failed-update")) mode=SHORT_PROOF;
         else if (!strcmp(argv[1],"--short-game")) mode=WRITE_FAIL;
-        else assert(quota || slots || grow || stat_error || !strcmp(argv[1],"--revision"));
+        else assert(quota || slots || grow || stat_error || reuse || !strcmp(argv[1],"--revision"));
         downloads_open(&api,&arcade,wire);
         cycle(a);
         for (int j=0;j<10;j++) cycle(idle);
@@ -242,7 +253,8 @@ int main(int argc,char **argv) {
         } else {
             assert(opens==2 && commits==(mode==NORMAL) && cleanup==(mode!=NORMAL));
             assert(scans==2);
-            if (mode!=NORMAL) expect_problem("CHECK STORAGE OR FILE");
+            if (reuse) assert(stages==1);
+            if (mode!=NORMAL) expect_problem(mode==SHORT_PROOF ? "CANNOT WRITE RECEIPT" : "CANNOT WRITE GAME");
         }
         downloads_close();
         return 0;
@@ -326,10 +338,14 @@ int main(int argc,char **argv) {
         for (int j=0;j<25;j++) if (cycle(idle)) break;
         if (mode==TRUNCATE) snapshot("build/retry.pbm");
         if (mode==DAMAGE) expect_problem("BAD GAME DOWNLOAD");
+        if (mode==READ_FAIL) expect_problem("FILE VERIFICATION FAILED");
+        if (mode==NO_RENAME) expect_problem("GAME RENAME FAILED");
+        if (mode==PROOF_RENAME) expect_problem("RECEIPT RENAME FAILED");
+        if (has_file) expect_problem("GAME FILE ALREADY EXISTS");
         assert(!handle && !active && commits==previous+(mode==NORMAL && !has_file));
         downloads_close();
     }
-    assert(done==2 && commits==2 && cleanup==4);
+    assert(done==2 && commits==2 && cleanup==5);
     downloads_open(&api,&arcade,wire);
     mode=STALL;
     cycle(a); cycle(idle); assert(active);

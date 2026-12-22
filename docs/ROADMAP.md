@@ -10,6 +10,7 @@
 | --- | --- |
 | Regression tests | Extend the generated 20-game coverage to replace remaining title-specific assumptions in installation and save tests. Keep gameplay replays for individual titles. |
 | Catalog | Check stale GitHub responses after an upgrade removes a payload. Offer a clear refresh path when a cached listing returns HTTP 404. |
+| Reinstallation | On hardware, remove the downloaded games, reinstall Skywire then Sungrid without restarting and check the offline record. Note any exact error and OS version. Check repeated score improvements across restarts for device-specific save rename failures. |
 | Storage | Check whether repeated updates leave enough obsolete receipts to warrant a safe cleanup policy. Preserve proof for every installed game and all backups. |
 | Authoring | Test Beacon’s second target and Relay’s final arc at 353° and 7° and just outside. Keep Relay local until publication is agreed. |
 | Hardware, optional | Measure frame intervals in the busiest scene of a sprite-heavy game against the 50 FPS target and 30 FPS floor. Check power cycling, LAN and interrupted Wi-Fi. Capture three offline Ricochet runs on one device. Measure stack, heap, cold loading and repeated restarts separately. |

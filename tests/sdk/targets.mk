@@ -86,3 +86,4 @@ check-undertow: device module-runner
 .PHONY: check-capacity
 check-capacity: device module-runner
 	PYTHONPATH=scripts python3 tests/catalog/library.py
+	python3 tests/catalog/reinstall.py

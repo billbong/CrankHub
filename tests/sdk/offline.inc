@@ -17,6 +17,12 @@ static int fault(const char *name) {
 }
 
 static int offline_rename(const char *from,const char *to) {
+    // Model device filesystems that refuse to replace an existing receipt.
+    if (library_case && !strncmp(to,"Evidence/",9) && !access(to,F_OK)) {
+        fprintf(stderr,"Receipt already exists: %s\n",to);
+        errno=EEXIST;
+        return -1;
+    }
     renames++;
     if ((fault("reset-fail") && !strstr(to,".bak")) || (fault("exit-retry") && renames==1)) return -1;
     return pd_rename(from,to);
@@ -62,6 +68,15 @@ static int offline_list(const char *path,void (*visit)(const char *,void *),void
 static int removals;
 static int offline_unlink(const char *path,int recursive) {
     assert(!recursive && !handles);
+    if (library_case && !strcmp(library_case,"refill")) {
+        static const char *paths[]={"Cartridges/sungrid-1.crank","Cartridges/skywire-1.crank",
+                                    "Cartridges/ricochet-1.crank"};
+        if (strcmp(path,"Cartridges/.crankhub.part") && strcmp(path,"Evidence/.index.part")) {
+            assert(removals<3 && !strcmp(path,paths[removals]));
+            removals++;
+        }
+        return unlink(path);
+    }
     if (library_case) {
         assert(!strcmp(path,!strcmp(library_case,"middle") ? "Cartridges/probe09-1.crank" :
                       removals ? "Cartridges/probe19-10.crank" : "Cartridges/probe19-2.crank"));

@@ -323,7 +323,7 @@ static void remove_cartridge(void) {
     if (removed!=1) arcade.page=REMOVE_ERROR;
 }
 
-// Retire the pre-download snapshot only after both renames and final readback.
+// Retire the pre-download snapshot only after publication and final readback.
 // A failed cleanup leaves the new version playable and all remaining bytes counted.
 static void installed(void) {
     const char *name=downloads_name();

@@ -2,7 +2,7 @@
 
 A pocket arcade for Playdate. Play two built-in games, download three more over Wi-Fi and take them offline.
 
-**[Download CrankHub 0.20.0 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.20.0/CrankHub-0.20.0.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
+**[Download CrankHub 0.20.1 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.20.1/CrankHub-0.20.1.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
 
 ## Start playing
 
@@ -24,7 +24,7 @@ A pocket arcade for Playdate. Play two built-in games, download three more over 
 - **Up** opens Downloads. Choose a source and scroll with Up or Down. A installs a GET or replaces older copies with an UPDATE. INSTALLED and LOCAL NEWER cannot be downloaded again. B cancels. On interruption, A retries from the start when offered. Reopen GitHub to refresh listings. GitHub caching can delay changes.
 - **One cabinet per game** always launches the newest valid local revision. Updates use the same slot, even at 20 games. Leave room for the incoming game and its temporary files.
 - **Down** on an external cabinet shows the game ID, current revision and byte size. **Right → A** removes the game, including older local copies listed in the total. KEEP is the default and B cancels. Back up unique USB games before updating or removing them.
-- **Progress** stays on the device after removal. Reinstall a verified game to use its record. Older builds cannot use a newer save. SAVE UNAVAILABLE means progress may be lost. Check free disk space and reopen the game. BACKUP KEPT means the damaged original was preserved and a fresh save started.
+- **Progress** stays on the device after removal. Reinstall a verified game to use its record. A matching catalog receipt is reused automatically. Older builds cannot use a newer save. SAVE UNAVAILABLE means progress may be lost. Check free disk space and reopen the game. BACKUP KEPT means the damaged original was preserved and a fresh save started.
 
 ## Work on CrankHub
 

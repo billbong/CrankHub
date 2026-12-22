@@ -36,7 +36,54 @@ static void probe_info(int id,int rev) {
     expect_prompt(264,99,size,1);
 }
 
+static void refill(void) {
+    const char *titles[]={"SUNGRID","SKYWIRE","RICOCHET"};
+    tap(kButtonLeft);
+    for (int i=0;i<3;i++) {
+        tap(kButtonDown);
+        expect_prompt(158,51,titles[i],3);
+        tap(kButtonRight);
+        tap(kButtonA);
+    }
+    assert(removals==3);
+    tap(kButtonB);
+    expect_prompt(-1,195,"GAMES 0 KIB / 32 MIB    SLOTS 0 / 20",1);
+    tap(kButtonB);
+    for (int sun=0;sun<=1;sun++) {
+        game=sun ? "sungrid-1.crank" : "skywire-1.crank";
+        tap(kButtonUp);
+        tap(kButtonA);
+        for (int i=0;i<20;i++) tap(0);
+        if (sun) tap(kButtonDown); // First missing game is now Ricochet.
+        tap(kButtonA);
+        for (int i=0;i<50;i++) tap(0);
+        assert(!active && opens==2+2*sun);
+        tap(kButtonDown);
+        expect_prompt(158,51,titles[1-sun],3);
+        tap(kButtonB);
+    }
+    tap(kButtonB);
+    expect_prompt(-1,195,"GAMES 6 KIB / 32 MIB    SLOTS 2 / 20",1);
+}
+
 static void library_steps(void) {
+    if (!strcmp(library_case,"refill")) { refill(); return; }
+    if (!strcmp(library_case,"reopen")) {
+        tap(kButtonLeft);
+        tap(kButtonA);
+        expect_prompt(14,14,"SUNGRID",3);
+        docked=1;
+        tap(0);
+        expect_prompt(198,133,"000500",1);
+        tap(kButtonB);
+        docked=0;
+        tap(kButtonLeft);
+        tap(kButtonA);
+        assert(live && !opens);
+        expect_prompt(333,6,"000000",1);
+        tap(kButtonB);
+        return;
+    }
     int old=!strcmp(library_case,"old");
     if (old || !strcmp(library_case,"all")) {
         // Walk through all 22 cabinets, then cross the wrap with the crank.

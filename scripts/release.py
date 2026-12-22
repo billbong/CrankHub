@@ -97,15 +97,14 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "Keep up to **20 downloaded or USB games** alongside the two built-ins. "
-             "One cabinet launches the newest installed revision of each game. "
-             "Press B in the library to check slots and storage under the 32 MiB cap.\n\n"
-             "Choose **Up → GitHub → A** and use Up or Down to browse. Press A to install or update. "
-             "Updates replace old copies in the same slot once verified. Leave room for staging.\n\n"
-             "Press **Down** on a game to check its ID, revision and size. **Right → A** removes all "
-             "its local cartridge copies. B cancels. Saves and backups stay on the device. "
-             "Reinstall a verified copy to resume. Back up unique USB games before removal or replacement.\n\n"
-             "Tested through the packaged Linux SDK modules. Physical Playdate performance remains unmeasured.\n\n"
+             "**Reinstall fix** · A matching catalog receipt is now verified and reused. This avoids a "
+             "failed file replacement that could prompt you to check disk space after removing a game. "
+             "Write, verification, rename and library limit errors have separate messages.\n\n"
+             "Choose **Up → GitHub → A** to reinstall. Keep your saves and backups in place. "
+             "Press B in the library to check usage under the 20-game and 32 MiB limits.\n\n"
+             "Tested through the packaged Linux Hub with simulated device file errors. Removing all "
+             "downloaded games, installing Skywire then Sungrid and reopening offline preserved BEST 500. "
+             "Physical Playdate confirmation is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")
     subprocess.run(["gh", "release", "create", tag, *map(str, assets), "--target", commit,

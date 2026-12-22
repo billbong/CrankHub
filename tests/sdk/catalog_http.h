@@ -8,7 +8,7 @@ static unsigned size,cursor;
 static HTTPConnectionCallback *complete,*http_closed;
 static AccessRequestCallback *grant;
 static void *cookie;
-enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, SHORT_PROOF, NOT_FOUND, BAD_INDEX, PARTIAL };
+enum { NORMAL, DENY, ASK, STALL, DAMAGE, TRUNCATE, WRITE_FAIL, READ_FAIL, NO_RENAME, PROOF_RENAME, SHORT_PROOF, NOT_FOUND, BAD_INDEX, PARTIAL };
 
 static enum accessReply request(const char *host,int port,bool tls,const char *why,
                                 AccessRequestCallback *cb,void *context) {

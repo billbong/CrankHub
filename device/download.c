@@ -163,7 +163,10 @@ typedef struct {
 
 static const char limit_error[]="32 MIB GAME LIMIT";
 static const char slots_error[]="ALL 20 GAME SLOTS FULL";
-static const char write_error[]="CHECK STORAGE OR FILE";
+static const char game_error[]="CANNOT WRITE GAME";
+static const char proof_error[]="CANNOT WRITE RECEIPT";
+static const char verify_error[]="FILE VERIFICATION FAILED";
+static const char conflict_error[]="GAME FILE ALREADY EXISTS";
 static const char scan_error[]="CANNOT CHECK GAME STORAGE";
 
 static void count_file(const char *name,void *context) {
@@ -223,51 +226,90 @@ void downloads_usage(const struct playdate_file *file,Arcade *arcade) {
              amount,arcade->count,SLOT_LIMIT);
 }
 
-static int fits(const Listing *item,int staging) {
+// Read one extra byte to distinguish a complete file from a valid prefix.
+static int read_back(const char *path,uint8_t *bytes,unsigned limit) {
+    SDFile *f=d.file->open(path,kFileReadData);
+    if (!f) return -1;
+    unsigned n=0;
+    int got;
+    do {
+        got=d.file->read(f,bytes+n,limit+1-n);
+        if (got>0) n+=(unsigned)got;
+    } while (got>0 && n<=limit);
+    return d.file->close(f)==0 && got==0 ? (int)n : -1;
+}
+
+// A removed game or an interrupted install can leave a valid receipt.
+// The rest of the catalog may have changed since it was downloaded.
+static int retained(const char *path,const Listing *item) {
+    FileStat st;
+    if (d.file->stat(path,&st)!=0 || st.isdir || st.size>FEED_MAX) return 0;
+    uint8_t bytes[FEED_MAX+1];
+    Feed prior;
+    int n=read_back(path,bytes,FEED_MAX);
+    if (n<=0 || (unsigned)n!=st.size || !feed_evidence(&prior,bytes,n) ||
+        memcmp(bytes,d.evidence,64)) return 0;
+    for (int i=0;i<prior.count;i++) {
+        const Listing *old=&prior.items[i];
+        if (!strcmp(old->name,item->name))
+            return old->size==item->size && !strcmp(old->title,item->title) &&
+                !memcmp(old->digest,item->digest,sizeof old->digest);
+    }
+    return 0;
+}
+
+static int fits(const Listing *item,const char *proof,int *reuse) {
     Budget b;
-    inventory(&b,d.file,staging);
-    // First the cartridge is staged alongside any old proof, then the proof
-    // is rewritten. Compare by subtraction even for oversized USB files.
+    inventory(&b,d.file,reuse!=NULL);
+    // An old part still coexists with the incoming game. Charge a new
+    // temporary receipt only if the existing one cannot be reused.
     unsigned peak=b.part>item->size ? b.part : item->size;
-    if (!b.error && (peak>b.remaining || b.proof>b.remaining-peak ||
-                     d.evidence_size>b.remaining-item->size)) b.error=limit_error;
+    if (!b.error && (peak>b.remaining || b.proof>b.remaining-peak)) b.error=limit_error;
+    if (!b.error) {
+        int tight=d.evidence_size>b.remaining-item->size;
+        // At preflight only read a receipt if it could change the decision.
+        // Always check again before staging, after the transfer.
+        int valid=(reuse || tight) && retained(proof,item);
+        if (tight && !valid) b.error=limit_error;
+        if (reuse) *reuse=valid;
+    }
     if (b.error) fail(b.error);
     return !b.error;
 }
 
-// Reuse the transfer buffer for readback. The catalog receipt stays independent.
 static int stage(const char *path,const uint8_t *bytes,unsigned size) {
     SDFile *f=d.file->open(path,kFileWrite);
     if (!f) return 0;
     int ok=d.file->write(f,bytes,size)==(int)size && d.file->flush(f)>=0;
-    if (d.file->close(f)!=0 || !ok) return 0;
-    f=d.file->open(path,kFileReadData);
-    if (!f) return 0;
-    unsigned n=0;
-    while (n<=size) {
-        int got=d.file->read(f,d.wire+n,size+1-n);
-        if (got<0) ok=0;
-        if (got<=0) break;
-        n+=(unsigned)got;
-    }
-    return d.file->close(f)==0 && ok && n==size;
+    return d.file->close(f)==0 && ok;
 }
 
-// The cartridge rename makes the installation visible. An interrupted
-// commit can leave evidence alone, which cannot authorize a game or save.
+// The cartridge rename makes the installation visible. Avoid renaming
+// over a matching receipt, which can fail on device even with free space.
 static int install(const Listing *item) {
     char path[64],proof[64];
     snprintf(path,sizeof path,"Cartridges/%s",item->name);
     snprintf(proof,sizeof proof,"Evidence/%s",item->name);
     FileStat st;
-    if (d.file->stat(path,&st)==0) return 0;
-    if (d.file->stat("Evidence",&st)==0 ? !st.isdir : d.file->mkdir("Evidence")!=0) return 0;
-    if (!fits(item,1)) return 0;
-    if (stage(TEMP_FILE,d.wire,item->size) && feed_check(item,d.wire,item->size) &&
-        stage(TEMP_PROOF,d.evidence,d.evidence_size) &&
-        !memcmp(d.wire,d.evidence,d.evidence_size) && d.file->stat(path,&st)!=0 &&
-        d.file->rename(TEMP_PROOF,proof)==0 && d.file->rename(TEMP_FILE,path)==0) return 1;
-    d.file->unlink(TEMP_PROOF,0);
+    if (d.file->stat(path,&st)==0) { fail(conflict_error); return 0; }
+    if (d.file->stat("Evidence",&st)==0 ? !st.isdir : d.file->mkdir("Evidence")!=0) {
+        fail(proof_error);
+        return 0;
+    }
+    int reuse=0;
+    if (!fits(item,proof,&reuse)) return 0;
+    // Reuse the transfer buffer for readback. The catalog stays independent.
+    if (!stage(TEMP_FILE,d.wire,item->size)) fail(game_error);
+    else if (read_back(TEMP_FILE,d.wire,item->size)!=(int)item->size ||
+             !feed_check(item,d.wire,item->size)) fail(verify_error);
+    else if (!reuse && !stage(TEMP_PROOF,d.evidence,d.evidence_size)) fail(proof_error);
+    else if (!reuse && (read_back(TEMP_PROOF,d.wire,d.evidence_size)!=(int)d.evidence_size ||
+                        memcmp(d.wire,d.evidence,d.evidence_size))) fail(verify_error);
+    else if (d.file->stat(path,&st)==0) fail(conflict_error);
+    else if (!reuse && d.file->rename(TEMP_PROOF,proof)!=0) fail("RECEIPT RENAME FAILED");
+    else if (d.file->rename(TEMP_FILE,path)!=0) fail("GAME RENAME FAILED");
+    else return 1;
+    if (!reuse) d.file->unlink(TEMP_PROOF,0);
     d.file->unlink(TEMP_FILE,0);
     return 0;
 }
@@ -309,7 +351,6 @@ static int poll_http(unsigned now) {
         const Listing *item=&d.feed.items[d.row];
         if (!feed_unpack(item,d.wire,d.used)) fail("BAD GAME DOWNLOAD");
         else if (install(item)) return 1;
-        else if (d.step!=PROBLEM) fail(write_error);
     }
     return 0;
 }
@@ -319,7 +360,11 @@ static void start_game(unsigned now) {
     if (o.offered<=o.latest) return;
     if (!o.latest && d.arcade->count>=SLOT_LIMIT) fail(slots_error);
     else if (d.arcade->skipped) fail("CHECK SKIPPED CARTRIDGES");
-    else if (fits(&d.feed.items[d.row],0)) begin(1,now);
+    else {
+        char proof[64];
+        snprintf(proof,sizeof proof,"Evidence/%s",downloads_name());
+        if (fits(&d.feed.items[d.row],proof,NULL)) begin(1,now);
+    }
 }
 
 static void menu_row(int y,const char *label,int active) {
@@ -366,7 +411,9 @@ static void draw(uint8_t *pixels) {
             centered(138,"SAVES DO NOT COUNT",1,1);
         } else if (d.reason==scan_error) centered(119,"CHECK CARTRIDGES AND EVIDENCE",1,1);
         else if (d.reason==slots_error) centered(119,"LIBRARY / DOWN / SELECT REMOVE",1,1);
-        else if (d.reason==write_error) centered(119,"CHECK FREE DISK SPACE AND RETRY",1,1);
+        else if (d.reason==conflict_error) centered(119,"CHECK CARTRIDGES IN DATA DISK MODE",1,1);
+        else if (d.reason==game_error || d.reason==proof_error)
+            centered(119,"CHECK DISK SPACE AND RETRY",1,1);
         else if (d.status>=300 && d.status<=599) number(182,116,d.status,3,2,1);
         footer="A  SOURCES    B  LIBRARY";
         break;
