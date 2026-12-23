@@ -1,11 +1,9 @@
 # Handoff
 
-**Hub** · [CrankHub 0.23.3, build 29](https://github.com/billbong/CrankHub/releases/tag/v0.23.3). [GitHub Downloads](https://github.com/billbong/CrankHub/tree/catalog/feed) offers Skywire, Ricochet, Sungrid, Undertow, Raydash, Lantern and [Relay](GAME_DEVELOPMENT.md#relay).
+**Hub** · [CrankHub 0.24.0, build 30](https://github.com/billbong/CrankHub/releases/tag/v0.24.0). [Lockmere](GAME_DEVELOPMENT.md#lockmere) is the eighth [GitHub download](https://github.com/billbong/CrankHub/tree/catalog/feed). Runtime 5 adds optional [save migration](GAME_DEVELOPMENT.md#controlled-migration). Existing games retain their formats.
 
-**Maintenance** · [Score migration](../src/save.c) checks the previous receipt before rebinding progress. S01 warns if an installed game's receipt is present but invalid. Wake and undock retain the first A press. A stale HTTP 404 keeps its refresh instruction. The release gate now decompresses the ARM image before publishing.
-
-**Regression checks** · [Save tests](../tests/saves/save_update.py) compare files across missing, mismatched and truncated receipts. The [Raydash replay](../tests/catalog/after_raydash.py) runs the full seven-game scenario on a guarded 16 KiB Linux update stack. [Beacon](../tests/direct/preview_test.py) locks two targets in both hosts. No save format, catalog payload or game revision changed.
+**Evidence** · The [replay](../tests/catalog/lockmere.py) installs through GitHub Downloads, resumes offline on both sides of the crossing, scores 1,000 and verifies a simulated upgrade against a byte-identical backup. The [Raydash regression](../tests/catalog/after_raydash.py) starts with seven games and installs the remaining three on a guarded 16 KiB Linux update stack.
 
 ## Next task
 
-[Retest on device](ROADMAP.md#open-work) when possible. The reported restart at Getting Catalog on Playdate OS 3.1.2 remains unconfirmed on physical hardware after the 0.23.2 network changes.
+[Retest on device](ROADMAP.md#open-work) when possible. The restart at Getting Catalog on OS 3.1.2 remains unconfirmed on hardware after the 0.23.2 network changes. See the [next gameplay experiment](ROADMAP.md#next).

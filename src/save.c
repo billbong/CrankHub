@@ -360,6 +360,29 @@ int state_store(const SaveFiles *fs,const SaveBuild *b,SaveState *state) {
 }
 
 SaveResult state_open(const SaveFiles *fs,const SaveBuild *b,unsigned version,SaveState *state) {
+    return state_upgrade(fs,b,version,NULL,state);
+}
+
+static int32_t signed_word(const uint8_t *p) {
+    uint32_t word=get(p);
+    return word<=INT32_MAX ? (int32_t)word : -1-(int32_t)~word;
+}
+
+static int project(const Migration *m,const uint8_t *p,GameMemory *memory) {
+    if (!m || m->from!=get(p+FORMAT) || !m->count || m->count>GAME_WORDS) return 0;
+    for (unsigned i=0;i<m->count;i++) {
+        unsigned index=m->fields[i].source;
+        if (index>=GAME_WORDS) return 0;
+        int32_t value=signed_word(p+WORDS+4*index);
+        if (value<m->fields[i].low || value>m->fields[i].high) return 0;
+    }
+    for (unsigned i=0;i<m->count;i++)
+        memory->words[i]=signed_word(p+WORDS+4*m->fields[i].source);
+    return 1;
+}
+
+SaveResult state_upgrade(const SaveFiles *fs,const SaveBuild *b,unsigned version,
+                         const Migration *plan,SaveState *state) {
     Pair pair;
     if (!version || version>65535 || !scan(fs,b,&pair)) return SAVE_ERROR;
     *state=(SaveState){.memory.version=version};
@@ -386,12 +409,11 @@ SaveResult state_open(const SaveFiles *fs,const SaveBuild *b,unsigned version,Sa
         state->milestone=get(p+BEST)>>20;
         if (format==version) {
             for (int i=0;i<GAME_WORDS;i++) {
-                uint32_t word=get(p+WORDS+i*4);
-                state->memory.words[i]=word<=INT32_MAX ? (int32_t)word : -1-(int32_t)~word;
+                state->memory.words[i]=signed_word(p+WORDS+i*4);
             }
         } else {
             if (!migrate || format>version || !preserve(fs,current->path,p,SNAP)) return SAVE_ERROR;
-            result=SAVE_RECOVERED;
+            result=project(plan,p,&state->memory) ? SAVE_MIGRATED : SAVE_RECOVERED;
         }
     }
     if (pair.bad>=0) {

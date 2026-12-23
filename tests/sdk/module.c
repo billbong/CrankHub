@@ -6,6 +6,7 @@
 #include "undertow.inc"
 #include "raydash.inc"
 #include "lantern.inc"
+#include "lockmere.inc"
 #include "offline.inc"
 
 int main(int argc,char **argv) {
@@ -109,8 +110,9 @@ int main(int argc,char **argv) {
     if (argc==3 && (!strcmp(argv[1],"--offline") || !strcmp(argv[1],"--records")))
         return offline_replay(api,argv[2],!strcmp(argv[1],"--records"));
     if (argc==4 && (!strcmp(argv[1],"--dpad") || !strcmp(argv[1],"--relay") || !strcmp(argv[1],"--sungrid") ||
-                    !strcmp(argv[1],"--lantern") || !strcmp(argv[1],"--raydash"))) {
-        int (*steps)(void)=!strcmp(argv[1],"--lantern") ? lantern_steps :
+                    !strcmp(argv[1],"--lockmere") || !strcmp(argv[1],"--lantern") || !strcmp(argv[1],"--raydash"))) {
+        int (*steps)(void)=!strcmp(argv[1],"--lockmere") ? lockmere_steps :
+                           !strcmp(argv[1],"--lantern") ? lantern_steps :
                            !strcmp(argv[1],"--raydash") ? raydash_steps :
                            !strcmp(argv[1],"--sungrid") ? sungrid_steps :
                            !strcmp(argv[1],"--relay") ? relay_steps : vertical_steps;

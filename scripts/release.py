@@ -116,11 +116,10 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "**Save protection, input and catalog fixes.** Update in place and keep your data folder. "
-             "Scores and milestones require the previous installation receipt during an upgrade. "
-             "S01 warns when an installed game has an invalid receipt. No save conversion is needed.\n\n"
-             "A on wake or undock now reaches the first game tick. A stale game link shows a catalog "
-             "refresh hint for HTTP 404. The packager also checks the compressed device image.\n\n"
+             "**Lockmere** is the eighth GitHub download. Find the brass key, open two crank locks "
+             "and bring the pearl home. Dock to save your crossing and return offline.\n\n"
+             "Runtime 5 supports optional save conversion. The Hub verifies a backup first and "
+             "keeps scores and milestones if custom data needs a fresh start. Keep your data folder.\n\n"
              "Tested through packaged Linux modules with SDK callbacks. Physical Playdate confirmation is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")

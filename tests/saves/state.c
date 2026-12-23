@@ -147,5 +147,23 @@ int main(void) {
     assert(state_open(&fs,&b,1,&old)==SAVE_RECOVERED && !find(path));
     assert(!old.best && !old.memory.words[2] && find(backup) && find(backup)->data[164]==1);
     assert(state_open(&fs,&b,1,&state)==SAVE_OK);
+    memset(disk,0,sizeof disk);
+    Migration plan={.from=1,.count=2,.fields={{-9,9,2},{0,8,0}}};
+    for (int valid=0;valid<=1;valid++) {
+        memset(disk,0,sizeof disk);
+        assert(state_open(&fs,&b,1,&state)==SAVE_MISSING);
+        state.best=55;
+        state.memory.words[2]=-9;
+        state.memory.words[0]=valid ? 8 : 9;
+        assert(state_store(&fs,&b,&state));
+        File original=*find(path);
+        deny_backup=1;
+        assert(state_upgrade(&fs,&newer,2,&plan,&old)==SAVE_ERROR);
+        deny_backup=0;
+        assert(state_upgrade(&fs,&newer,2,&plan,&old)==(valid ? SAVE_MIGRATED : SAVE_RECOVERED));
+        assert(find(backup) && !memcmp(find(backup)->data,original.data,original.size));
+        assert(state_open(&fs,&newer,2,&state)==SAVE_OK && state.best==55);
+        assert(state.memory.words[0]==(valid ? -9 : 0) && state.memory.words[1]==(valid ? 8 : 0));
+    }
     puts("40 non-replacing writes, stale writers, migration, readback, backup denial and isolation passed");
 }

@@ -52,8 +52,8 @@ lua-memory-pdx: module-runner cartridges
 backend-sizes: build/bench
 	@python3 crankbench/tests/backend_sizes.py
 
-.PHONY: undertow-budget lantern-budget
-undertow-budget lantern-budget: build/game-budget
+.PHONY: undertow-budget lantern-budget lockmere-budget
+undertow-budget lantern-budget lockmere-budget: build/game-budget
 	@python3 scripts/cartridge.py games/$(patsubst %-budget,%,$@) >/dev/null
 	@./build/game-budget $(patsubst %-budget,%,$@)
 

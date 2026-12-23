@@ -41,7 +41,7 @@ package: smoke catalog
 	python3 scripts/package.py
 
 ifeq ($(GITHUB_ACTIONS),true)
-package: docker-test check-undertow check-raydash check-lantern check-capacity
+package: docker-test check-undertow check-raydash check-lantern check-lockmere check-capacity
 endif
 
 docker-test:

@@ -24,12 +24,26 @@ static int compare(const void *a,const void *b) {
 enum { DIVE=123*8+93*4 };
 static Input inputs[DIVE];
 
-static int lantern_route(void) {
+static int route_inputs(int locks) {
     const struct { int ticks,dx,dy,angle; } legs[]={
         {112,1,0,90},{1,0,0,90},{56,1,0,90},{32,0,1,180},{32,0,-1,0},
         {104,1,0,90},{56,0,1,180},{40,1,0,90},{40,-1,0,270},{64,0,1,180},
         {1,0,0,225},{104,-1,0,270},{32,0,-1,0},{32,0,1,180},{112,-1,0,270},{1,0,0,355}
     };
+    if (locks) {
+        const int route[][4]={
+            {40,1,0,0},{40,0,-1,0},{40,0,1,0},{36,1,0,0},{1,0,0,90},
+            {84,1,0,0},{40,0,-1,0},{1,0,0,0},{40,0,1,0},{32,1,0,0},{1,0,0,0},
+            {48,0,1,0},{16,1,0,0},{1,0,0,0},{8,0,-1,0},{68,1,0,0},{1,0,0,180},
+            {92,1,0,0},{176,-1,0,0},{40,0,-1,0},{1,0,0,0},{192,-1,0,0},{1,0,0,0}
+        };
+        int count=0;
+        for (size_t i=0;i<sizeof route/sizeof *route;i++) for (int j=0;j<route[i][0];j++) {
+            assert(count<DIVE);
+            inputs[count++]=(Input){.angle=route[i][3],.dx=route[i][1],.dy=route[i][2],.a=route[i][0]==1};
+        }
+        return count;
+    }
     int count=0;
     for (size_t j=0;j<sizeof legs/sizeof *legs;j++) for (int k=0;k<legs[j].ticks;k++) {
         assert(count<DIVE);
@@ -40,8 +54,9 @@ static int lantern_route(void) {
 
 int main(int argc,char **argv) {
     int sail=argc==2 && !strcmp(argv[1],"lantern");
-    assert(sail || (argc==2 && !strcmp(argv[1],"undertow")));
-    const char *file=sail ? "lantern-1.crank" : "undertow-2.crank";
+    int locks=argc==2 && !strcmp(argv[1],"lockmere");
+    assert(locks || sail || (argc==2 && !strcmp(argv[1],"undertow")));
+    const char *file=locks ? "lockmere-1.crank" : sail ? "lantern-1.crank" : "undertow-2.crank";
     char path[64];
     snprintf(path,sizeof path,"build/%s",file);
     static uint8_t bytes[PACKAGE_LIMIT+1],pixels[PIXELS_BYTES];
@@ -53,8 +68,8 @@ int main(int argc,char **argv) {
     assert(package_parse(&game,bytes,size,file));
     puts("host_run,active_frames,p50_us,p95_us,p99_us,max_us,max_draw_work,peak_lua_bytes");
     const int route[]={104,70,110,96,79,103,96,87,106,74,126,71};
-    int active=(sail ? lantern_route() : DIVE)-1; // Exclude the results overlay.
-    if (!sail) for (int i=0;i<DIVE;i++) inputs[i].angle=route[i<984 ? i/123 : 8+(i-984)/93];
+    int active=(sail || locks ? route_inputs(locks) : DIVE)-1; // Exclude the results overlay.
+    if (!sail && !locks) for (int i=0;i<DIVE;i++) inputs[i].angle=route[i<984 ? i/123 : 8+(i-984)/93];
     for (int run=0;run<=6;run++) {
         Session s={0};
         Cue cue;
@@ -75,7 +90,7 @@ int main(int argc,char **argv) {
                 if (used>work) work=used;
             }
         }
-        assert(s.score==(sail ? 1200 : 1800));
+        assert(s.score==(locks ? 1000 : sail ? 1200 : 1800));
         size_t peak=s.game.lua.peak;
         assert(session_close(&s));
         if (!run) continue;

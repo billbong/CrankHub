@@ -196,7 +196,7 @@ static void bind_progress(void) {
     SaveResult result;
     LuaRuntime *rt=&session.game.lua;
     if (rt->memory.version) {
-        result=state_open(fs,&progress.build,rt->memory.version,&progress.state);
+        result=state_upgrade(fs,&progress.build,rt->memory.version,&rt->migration,&progress.state);
         progress.best=progress.state.best;
         progress.milestone=progress.state.milestone;
         if (result!=SAVE_ERROR) rt->memory=progress.state.memory;

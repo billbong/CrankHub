@@ -253,6 +253,22 @@ static int l_saveformat(lua_State *L) {
     return 0;
 }
 
+// Destination slots are sequential. No Lua runs inside a disk transaction.
+static int l_migrate(lua_State *L) {
+    LuaRuntime *rt=runtime(L);
+    Migration *m=&rt->migration;
+    if (rt->drawing || rt->updating || lua_gettop(L)!=4 ||
+        rt->memory.version<2 || m->count>=GAME_WORDS) stop(L);
+    unsigned from=integer(L,1,1,(int)rt->memory.version-1);
+    if (m->from && from!=m->from) stop(L);
+    m->from=from;
+    unsigned i=m->count++;
+    m->fields[i].source=integer(L,2,1,GAME_WORDS)-1;
+    m->fields[i].low=integer(L,3,INT32_MIN,INT32_MAX);
+    m->fields[i].high=integer(L,4,m->fields[i].low,INT32_MAX);
+    return 0;
+}
+
 static int l_memory(lua_State *L) {
     LuaRuntime *rt=runtime(L);
     int count=lua_gettop(L);
@@ -340,6 +356,7 @@ static int init(lua_State *L) {
     lua_register(L,"viewport",l_viewport);
     lua_register(L,"saveformat",l_saveformat);
     lua_register(L,"memory",l_memory);
+    lua_register(L,"migrate",l_migrate);
     lua_register(L,"sprite",l_sprite); lua_register(L,"blit",l_blit);
     lua_register(L,"hitboxes",l_hitboxes); lua_register(L,"hitcircles",l_hitcircles);
     lua_register(L,"sweepcircle",l_sweepcircle);

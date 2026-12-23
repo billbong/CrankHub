@@ -69,12 +69,12 @@ class CartridgeTests(unittest.TestCase):
             meta = {"id": "test", "revision": 1, "title": "TEST", "hint": "PLAY"}
             (p / "cover.txt").write_text(("."*32+"\n")*16)
             (p / "main.lua").write_text("return 1")
-            for changes in ({"runtime": True}, {"runtime": 5}, {"id": "../escape"}, {"revision": 0}, {"title": "X"*10}, {"hint": "!"}):
+            for changes in ({"runtime": True}, {"runtime": 6}, {"id": "../escape"}, {"revision": 0}, {"title": "X"*10}, {"hint": "!"}):
                 (p / "game.json").write_text(json.dumps({**meta, **changes}))
                 with self.assertRaises(ValueError):
                     cartridge.build(p)
             (p / "game.json").write_text(json.dumps(meta))
-            for bad in (b"", b"\x1bLua", b"xx\0", b"z"*16385, b"sprite()", b"sweepcircle()", b"tilemap()", b"memory()", b"-- CrankHub runtime 2\nreturn 1"):
+            for bad in (b"", b"\x1bLua", b"xx\0", b"z"*16385, b"migrate()", b"sprite()", b"sweepcircle()", b"tilemap()", b"memory()", b"-- CrankHub runtime 2\nreturn 1"):
                 (p / "main.lua").write_bytes(bad)
                 with self.assertRaises(ValueError):
                     cartridge.build(p)

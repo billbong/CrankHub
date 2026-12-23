@@ -88,6 +88,9 @@ static void scrolling(void) {
 
 static void invalid(void) {
     const char *init[]={
+        "migrate(1,1,0,1)","saveformat(2) migrate(2,1,0,1)",
+        "saveformat(2) migrate(1,65,0,1)","saveformat(2) migrate(1,1,2,1)",
+        "saveformat(3) migrate(1,1,0,1) migrate(2,2,0,1)",
         "saveformat(0)","saveformat(65536)","saveformat(1) saveformat(2)","memory(1)",
         "tilemap(0,'A',s)","tilemap(1,'B',s)","tilemap(2,'A',s)","tilemap(1,'A',{})",
         "local m=tilemap(1,'A',s) tilemap(1,'A',m)",

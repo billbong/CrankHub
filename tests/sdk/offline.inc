@@ -74,6 +74,10 @@ static int removals;
 static int offline_unlink(const char *path,int recursive) {
     assert(!recursive && !handles);
     if (library_case && strstr(path,".sav.undo")) return unlink(path);
+    if (library_case && !strncmp(library_case,"lock-",5)) {
+        assert(strstr(path,"-lockmere.sav.") || !strcmp(path,"Cartridges/lockmere-1.crank"));
+        return unlink(path);
+    }
     if (library_case && !strncmp(library_case,"lamp",4)) {
         if (strcmp(path,"Cartridges/lantern-1.crank")==0) removals++;
         else assert(strstr(path,"-lantern.sav.a") || strstr(path,"-lantern.sav.b"));

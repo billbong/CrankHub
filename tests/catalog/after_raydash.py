@@ -1,4 +1,4 @@
-"""Reproduce the five-download library, play Raydash and fetch both missing games."""
+"""Reproduce the five-download library, play Raydash and fetch three missing games."""
 import sys
 from pathlib import Path
 from shutil import copytree
@@ -18,7 +18,7 @@ with TemporaryDirectory() as tmp:
         source = Path(sys.argv[1]).resolve()
     else:
         source = copytree(root / "feed", work / "feed")
-        for game in ("undertow", "raydash", "lantern", "relay"):
+        for game in ("undertow", "raydash", "lantern", "relay", "lockmere"):
             assert stage(source, game, cartridge.build("games/"+game))
     index = (source / feed.INDEX).read_bytes()
     games = read_catalog(source)
@@ -41,4 +41,4 @@ with TemporaryDirectory() as tmp:
     for name, data in games.values():
         assert (carts / name).read_bytes() == data
         assert (evidence / name).read_bytes() == index
-    print("Raydash -> Downloads -> Lantern + Relay -> cold restart -> Downloads, BEST 3200 intact")
+    print("Raydash -> Downloads -> Lantern + Relay + Lockmere -> cold restart -> Downloads, BEST 3200 intact")

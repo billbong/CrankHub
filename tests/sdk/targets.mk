@@ -93,6 +93,7 @@ check-capacity: device module-runner
 	PYTHONPATH=scripts python3 tests/catalog/lantern.py
 	PYTHONPATH=scripts python3 tests/catalog/relay.py
 	PYTHONPATH=scripts python3 tests/catalog/after_raydash.py
+	PYTHONPATH=scripts python3 tests/catalog/lockmere.py
 
 .PHONY: check-lantern
 check-lantern: device module-runner
@@ -103,3 +104,8 @@ check-lantern: device module-runner
 check-raydash: device module-runner
 	$(MAKE) local-game GAME=raydash
 	./build/module --raydash build/local/raydash/raydash-1.crank build/local/raydash/Raydash.pdx/pdex.so
+
+.PHONY: check-lockmere
+check-lockmere: device module-runner
+	$(MAKE) local-game GAME=lockmere
+	./build/module --lockmere build/local/lockmere/lockmere-1.crank build/local/lockmere/Lockmere.pdx/pdex.so

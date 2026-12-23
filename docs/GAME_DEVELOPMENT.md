@@ -61,6 +61,7 @@ Each of 1–8 steps specifies `ticks:degrees:buttons`. Hold 1–150 ticks at 0�
 | [Undertow](../games/undertow/main.lua) · mine and wall contacts, close calls and retry | `make check-undertow` |
 | [Beacon](../games/beacon/main.lua) · crank and A under a fresh ID | `make check-local-game` |
 | Vertical input, held directions and cancellation | `make check-local-dpad` |
+| [Lockmere](../games/lockmere/main.lua) · unlock two gates and return with the pearl | `make check-lockmere` |
 | [Relay](../games/relay/main.lua) · hold three targets and resume a stage | `make check-relay` |
 | [Sungrid](../games/sungrid/main.lua) · five grids, two hosts, offline score | `make check-sungrid` |
 | [Skywire](../games/skywire/main.lua) and [Ricochet](../games/ricochet/main.lua) · compare frames, sound and Lua state | `make qa-showcases` |
@@ -125,7 +126,19 @@ Call `saveformat(1)` once during initialization to opt in. Choose a format numbe
 
 Memory survives retries. Only a verified Hub installation persists these words across launches. In standalone or unverified USB play they are session-local. The Hub checkpoints changes on docking, a result or a clean exit. Updating words each tick does not write each tick.
 
-Keep the number stable while the layout stays compatible. For an incompatible change, raise both the game revision and format number. The Hub backs up the previous checkpoint, clears the custom words and retains best score and milestone. Dropping the declaration or going backwards blocks saving. See [save safety](ARCHITECTURE.md#save-safety) and the [install and recovery replay](../tests/catalog/lantern.py).
+Keep the number stable while the layout stays compatible. For an incompatible change, raise both the game revision and format number. The Hub backs up the previous checkpoint, by default clears the custom words and retains best score and milestone. Dropping the declaration or going backwards blocks saving. See [save safety](ARCHITECTURE.md#save-safety) and the [install and recovery replay](../tests/catalog/lantern.py).
+
+### Controlled migration
+
+For runtime 5 (Hub 0.24.0 or later), call `migrate(from, sourceIndex, min, max)` after `saveformat` during initialization. Declare up to 64 rules for one earlier format. Each rule copies one old word (1–64) to the next destination word, starting at 1. Bounds are inclusive signed 32-bit integers. Unmapped words start at zero.
+
+The Hub verifies the old receipt and backup before conversion. Missing rules, a different source format or any value outside its range reset all custom words together. Score and milestone survive. Failed proof or backup blocks writing. Validate relationships between fields on the first update. See the [upgrade replay](../tests/catalog/lockmere.py) for a simulated older layout.
+
+## Lockmere
+
+[Lockmere](../games/lockmere/main.lua) stores x, y, area and six flags for the key, two locks, pearl and two seals. Walk northeast to K. Turn to 090° at the east lock and tap A. Use A at > to enter the vault. Open the southeast lock at 180°, collect P, then return through < and press A at W. Each + hides a seal activated with A. Collect both for 1,000 points. Finishing clears the run and keeps the record.
+
+Run `make check-lockmere` for standalone and Hub play. Run `make check-library` for installation and offline resumes at both crossings.
 
 ## Cartridge format 1
 

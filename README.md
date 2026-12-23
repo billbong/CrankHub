@@ -1,8 +1,8 @@
 # CrankHub
 
-A pocket arcade for Playdate. Play two built-in games, download seven more over Wi-Fi and take them offline.
+A pocket arcade for Playdate. Play two built-in games, download eight more over Wi-Fi and take them offline.
 
-**[Download CrankHub 0.23.3 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.23.3/CrankHub-0.23.3.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
+**[Download CrankHub 0.24.0 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.24.0/CrankHub-0.24.0.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
 
 ## Start playing
 
@@ -21,6 +21,7 @@ A pocket arcade for Playdate. Play two built-in games, download seven more over 
 | Raydash | GitHub | Aim the dotted line with the crank and press A to dash through stars. Avoid mines marked X. Up on the first map resumes the deepest unlocked map with zero points. |
 | Lantern | GitHub | Sail with the D-pad to the flashing ring. Turn the crank until the beam reaches the target ring, then press A. Light three towers and salvage three optional crates marked +. |
 | Relay | GitHub | Crank into the bright arc. Hold until all five bars fill, then tap A to lock each station. Up at BUOY resumes the furthest unlocked station with zero points. |
+| Lockmere | GitHub | Find K with the D-pad. Match each lock with the crank and press A. Carry the pearl back to W. Press A at + for optional seals. |
 
 Dock the crank or leave with B to save your voyage in Lantern. Your boat, cargo and next tower return automatically on the next launch. Finishing starts the next voyage from the harbor and keeps the record.
 

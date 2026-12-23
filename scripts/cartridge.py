@@ -12,7 +12,7 @@ HEADER = struct.Struct("<4sBBHI16s10s18s8x")
 PROJECTS = ("skywire", "ricochet", "sungrid")
 
 
-RUNTIME = 4
+RUNTIME = 5
 MARKER = b"-- CrankHub runtime "
 
 
@@ -65,6 +65,8 @@ def build(project, *, allow_shared=True):
         raise ValueError("Swept contacts require runtime 3")
     if level < 4 and re.search(rb"\b(tilemap|tileat|viewport|saveformat|memory)\s*\(", code):
         raise ValueError("Maps and game memory require runtime 4")
+    if level < 5 and re.search(rb"\bmigrate\s*\(", code):
+        raise ValueError("Save migration requires runtime 5")
     if level > 1:
         src = MARKER + str(level).encode() + b"\n" + src
         if len(src) > 16384:

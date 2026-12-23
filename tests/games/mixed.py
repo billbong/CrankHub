@@ -7,7 +7,7 @@ from cartridge import build
 
 with TemporaryDirectory() as tmp:
     paths = []
-    for game in ("skywire", "ricochet", "sungrid", "undertow", "raydash", "lantern", "relay"):
+    for game in ("skywire", "ricochet", "sungrid", "undertow", "raydash", "lantern", "relay", "lockmere"):
         name, data = build(Path("games") / game, allow_shared=False)
         path = Path(tmp) / name
         path.write_bytes(data)

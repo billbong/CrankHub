@@ -167,6 +167,26 @@ static void local_picker(PlaydateAPI *api) {
 }
 
 static void library_steps(PlaydateAPI *api) {
+    if (!strncmp(library_case,"lock-",5)) {
+        limited=1;
+        int first=!strcmp(library_case,"lock-first");
+        if (first) install_row(7);
+        else if (!strcmp(library_case,"lock-upgrade")) install_row(0);
+        else tap(kButtonLeft);
+        tap(kButtonA);
+        tap(0);
+        if (first) first_lock();
+        else if (!strcmp(library_case,"lock-return")) second_lock();
+        else if (!strcmp(library_case,"lock-end")) well();
+        else {
+            expect_prompt(10,5,"VAULT",2);
+            expect_prompt(207,5,"0300",2);
+        }
+        tap(kButtonB);
+        show_details();
+        expect_prompt(158,51,"LOCKMERE",3);
+        return;
+    }
     if (!strncmp(library_case,"after-",6)) {
         limited=1;
         int first=!strcmp(library_case,"after-ray");
@@ -177,7 +197,7 @@ static void library_steps(PlaydateAPI *api) {
             tap(kButtonA);
             constellations(0);
             tap(kButtonB);
-        } else assert(opened==7);
+        } else assert(opened==8);
         stress_http=1;
         // First request immediately after leaving Raydash or a cold start.
         // Vary peer close timing, including inside get() and the final read().
@@ -205,7 +225,9 @@ static void library_steps(PlaydateAPI *api) {
             install_row(0); // First missing entry, Lantern.
             game="relay-3.crank";
             install_row(0); // Now Relay on the second page.
-            assert(opens==8);
+            game="lockmere-1.crank";
+            install_row(0);
+            assert(opens==10);
         }
         tap(kButtonUp);
         tap(kButtonA);
@@ -215,7 +237,7 @@ static void library_steps(PlaydateAPI *api) {
         expect_prompt(321,20,"2",1);
         tap(kButtonB);
         tap(kButtonB);
-        assert(!active && !handles && opens==(first ? 9 : 5));
+        assert(!active && !handles && opens==(first ? 11 : 5));
         return;
     }
     if (!strncmp(library_case,"stack-",6)) {

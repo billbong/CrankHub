@@ -12,7 +12,7 @@ typedef struct {
     uint8_t digest[64];
 } SaveBuild;
 
-typedef enum { SAVE_ERROR=-1, SAVE_MISSING=0, SAVE_OK=1, SAVE_RECOVERED=2, SAVE_RESTORED=3 } SaveResult;
+typedef enum { SAVE_ERROR=-1, SAVE_MISSING=0, SAVE_OK=1, SAVE_RECOVERED=2, SAVE_RESTORED=3, SAVE_MIGRATED=4 } SaveResult;
 
 // Single writer. Read requires an exact size. Missing means confirmed absent.
 // Write must flush and close. Replace must atomically rename or leave old intact.
@@ -35,6 +35,7 @@ typedef struct {
     unsigned best,milestone,generation;
 } SaveState;
 SaveResult state_open(const SaveFiles *,const SaveBuild *,unsigned version,SaveState *);
+SaveResult state_upgrade(const SaveFiles *,const SaveBuild *,unsigned version,const Migration *,SaveState *);
 int state_store(const SaveFiles *,const SaveBuild *,SaveState *);
 
 // Only the verified launcher may activate, migrate or recover a save.

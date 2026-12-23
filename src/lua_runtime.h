@@ -12,6 +12,7 @@ typedef struct {
     int drawing,updating;
     unsigned milestone;
     GameMemory memory;
+    Migration migration;
 } LuaRuntime;
 
 void *lua_track(void *ud,void *ptr,size_t old,size_t size);
