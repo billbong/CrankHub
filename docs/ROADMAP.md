@@ -2,7 +2,14 @@
 
 ## Next
 
-**Moving obstacles.** Prototype a patrol on an existing scrolling map. Check contacts at the camera edge and a fair restart at the last crossing. Measure the busiest route in CrankBench before expanding the engine.
+**Proposed milestone — Lockmere adventure.** Invest in depth before adding another title. Give players a reason to return to the well after their first expedition. Keep this a catalog update on runtime 5 if feasible.
+
+- Turn the well into a crossroads. Add a route through at least two new areas, a choice between a guarded shortcut and a puzzle path, and a permanent change visible on return.
+- Let players use the crank to alter the route while avoiding a clearly signaled patrol. Teach the interaction safely before combining it with danger. Restart at a safe crossing after contact. Finish with a challenge that combines both skills and a distinct ending.
+- Give each area recognizable scenery, sound cues and a clear destination. Make secrets optional. If capacity is tight, trim decoration and extra encounters first.
+- Prove it from Downloads on a fresh install and an upgrade from revision 1 with a saved run. Finish both routes, test edge-of-camera contacts, quit mid-route, resume offline and verify the changed world and record. Test both hosts. Check the busiest route in CrankBench and verify the published download.
+
+**Then** use the completed adventure to improve discovery and returning to a saved game across the library. Revisit that priority with Bill at the milestone boundary. If the reported device restart recurs, prioritize recovery and a regression test.
 
 ## Open work
 

@@ -2,7 +2,7 @@
 
 ## Start here
 
-1. Read this file, [STATUS](docs/STATUS.md) and [ROADMAP](docs/ROADMAP.md). Check `git status -sb` and `git log -3 --oneline`. Preserve concurrent work.
+1. Read this file, [Vision](docs/VISION.md), [STATUS](docs/STATUS.md) and [ROADMAP](docs/ROADMAP.md). Check `git status -sb` and `git log -3 --oneline`. Preserve concurrent work.
 2. Follow Bill’s current request. For autonomous work pick the first unblocked task in STATUS. Complete one coherent, testable package. Respect session limits and stop after the handoff.
 3. Follow the relevant guide only. Run `make help` for commands.
 
@@ -14,17 +14,22 @@
 | Lua API, examples or cartridge format | [Game development](docs/GAME_DEVELOPMENT.md) |
 | Performance comparisons | [Benchmark skill](.agents/skills/crankhub-benchmark/SKILL.md) |
 
-## Development after the cleanup
+## Deliver a complete player journey
 
 Start each feature milestone with a concrete player action and a way to test it. Build a playable example early. Move reusable operations into the engine as the game needs them. Prioritize infrastructure when it removes a demonstrated blocker, protects player data or fixes a reproducible failure.
+
+Group design, implementation, playtesting, polish and documentation into one milestone. Treat internal steps as checkpoints. Bundle related Hub changes into one tested release when possible. Ship compatible games through the catalog without a Hub release. Expedite crash and data-loss fixes.
+
+Use targeted checks while iterating and run the required suite on the final changes. Read passing summaries only. Inspect failure details selectively. Reuse verified results for unchanged inputs. Keep one session and respect the available allowance. Never buy credits or paid resets.
 
 At handoff, check the result against the [vision](docs/VISION.md). Record the outcome and next step in STATUS. Put actionable gaps in ROADMAP and remove resolved items.
 
 ## Decisions and communication
 
 - Write code and repository documentation in English. Report to Bill in German. Include outcomes, evidence, limitations and the next step. Routine reports need no questions.
-- After a release ask one to three strategic questions in German, each with a short recommendation. Check settled decisions first. After 30 minutes without a response, resolve delegated reversible choices from the roadmap. Silence never approves critical action or starts another package before reset.
-- Handle implementation, sequencing, tests and reversible blockers independently. Ask before costs, destructive actions, major architecture changes, freezing formats, external deployment, publisher custody or declaring 1.0.
+- Bill steers the product direction. State the proposed outcome and main trade-off at the start of a milestone. Own scope, game design, implementation, sequencing, testing and reversible decisions. Proceed on those defaults without waiting. Bill can redirect at any time.
+- At a strategic fork, give Bill one meaningful choice with a recommendation and what it displaces. Combine related release questions at milestone boundaries. Skip routine questions and settled decisions. Explicit instructions for a particular release take precedence.
+- Get explicit approval before costs, destructive actions, major architecture changes, freezing formats, external deployment, publisher custody or declaring 1.0. Silence never approves these actions or starts another package before reset.
 - Preserve the native C engine and embedded Lua model. No downloaded native code or .pdz Data experiments. Keep Pip local. No automatic downloads. Never commit credentials, SDKs or generated binaries outside the [publication policy](docs/DEVELOPMENT.md#publication).
 
 ## Finish
