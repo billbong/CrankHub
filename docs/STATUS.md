@@ -6,6 +6,6 @@
 
 ## Next task
 
-Continue with the [Lockmere adventure](ROADMAP.md#next), then choose the next original game under the [arcade vision](VISION.md#a-growing-playdate-arcade).
+Start with [Ricochet and Skywire](ROADMAP.md#next). Make successful runs continue and reward mastery. Follow with the built-in pair, then interleave [library upgrades](ROADMAP.md#library-upgrades) and new games.
 
 [Retest on device](ROADMAP.md#open-work) when possible. The restart at Getting Catalog on OS 3.1.2 remains unconfirmed on hardware after the 0.23.2 network changes.

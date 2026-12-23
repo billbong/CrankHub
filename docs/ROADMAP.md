@@ -2,6 +2,27 @@
 
 ## Next
 
+**First priority — replayable arcade classics.** Rework the first four games before expanding the lineup. Start with Ricochet and Skywire via the catalog, then bundle Moonshift and Blacktide in a Hub milestone. Preserve existing records and protect installed saves. Keep new scoring comparable or distinguish legacy results.
+
+| Game | Current stopping point | Proposed experience |
+| --- | --- | --- |
+| Ricochet | 24 bricks, every clear scores 2,400 | Carry lives into changing brick formations. Reward successive breaks before a paddle return. Make a bank shot sound and look different as the chain grows. |
+| Skywire | Gate 18 | Fly into a new skyline without losing the run. Alternate sweeping and precision routes with clear previews, centerline bonuses and recovery stretches. |
+| Moonshift | Round 24 | Flow between constellations with distinct rhythms. Telegraph turns, reward precise streaks and give players a reason to save their shield. |
+| Blacktide | Kraken defeated | Keep the victory moment. Offer another voyage with a refit choice, remixed waves and new boss patterns while carrying the score forward. |
+
+Test beyond multiple former endings, including a late-game start. Bound gate width, reaction time and encounter density. Check long runs against the 999,999 score limit, including display, saving and reloading. Prove a skilled run can beat an ordinary clear, a loss supports instant retry and the record survives an offline restart. Review action in motion and compare two runs for variety. Keep the hardware FPS target and disclose unverified feel or timing.
+
+## Library upgrades
+
+Revisit every remaining game alongside new releases. Use the [quality standard](VISION.md#what-makes-a-game-worth-keeping) and remove each item after its upgrade ships.
+
+- **Sungrid** — build a puzzle progression around new patterns, satisfying light cascades and personal best move counts.
+- **Undertow** — follow the first dive with shifting currents and optional mine-skimming routes that recharge equipment.
+- **Raydash** — give players a choice between safe landings and risky chained dashes with clear trajectory feedback.
+- **Lantern** — give islands distinctive silhouettes and link beacon puzzles with optional salvage routes.
+- **Relay** — vary station rhythms and introduce moving targets with audible and visible timing cues. Reward clean locks.
+
 **Lockmere adventure.** Give players a reason to return to the well after their first expedition. Keep this a catalog update on runtime 5 if feasible.
 
 - Turn the well into a crossroads. Add a route through at least two new areas, a choice between a guarded shortcut and a puzzle path, and a permanent change visible on return.

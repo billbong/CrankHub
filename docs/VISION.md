@@ -20,6 +20,12 @@ Develop these three experiences together.
 2. **An arcade with a personality.** Make cabinets easy to recognize in motion and at rest. Show what a game feels like, what the controls do and whether progress awaits before the player commits. Keep play and discovery in the main menu, management in Options and diagnostics in CrankBench.
 3. **A faster path from idea to playable game.** Prove the next game can reuse the previous game's camera, encounters, save handling or authoring tools. Package the same project for both hosts and deliver compatible content through the catalog. Spend engine work where it makes a second game easier to build.
 
+## What makes a game worth keeping
+
+Give every title a distinct feel in motion, readable art, responsive controls and sound that communicates something the player can use. Make the first success easy to understand. By the third attempt players should see a choice or technique they can improve. Apply this standard to existing games as well as new arrivals.
+
+In score attacks, let good play continue. Turn old limits into celebrations and fresh patterns. Keep late challenges physically achievable. Reward mastery through precision, risk or combinations and show why the record improved. In adventures and puzzles, keep meaningful endings. Let secrets, alternate routes or elegant solutions give players a reason to return. Favor a clear completion record when points add no information.
+
 ## How to judge progress
 
 Aim for ten times more playable value per weekly allowance. This is an ambition. Establish a baseline over the next two comparable work packages. For each, record the new player journey completed, what a second game reused, any extra sideload required and the main remaining risk. Include measured usage only when available. Use this evidence to decide what to repeat or cut. Commit counts, lines changed and release frequency describe activity.
