@@ -2,11 +2,19 @@
 
 Install one arcade on Playdate. Discover a game, download it once, turn off Wi-Fi and play it anywhere. The GitHub catalog delivers compatible games without another Hub sideload.
 
+## A growing Playdate arcade
+
+Bill chose both a player-facing arcade and a general-purpose engine. Aim to support any genre that can work on Playdate. Let original games reveal what the engine needs next. Someone returning after a few days should routinely find something new to play.
+
+Work toward one new game every day or every few days. Count distinct playable titles first published in the catalog. Track expansions, fixes and Hub releases separately. Alternate compact games with deeper adventures, vary the core mechanic and genre, and reuse proven technology. A fresh game should have its own identity, understandable controls and a reason to play again. Protect quality and saves even when a release takes longer.
+
+Across milestones, aim for roughly 60% games and player experience, 30% reusable engine capabilities and 10% maintenance and tools. These are planning weights. Urgent stability work takes priority.
+
 ## What success feels like
 
 A player opens CrankHub for a spare minute, recognizes a favorite by its cabinet and is playing again in a few button presses. They can also spend an evening exploring a deeper game, close the cover mid-journey and pick up offline tomorrow. Discovering a new game should feel as inviting as returning to an old one.
 
-Build toward three experiences in this order unless Bill redirects the project.
+Develop these three experiences together.
 
 1. **One game worth coming back to.** Give the player a memorable place, a skill to master with the crank and choices that change what happens next. Teach through play. Reward curiosity with optional routes, distinctive art and sound, and a satisfying ending. Keep brief arcade games available alongside deeper adventures.
 2. **An arcade with a personality.** Make cabinets easy to recognize in motion and at rest. Show what a game feels like, what the controls do and whether progress awaits before the player commits. Keep play and discovery in the main menu, management in Options and diagnostics in CrankBench.

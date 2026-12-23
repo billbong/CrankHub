@@ -6,6 +6,6 @@
 
 ## Next task
 
-Use the [Lockmere adventure proposal](ROADMAP.md#next) as the default for the next authorized development package. Bill can redirect the focus.
+Continue with the [Lockmere adventure](ROADMAP.md#next), then choose the next original game under the [arcade vision](VISION.md#a-growing-playdate-arcade).
 
 [Retest on device](ROADMAP.md#open-work) when possible. The restart at Getting Catalog on OS 3.1.2 remains unconfirmed on hardware after the 0.23.2 network changes.

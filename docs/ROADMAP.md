@@ -2,14 +2,16 @@
 
 ## Next
 
-**Proposed milestone — Lockmere adventure.** Invest in depth before adding another title. Give players a reason to return to the well after their first expedition. Keep this a catalog update on runtime 5 if feasible.
+**Lockmere adventure.** Give players a reason to return to the well after their first expedition. Keep this a catalog update on runtime 5 if feasible.
 
 - Turn the well into a crossroads. Add a route through at least two new areas, a choice between a guarded shortcut and a puzzle path, and a permanent change visible on return.
 - Let players use the crank to alter the route while avoiding a clearly signaled patrol. Teach the interaction safely before combining it with danger. Restart at a safe crossing after contact. Finish with a challenge that combines both skills and a distinct ending.
 - Give each area recognizable scenery, sound cues and a clear destination. Make secrets optional. If capacity is tight, trim decoration and extra encounters first.
 - Prove it from Downloads on a fresh install and an upgrade from revision 1 with a saved run. Finish both routes, test edge-of-camera contacts, quit mid-route, resume offline and verify the changed world and record. Test both hosts. Check the busiest route in CrankBench and verify the published download.
 
-**Then** use the completed adventure to improve discovery and returning to a saved game across the library. Revisit that priority with Bill at the milestone boundary. If the reported device restart recurs, prioritize recovery and a regression test.
+**Next original game.** Pick a contrasting genre and reuse a proven capability from Lockmere. Deliver through the catalog, test offline return and check the interval between new titles against the [delivery goal](VISION.md#a-growing-playdate-arcade). Use what slowed delivery to guide the next engine investment.
+
+**Growing library.** Help returning players find new games and resume favorites. Before publishing title 21 in the catalog, prove that the Hub can browse beyond 20 entries while keeping 20 local slots and preserving older clients and installed games. If the reported device restart recurs, prioritize recovery and a regression test.
 
 ## Open work
 
