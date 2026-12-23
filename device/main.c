@@ -155,7 +155,7 @@ static void remove_cartridge(void) {
 
 // Retire the pre-download snapshot only after publication and final readback.
 // A failed cleanup leaves the new version playable and all remaining bytes counted.
-static void installed(void) {
+static int installed(void) {
     const char *name=downloads_name();
     char path[PREFIX+NAME_BYTES]="Cartridges/";
     strcat(path,name);
@@ -171,7 +171,7 @@ static void installed(void) {
     discover();
     for (int i=0;i<arcade.count;i++)
         if (!strcmp(cart_path(i)+PREFIX,name)) arcade.selected=GAME_COUNT+i;
-    if (arcade.selected==BLACKTIDE) home(&arcade,1);
+    return arcade.selected!=BLACKTIDE;
 }
 
 static struct {
@@ -357,10 +357,10 @@ static int update(void *ud) {
         if (result==CHOOSE_SOURCE) {
             view=HUB;
             arcade.page=SOURCES;
-        } else if (result) {
-            leave(0);
-            if (result>0) installed();
-        }
+        } else if (result>0) {
+            if (installed()) downloads_installed(pixels);
+            else leave(1);
+        } else if (result<0) leave(0);
     }
     if (view==GAME) {
         Cue sound;

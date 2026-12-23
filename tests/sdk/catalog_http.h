@@ -4,6 +4,8 @@
 static uint8_t payload[WIRE_MAX+1];
 static const char *game="ricochet-1.crank",*feed_dir="feed";
 static const char *archive_ref;
+static const char *batch;
+static int index_requests;
 static int active,opens,local,mode;
 static int in_http_callback,peer_closed,stress_http;
 static unsigned size,cursor;
@@ -55,6 +57,17 @@ static PDNetErr get(HTTPConnection *c,const char *path,const char *headers,size_
     assert(!strncmp(path,prefix,strlen(prefix)));
     const char *name=path+strlen(prefix);
     int index=!strcmp(name,local ? LAN_INDEX : FEED_INDEX);
+    static char next[60];
+    if (index) index_requests++;
+    else if (batch) {
+        size_t length=strcspn(batch,",");
+        assert(length && length<sizeof next);
+        memcpy(next,batch,length);
+        next[length]=0;
+        batch+=length;
+        if (*batch) batch++;
+        game=next;
+    }
     char expected[64];
     snprintf(expected,sizeof expected,"%s.txt",game);
     assert(index || !strcmp(name,expected));

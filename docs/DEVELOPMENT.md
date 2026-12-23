@@ -40,13 +40,15 @@ The [root Makefile](../Makefile) owns builds. [Host tests](../tests/host.mk), [S
 
 ## Catalog
 
-The Hub fetches [runtime.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/runtime.txt) on each explicit GitHub request. The [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) is authoritative. GitHub caches can delay visibility. Keep write access restricted to trusted publishers. See [installation and save safety](ARCHITECTURE.md#downloads-and-installation).
+The Hub fetches [runtime.txt](https://raw.githubusercontent.com/billbong/CrankHub/catalog/feed/runtime.txt) once each time the player confirms GitHub as the source. The [catalog branch](https://github.com/billbong/CrankHub/tree/catalog/feed) is authoritative. GitHub caches can delay visibility. Keep write access restricted to trusted publishers. See [installation and save safety](ARCHITECTURE.md#downloads-and-installation).
 
 Publish each finished, sufficiently tested player-facing game by default. Keep technical fixtures and prototypes local. Respect any explicit publication holds.
 
 1. Review and test a self-contained [game](GAME_DEVELOPMENT.md). Use a new ID or increase its revision. Check the target Hub supports its Lua API.
 2. Run `make publish-game GAME=sungrid` with Git push access to the intended origin. This publishes immediately. The [command](../scripts/publish_game.py) checks startup, reads the latest branch and pushes the listing and payload together. An upgrade removes the previous payload for that ID in the same commit. Git history retains it. Other games stay intact. Identical runs do nothing. A conflicting push requires a retry. The catalog holds up to 20 games.
 3. Reopen Downloads → GitHub, install, launch, quit and restart offline. Commit the game source separately. No Hub rebuild, manual checksum, key or change to PROJECTS is needed.
+
+To replay single and batch installs against two eight-game snapshots, run `PYTHONPATH=scripts python3 tests/catalog/upgrade_all.py OLD_FEED NEW_FEED` with all eight revisions increasing.
 
 For a coordinated catalog update, run `python3 scripts/publish_game.py skywire ricochet` after building the host runner and testing both games. All listed projects pass startup checks before staging. For the 0.24 to 0.25 transition, run `PYTHONPATH=scripts python3 tests/catalog/upgrade_all.py OLD_FEED NEW_FEED` with the previous and candidate catalog directories. This installs eight games, updates each through Downloads and launches them again without a network. A single push updates the catalog. Run `make sanitize` for the [extended playthroughs](../tests/games/endurance.h).
 

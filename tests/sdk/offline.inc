@@ -263,6 +263,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                     tap(kButtonA);
                     for (int i=0;i<50;i++) tap(0);
                     assert(opens==2 && !active);
+                    leave_catalog();
                     show_details();
                     expect_prompt(215,99,"0002",1);
                     if (!strcmp(catalog_case,"backup-fail")) {
@@ -295,6 +296,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                 tap(kButtonA);
                 for (int i=0;i<50;i++) tap(0);
                 assert(opens==2 && !active && opened==1);
+                leave_catalog();
                 tap(kButtonA);
                 assert(live);
                 if (sun) expect_prompt(14,14,"SUNGRID",3);
@@ -323,7 +325,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                     assert(!active && opens==2);
                     expect_prompt(-1,71,"RICOCHET R0002",2);
                     expect_prompt(-1,110,"INCOMPLETE RESPONSE",2);
-                    expect_prompt(-1,224,"A  RETRY    B  LIBRARY",1);
+                    expect_prompt(-1,224,"A  RETRY    B  LIST",1);
                 }
                 if (retry) {
                     tap(kButtonA);
@@ -338,6 +340,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                 } else {
                     tap(kButtonB);
                     assert(!active && opens==2);
+                    leave_catalog();
                     tap(kButtonLeft);
                     show_details();
                     expect_prompt(215,99,"0001",1);
@@ -349,6 +352,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                 tap(kButtonA);
                 for (int i=0;i<80;i++) tap(0);
                 assert(opens==(retry ? 4 : 2) && !active);
+                leave_catalog();
                 show_details();
                 expect_prompt(215,99,"0002",1);
                 expect_prompt(-1,138,"SAVE R0001",2);

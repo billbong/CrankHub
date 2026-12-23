@@ -1,3 +1,5 @@
+static void leave_catalog(void) { tap(kButtonB); tap(kButtonB); }
+
 // Synthetic cabinets share a title, but each draws its own ID and revision.
 static void probe_game(int id,int rev,int best) {
     char title[8],version[8];
@@ -63,6 +65,7 @@ static void refill(void) {
         tap(kButtonA);
         for (int i=0;i<160;i++) tap(0);
         assert(!active && opens==2+2*sun);
+        leave_catalog();
         show_details();
         expect_prompt(158,51,titles[1-sun],3);
         close_details();
@@ -81,6 +84,7 @@ static void ocean_replay(int resume) {
         tap(kButtonA);
         for (int i=0;i<65;i++) tap(0);
         assert(opens==2 && !active && opened==1);
+        leave_catalog();
         tap(kButtonA);
         expect_prompt(10,8,"SHELF",2);
         for (int gate=0;gate<12;gate++) {
@@ -134,6 +138,7 @@ static void install_row(int row) {
     tap(kButtonA);
     for (int i=0;i<160;i++) tap(0);
     assert(!active);
+    leave_catalog();
 }
 
 static void ray_record(void) {
@@ -168,7 +173,69 @@ static void local_picker(PlaydateAPI *api) {
     assert(!munmap(guard,4096));
 }
 
+static void batch_replay(int probes) {
+    limited=1;
+    tap(kButtonUp);
+    tap(kButtonA);
+    for (int i=0;i<30;i++) tap(0);
+    assert(opens==1 && !active);
+    if (probes) {
+        tap(kButtonA);
+        for (int i=0;i<40;i++) tap(0);
+        expect_prompt(-1,201,"LOCAL R0001   IN LIBRARY",1);
+        expect_prompt(24,23,"01",1);
+        tap(kButtonLeft); // An installed row cannot be marked or fetched again.
+        tap(kButtonA);
+        assert(opens==2 && !active);
+        tap(kButtonDown);
+        tap(kButtonLeft);
+        for (int i=0;i<6;i++) tap(kButtonDown);
+        tap(kButtonLeft);
+        expect_prompt(26,23,"02",1);
+        tap(kButtonA);
+        for (int i=0;i<90;i++) tap(0);
+        assert(opens==4 && !active);
+        expect_prompt(321,20,"2",1);
+        expect_prompt(24,23,"02",1);
+        tap(kButtonRight);
+        expect_prompt(26,23,"17",1);
+        tap(kButtonRight);
+        expect_prompt(24,23,"02",1);
+        tap(kButtonRight);
+        tap(kButtonA);
+        tap(0);
+        for (int i=0;i<30 && active;i++) tap(0);
+        assert(!active && opens==5);
+        mode=PARTIAL;
+        for (int i=0;i<10 && !active;i++) tap(0);
+        tap(0);
+        assert(active && opens==6 && cursor);
+        expect_prompt(-1,50,"2 / 17    PROBE",1);
+        tap(kButtonB);
+        assert(!active);
+        expect_prompt(26,23,"16",1);
+        mode=NORMAL;
+    } else tap(kButtonRight);
+    tap(kButtonA);
+    for (int i=0;i<1000;i++) tap(0);
+    assert(!active && !handles && opens==(probes ? 22 : 9));
+    expect_prompt(24,23,probes ? "16" : "08",1);
+    tap(kButtonRight);
+    tap(kButtonA);
+    for (int i=0;i<10;i++) tap(0);
+    assert(!active && opens==(probes ? 22 : 9) && index_requests==1 && !*batch);
+    leave_catalog();
+    tap(kButtonA);
+    assert(live);
+    tap(kButtonB);
+}
+
 static void library_steps(PlaydateAPI *api) {
+    if (!strcmp(library_case,"multi") || !strcmp(library_case,"replace-batch")) {
+        batch=game;
+        batch_replay(!strcmp(library_case,"multi"));
+        return;
+    }
     if (!strcmp(library_case,"replace-all")) {
         limited=1;
         install_row(0);
@@ -504,6 +571,12 @@ static void library_steps(PlaydateAPI *api) {
         tap(kButtonA);
         tap(0);
         expect_prompt(-1,84,"ALL 20 GAME SLOTS FULL",2);
+        tap(kButtonB);
+        tap(kButtonRight);
+        tap(kButtonA);
+        expect_prompt(-1,84,"NOT ENOUGH FREE SLOTS",2);
+        tap(kButtonB);
+        expect_prompt(26,23,"01",1);
         assert(opens==1);
         return;
     }
@@ -531,6 +604,7 @@ static void library_steps(PlaydateAPI *api) {
     tap(kButtonA);
     for (int i=0;i<40;i++) tap(0);
     assert(opens==2 && !active);
+    leave_catalog();
     probe_info(19,first ? 2 : 10);
     if (first) {
         expect_prompt(-1,138,"NO SAVE YET",2);

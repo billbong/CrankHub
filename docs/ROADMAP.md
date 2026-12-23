@@ -21,7 +21,7 @@ Review difficulty and first-minute feedback with players. Prioritize improvement
 
 | Area | Next useful evidence |
 | --- | --- |
-| 0.25.0 hardware retest | Update in place on OS 3.1.2. Keep the data folder. Open Up → GitHub → A after a cold start and again after playing Raydash. Install Lantern or Relay and verify Raydash progress offline. If it restarts, record the last label, byte count and latest crashlog.txt entry. |
+| 0.26.0 hardware retest | Update in place on OS 3.1.2. Keep the data folder. Open Up → GitHub → A after a cold start and again after playing Raydash. Install one game, then use Right → A in the same list. Stop with B, resume and verify Raydash progress offline. If it restarts, record the last label, byte count and latest crashlog.txt entry. |
 | Regression tests | Extend the generated 20-game coverage to replace remaining title-specific assumptions in installation and save tests. Keep gameplay replays for individual titles. |
 | Catalog | Verify the tested HTTP 404 refresh hint against actual GitHub cache delays after a payload changes. Revisit the catalog byte budget before adding more runtime levels. |
 | Reinstallation | On hardware, remove the downloaded games, reinstall Skywire then Sungrid without restarting and check the offline record. Note any exact error and OS version. Check repeated score improvements across restarts for device-specific save rename failures. |

@@ -116,11 +116,11 @@ def publish(meta):
     sums = "\n".join(f"- {p.name} `{hashlib.sha256(p.read_bytes()).hexdigest()}`" for p in assets)
     notes = (f"Upload **{path.name}** directly to [Playdate Sideload](https://play.date/account/sideload/). "
              "For USB, extract the ZIP first and copy the .pdx folder to Games.\n\n"
-             "**Keep the run going.** Fire a Blacktide broadside with A and take your score past the kraken. "
-             "Keep catching stars in Moonshift or hold Up at the start for Focus. Both built-ins save records.\n\n"
-             "**Keep your data folder.** Open Up → GitHub to update installed games individually. "
-             "Try Ricochet piercing shots, Skywire sectors, Eclipse, Deep, Mirror, Drift, "
-             "Lantern gusts and Lockmere’s guarded gallery. The eight catalog updates also work on 0.24.\n\n"
+             "**Download several games at once.** Open Up → GitHub. Left toggles a game. Right selects all "
+             "available games and updates or clears a full selection. A starts the queue. With no marks, "
+             "A installs the highlighted game. The catalog stays open after installation.\n\n"
+             "**Keep your data folder.** B stops a transfer and keeps unfinished games marked. "
+             "Press B twice from the list to return to the library.\n\n"
              "Tested through packaged Linux modules with SDK callbacks. Physical Playdate confirmation is pending.\n\n"
              f"Author {meta['author']} · Bundle ID `{meta['bundleID']}`\n\n"
              f"SHA-256\n\n{sums}")

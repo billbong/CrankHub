@@ -68,6 +68,15 @@ end
     def content():
         return {p.name: p.read_bytes() for p in carts.iterdir()}
 
+    bulk = work / "bulk"
+    (bulk / "Cartridges").mkdir(parents=True)
+    titles = [*games, old]
+    order = [0, 1, 7, 2, 3, *(i for i in range(3, 20) if i != 7)]
+    play("multi", (initial[0], ",".join(titles[i][0].name for i in order)), bulk)
+    for name, data in titles:
+        assert (bulk / "Cartridges" / name).read_bytes() == data
+        assert (bulk / "Evidence" / name).read_bytes() == (initial[0] / feed.INDEX).read_bytes()
+
     play("first", initial)
     usage(20)
     assert (carts / old[0]).read_bytes() == old[1]

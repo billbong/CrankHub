@@ -2,13 +2,13 @@
 
 A pocket arcade for Playdate. Play two built-in games, download eight more over Wi-Fi and take them offline.
 
-**[Download CrankHub 0.25.0 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.25.0/CrankHub-0.25.0.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
+**[Download CrankHub 0.26.0 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.26.0/CrankHub-0.26.0.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
 
 ## Start playing
 
 1. Upload the intact ZIP to [Playdate Sideload](https://play.date/account/sideload/). For USB, extract it and copy `CrankHub.pdx` to Games in [Data Disk mode](https://help.play.date/games/sideloading/).
 2. Open CrankHub. Turn the crank or press Left or Right to pick a cabinet. Press **A** to play. Dock the crank to pause, undock to resume. **B** returns to the library.
-3. For more games, press **Up → GitHub → A** in the library. Allow access, choose a game and press **A** to install. Launch it from its cabinet. Installed games work without Wi-Fi.
+3. For more games, press **Up → GitHub → A** in the library. Allow access. Press **A** for one game or **Right → A** for all available games and updates. Press **B** twice to return to the library and **A** to play the last install. Installed games work without Wi-Fi.
 
 | Game | Where | How to play |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ A pocket arcade for Playdate. Play two built-in games, download eight more over 
 | Relay | GitHub | Crank into the arc, fill five bars and tap A. Down at BUOY starts Drift with moving targets. Up resumes a station. |
 | Lockmere | GitHub | Find K, match each lock with the crank and press A. Bring P to W. Use A at both + seals, then at G in the northwest vault for an optional guarded crown. |
 
-**Updating from 0.24** · Keep the data folder. Sideload the Hub for Blacktide and Moonshift. Open **Up → GitHub** and select **UPDATE** for each installed download. These eight updates also run on 0.24. The Docker mirror retains the original three games for testing.
+**Updating CrankHub** · Keep your data folder. Sideload the new Hub to get multi-select. Existing games and saves stay in place. The Docker mirror retains the original three games for testing.
 
 Dock to see the saved best in the Hub. Lantern and Lockmere also save your journey on docking or clean exit. Finish to start fresh with the record intact. Scores stop increasing at 999,999. Play continues in endurance modes.
 
@@ -32,7 +32,9 @@ Dock to see the saved best in the Hub. Lantern and Lockmere also save your journ
 - **B** in the library opens Options. Check free library space and occupied slots here. Up to 20 external games share 32 MiB. The two built-ins, saves and backups are separate.
 - **Manage Games** is the first item in Options. Press A, browse installed games with Up or Down, then press A for game ID, size, revision and verified save details. SAVE R is the game revision that wrote the record. FORMAT identifies the game’s custom save layout when available. The milestone is the game's unlock number.
 - **Remove** from Game Info with **A → Right → A**. KEEP is the default. B cancels. The confirmation lists the total for all local copies. Back up unique USB games before removing them.
-- **Up** in the library opens Downloads. Choose a source and scroll with Up or Down. A installs a GET or replaces older copies with an UPDATE. INSTALLED and LOCAL NEWER cannot be downloaded again. B cancels. On interruption, A retries from the start when offered. Reopen GitHub to refresh listings. GitHub caching can delay changes.
+- **Downloads** opens with Up in the library. Choose a source, then browse with Up or Down. With nothing marked, A installs or updates the highlighted game. The list stays open on the same row. Reopen the source to fetch a fresh catalog.
+- **Select games** with Left to mark or unmark a row across pages. Right selects every available game and update. Press Right again to clear all. A downloads marked games one at a time in catalog order. INSTALLED, LOCAL NEWER and NEW HUB are skipped.
+- **Stop a batch** with B. Completed games stay installed. The rest stay marked while you browse. Press A to start the remaining downloads. On interruption, A retries the current game from the beginning when offered.
 - **Newer games** can trigger a sideload notice in Downloads. Press A or B to dismiss it. CrankHub offers the newest compatible revision for each game. NEW HUB means you need a [newer Hub](https://github.com/billbong/CrankHub/releases/latest) to download that title. Existing installations stay playable.
 - **One cabinet per game** always launches the newest valid local revision. Updates use the same slot, even at 20 games. Leave room for the incoming game and its temporary files.
 - **Progress** stays on the device after removal. Reinstall a verified game to use its record. A matching catalog receipt is reused automatically. Older builds cannot use a newer save. SAVE UNAVAILABLE means progress may be lost. Keep your data folder intact. Check free disk space and reopen the game. A damaged installation receipt or missing proof of an earlier revision can also prevent saving. PREVIOUS SAVE RESTORED means the Hub recovered an earlier checkpoint. BACKUP KEPT means a fresh save started after preserving the old data. This can happen after damage or a change of save format.

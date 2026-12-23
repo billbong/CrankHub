@@ -8,12 +8,14 @@
 #define REMOTE_PATH "/billbong/CrankHub/catalog/feed/"
 #define TEMP_FILE "Cartridges/.crankhub.part"
 
-typedef enum { START, ADDRESS, ASK, CONNECT, TRANSFER, VERIFY, NOTICE, LIST, RETRY, PROBLEM } Step;
+typedef enum { START, ADDRESS, ASK, CONNECT, TRANSFER, VERIFY, NOTICE, LIST, NEXT, RETRY, PROBLEM } Step;
 typedef struct {
     unsigned offered,latest;
     int blocked,fallback;
     const char *local_title;
 } Offer;
+
+_Static_assert(FEED_LIMIT<=32,"Selection must fit in the row mask");
 
 static struct {
     const struct playdate_http *http;
@@ -24,6 +26,8 @@ static struct {
     int local, octet, row, package, status;
     volatile int done, closed;
     unsigned began, used, limit;
+    uint32_t marked;
+    int anchor,total,completed;
     float last, turn;
     int tracking;
     const char *reason,*code;
@@ -58,6 +62,8 @@ void downloads_open(PlaydateAPI *api,Arcade *arcade,uint8_t buffer[WIRE_MAX+1]) 
     d.local=arcade->option;
     d.row=d.octet=d.tracking=d.package=d.done=d.closed=d.status=0;
     d.evidence_size=d.used=d.limit=0;
+    d.marked=0;
+    d.anchor=d.total=d.completed=0;
     d.reason=d.code=NULL;
     d.http=api->network ? api->network->http : NULL;
     d.file=api->file;
@@ -162,6 +168,23 @@ static Offer compare_offer(const Listing *entry) {
         }
     }
     return o;
+}
+
+static uint32_t bit(int row) { return UINT32_C(1)<<row; }
+
+static uint32_t eligible(void) {
+    uint32_t mask=0;
+    for (int i=0;i<d.feed.count;i++) {
+        Offer o=d.offers[i];
+        if (!o.blocked && o.offered>o.latest) mask|=bit(i);
+    }
+    return mask;
+}
+
+static int selected_count(void) {
+    int count=0;
+    for (int i=0;i<d.feed.count;i++) if (d.marked&bit(i)) count++;
+    return count;
 }
 
 static const char *offer_label(Offer o) {
@@ -398,6 +421,36 @@ static void start_game(unsigned now) {
     }
 }
 
+static void start_next(unsigned now) {
+    for (int i=0;i<d.feed.count;i++) if (d.marked&bit(i)) {
+        d.row=i;
+        start_game(now);
+        return;
+    }
+    d.step=LIST;
+}
+
+static const char capacity_error[]="NOT ENOUGH FREE SLOTS";
+
+static void start_selection(unsigned now) {
+    d.anchor=d.row;
+    d.completed=0;
+    d.total=selected_count();
+    if (!d.total) {
+        d.total=1;
+        start_game(now);
+        return;
+    }
+    int slots=SLOT_LIMIT-d.arcade->count;
+    for (int i=0;i<d.feed.count;i++) {
+        if ((d.marked&bit(i)) && !d.offers[i].latest && --slots<0) {
+            fail("D10",capacity_error);
+            return;
+        }
+    }
+    start_next(now);
+}
+
 static void draw(uint8_t *pixels) {
     canvas(pixels,0);
     logo_text(119,10,"DOWNLOADS",3,1);
@@ -428,7 +481,7 @@ static void draw(uint8_t *pixels) {
         centered(71,label,2,1);
         centered(110,d.reason,2,1);
         centered(153,"RETRY FROM THE START",1,1);
-        footer="A  RETRY    B  LIBRARY";
+        footer="A  RETRY    B  LIST";
         break;
     }
     case PROBLEM:
@@ -437,7 +490,8 @@ static void draw(uint8_t *pixels) {
             centered(119,"FREE SPACE IN LIBRARY OR VIA DATA DISK",1,1);
             centered(138,"SAVES DO NOT COUNT",1,1);
         } else if (d.reason==scan_error) centered(119,"CHECK CARTRIDGES AND EVIDENCE",1,1);
-        else if (d.reason==slots_error) centered(119,"B  OPTIONS / MANAGE GAMES",1,1);
+        else if (d.reason==slots_error || d.reason==capacity_error)
+            centered(119,"SELECT FEWER GAMES OR FREE SLOTS IN OPTIONS",1,1);
         else if (d.reason==conflict_error) centered(119,"CHECK CARTRIDGES IN DATA DISK MODE",1,1);
         else if (d.reason==game_error || d.reason==proof_error)
             centered(119,"CHECK DISK SPACE AND RETRY",1,1);
@@ -445,11 +499,19 @@ static void draw(uint8_t *pixels) {
             number(182,116,d.status,3,2,1);
             if (d.status==404) centered(146,"OPEN THE CATALOG AGAIN TO REFRESH",1,1);
         }
-        footer="A  SOURCES    B  LIBRARY";
+        footer=d.evidence_size ? "A  SOURCES    B  LIST" : "A  SOURCES    B  LIBRARY";
         break;
     case LIST: {
         enum { PAGE_ROWS=6 };
         int first=d.row/PAGE_ROWS*PAGE_ROWS;
+        uint32_t available=eligible();
+        if (d.marked) {
+            text(16,12,"MARKED",1,1);
+            number(26,23,selected_count(),2,1,1);
+        } else if (d.completed) {
+            text(16,12,"SAVED",1,1);
+            number(24,23,d.completed,2,1,1);
+        }
         if (d.feed.count>PAGE_ROWS) {
             number(321,20,first/PAGE_ROWS+1,1,1,1);
             text(331,20,"/",1,1);
@@ -459,6 +521,14 @@ static void draw(uint8_t *pixels) {
             int y=47+(i-first)*25,active=i==d.row;
             Offer o=d.offers[i];
             box(40,y,320,23,active);
+            if (available&bit(i)) {
+                box(20,y+5,13,13,1);
+                box(22,y+7,9,9,0);
+                if (d.marked&bit(i)) {
+                    line(23,y+11,26,y+14,1);
+                    line(26,y+14,30,y+8,1);
+                }
+            }
             text(53,y+4,o.offered<o.latest ? o.local_title : d.feed.items[i].title,2,!active);
             text(190,y+8,"R",1,!active);
             number(196,y+8,o.offered<o.latest ? o.latest : o.offered,4,1,!active);
@@ -475,12 +545,21 @@ static void draw(uint8_t *pixels) {
                 snprintf(detail,sizeof detail,"LOCAL R%04u   %s",o.latest,hint);
                 centered(201,detail,1,1);
             } else centered(201,"NEW GAME / USES ONE SLOT",1,1);
-            footer=o.blocked ? "UP / DOWN    A  UPDATE INFO    B  BACK" :
-                   o.offered<=o.latest ? "UP / DOWN    B  BACK" :
-                   o.latest ? "UP / DOWN    A  UPDATE    B  BACK" : "UP / DOWN    A  INSTALL    B  BACK";
+            if (d.marked)
+                footer=d.marked==available ? "LEFT MARK   RIGHT CLEAR   A LOAD MARKED   B BACK" :
+                                              "LEFT MARK   RIGHT ALL   A LOAD MARKED   B BACK";
+            else if (!available) footer=o.blocked ? "A UPDATE INFO    B BACK" : "UP / DOWN    B BACK";
+            else if (o.blocked) footer="RIGHT ALL   A UPDATE INFO   B BACK";
+            else if (o.offered<=o.latest) footer="UP / DOWN   RIGHT ALL   B BACK";
+            else footer=o.latest ? "LEFT MARK   RIGHT ALL   A UPDATE   B BACK" :
+                                   "LEFT MARK   RIGHT ALL   A INSTALL   B BACK";
         }
         break;
     }
+    case NEXT:
+        centered(95,"GAME INSTALLED",2,1);
+        footer="B  STOP";
+        break;
     default:
         centered(75,d.step==ASK ? "ALLOW ACCESS" : d.step==CONNECT ? "CONNECTING" :
             d.step==VERIFY ? (d.package ? "CHECKING GAME" : "CHECKING CATALOG") :
@@ -492,16 +571,40 @@ static void draw(uint8_t *pixels) {
         footer="B  CANCEL";
         break;
     }
+    if (d.total && (d.package || d.step==NEXT) && d.step!=LIST) {
+        char item[40];
+        snprintf(item,sizeof item,"%d / %d    %s",d.completed+(d.step!=NEXT),
+                 d.total,d.feed.items[d.row].title);
+        centered(50,item,1,1);
+    }
     if (d.step==PROBLEM || d.step==RETRY) centered(185,d.code,1,1);
     line(15,215,385,215,1);
     centered(224,footer,1,1);
+}
+
+// Keep the verified index and its evidence. Discovery can reorder every
+// cabinet, so refresh all offers before examining the next selected row.
+void downloads_installed(uint8_t *pixels) {
+    d.marked&=~bit(d.row);
+    d.completed++;
+    for (int i=0;i<d.feed.count;i++)
+        d.offers[i]=compare_offer(&d.feed.items[i]);
+    d.marked&=eligible();
+    d.package=0;
+    d.step=d.marked ? NEXT : LIST;
+    if (d.step==LIST) d.row=d.anchor;
+    draw(pixels);
 }
 
 int downloads_frame(Input in,uint8_t *pixels) {
     if (d.step==NOTICE && (in.a || in.b)) d.step=LIST;
     else if (in.b) {
         if (d.step==LIST || d.step==ADDRESS) return CHOOSE_SOURCE;
-        else { downloads_close(); return -1; }
+        downloads_close();
+        if (!d.evidence_size) return -1;
+        // Keep unprocessed marks and let the player amend or resume the batch.
+        d.step=LIST;
+        d.package=d.total=d.completed=0;
     } else switch (d.step) {
     case START:
         if (d.local) d.step=ADDRESS;
@@ -529,8 +632,13 @@ int downloads_frame(Input in,uint8_t *pixels) {
     case VERIFY: if (verify_response()) return 1; break;
     case LIST:
         d.row=(d.row+d.feed.count+in.vertical)%d.feed.count;
-        if (in.a) start_game(in.ms);
+        if (in.horizontal<0) d.marked^=eligible()&bit(d.row);
+        else if (in.horizontal>0) {
+            uint32_t all=eligible();
+            d.marked=d.marked==all ? 0 : all;
+        } else if (in.a) start_selection(in.ms);
         break;
+    case NEXT: start_next(in.ms); break;
     case RETRY: if (in.a) start_game(in.ms); break;
     case PROBLEM: if (in.a) return CHOOSE_SOURCE; break;
     }
