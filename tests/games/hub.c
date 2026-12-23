@@ -23,6 +23,8 @@ static void save(const char *file) {
     fclose(f);
 }
 
+#include "endurance.h"
+
 static void library(void) {
     Arcade a={0};
     for (int i=0;i<65;i++) {
@@ -147,9 +149,14 @@ static void moon(int win) {
             assert(session_frame(&s,in,pixels,&cue));
         }
     }
-    assert(s.phase==(win ? WON : LOST));
+    assert(s.phase==(win ? SAIL : LOST));
     assert(s.score==(win ? 1880 : 0));
-    if (win) save("build/orbit.pbm");
+    if (win) {
+        save("build/orbit.pbm");
+        for (int i=0;i<500 && s.phase==SAIL;i++)
+            assert(session_frame(&s,(Input){.ms=20u*++tick},pixels,&cue));
+        assert(s.phase==LOST);
+    }
     printf("Moonshift peak Lua allocation %zu bytes, score %d\n",s.game.lua.peak,s.score);
     assert(session_frame(&s,(Input){.a=1},pixels,&cue));
     assert(s.phase==SAIL && !s.score);
@@ -503,18 +510,24 @@ static int check_game(const char *path,int starter,int mixed) {
     else if (!session_frame(&game,(Input){0},pixels,&cue)) failure="initial draw failed";
     else if (!session_frame(&game,(Input){.ms=20},pixels,&cue)) failure="first update or draw failed";
     else if (starter && !starter_input(&game)) failure="starter input check failed";
+    if (!failure && mixed==2) endurance(&game,package.cover.id);
     size_t peak=game.game.lua.peak;
     if (!session_close(&game)) failure="Lua allocation imbalance";
     if (failure) {
         fprintf(stderr,"%s: %s\n",name,failure);
         return 1;
     }
-    if (mixed) mixed_input(&package,GAME_COUNT);
+    if (mixed==1) mixed_input(&package,GAME_COUNT);
     printf("%s: startup passed, package %zu bytes, host Lua peak %zu bytes\n",name,size,peak);
     return 0;
 }
 
 int main(int argc,char **argv) {
+    if (argc>=3 && !strcmp(argv[1],"--endurance")) {
+        capture=1;
+        for (int i=2;i<argc;i++) if (check_game(argv[i],0,2)) return 1;
+        return 0;
+    }
     if (argc>=3 && !strcmp(argv[1],"--mixed")) {
         mixed_input(NULL,BLACKTIDE);
         mixed_input(NULL,MOONSHIFT);

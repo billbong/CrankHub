@@ -41,8 +41,27 @@ static void well(void) {
 
 static int lockmere_steps(void) {
     first_lock();
-    second_lock();
-    well();
+    sail(kButtonDown,48);
+    sail(kButtonRight,16);
+    light(0,110);
+    sail(kButtonUp,88);
+    light(0,784);
+    expect_prompt(10,5,"GALLERY",2);
+    sail(kButtonRight,192);
+    expect_prompt(207,5,"0800",2);
+    sail(kButtonLeft,192);
+    light(0,784);
+    sail(kButtonDown,80);
+    sail(kButtonRight,68);
+    light(180,784);
+    sail(kButtonRight,92);
+    expect_prompt(207,5,"1000",2);
+    sail(kButtonLeft,176);
+    sail(kButtonUp,40);
+    light(0,784);
+    sail(kButtonLeft,192);
+    light(0,1047);
+    expect_prompt(201,111,"001400",2);
     tap(kButtonA);
     tap(0);
     expect_prompt(207,5,"0000",2);

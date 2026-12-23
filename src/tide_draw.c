@@ -62,7 +62,7 @@ static void panel(const Tide *g, int docked) {
         text(247,119,"KILLS",1,1); number(247,134,g->kills,4,2,1);
         text(172,119,"WAVE",1,1); number(172,134,g->wave,2,2,1);
         line(71,160,329,160,1);
-        centered(174,"A   RETRY      B   HUB",1,1);
+        centered(174,g->scene==WON ? "A  NEXT VOYAGE   /   B  HUB" : "A   RETRY      B   HUB",1,1);
     }
 }
 
@@ -73,6 +73,13 @@ void tide_draw(const Tide *g, uint8_t *pixels, int docked) {
         line(x,y,x+1+i%4,y,1);
     }
     int x=(int)g->player.x, y=(int)g->player.y;
+    if (g->wave==1 && g->age<90) {
+        box(131,36,138,26,0);
+        text(142,42,"VOYAGE",2,1);
+        number(227,42,g->voyage%1000,3,2,1);
+        line(132,60,267,60,1);
+        centered(68,"A   FIRE BROADSIDE",1,1);
+    }
     for (int i=0;i<FOAM;i++) if (g->foam[i].life)
         dot((int)g->foam[i].pos.x,(int)g->foam[i].pos.y,1);
     for (int i=0;i<FISH;i++) if (g->fish[i].type) enemy(&g->fish[i],g->tick);
@@ -82,6 +89,13 @@ void tide_draw(const Tide *g, uint8_t *pixels, int docked) {
         int u=(int)r->pos.x,v=(int)r->pos.y;
         if (r->hostile) { ring(u,v,4,1); ring(u,v,3,1); }
         else { line(u,v,u-(int)r->vel.x,v-(int)r->vel.y,1); box(u,v,2,2,1); }
+    }
+    if (g->salvo>157) ring(x,y,10+2*(175-g->salvo),1);
+    if (g->salvo) {
+        box(x-11,y+15,22,4,0);
+        box(x-10,y+16,20*(175-g->salvo)/175,2,1);
+    } else {
+        for (int i=-1;i<=1;i++) dot(x+3*i,y+15,1);
     }
     if (g->pulse) ring(x,y,5*(22-g->pulse),1);
     if (g->grace && (g->grace/4)%2) ring(x,y,12,1);

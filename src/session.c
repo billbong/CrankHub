@@ -64,6 +64,7 @@ static int advance(Session *s,Input in,Cue *sound) {
         Cue cue;
         if (s->id==BLACKTIDE) {
             Tide *g=&s->game.tide;
+            if (s->pressed) tide_salvo(g);
             tide_tick(g,in.dx,in.dy,in.angle);
             s->phase=g->scene;
             cue=g->cue;
@@ -104,6 +105,12 @@ static void overlay(const Session *s) {
 int session_frame(Session *s,Input in,uint8_t *pixels,Cue *sound) {
     *sound=SILENT;
     if (!s->active) return 0;
+    if (s->id==BLACKTIDE && s->phase==WON && in.a) {
+        tide_continue(&s->game.tide);
+        s->phase=SAIL;
+        in.a=0;
+        *sound=REPAIR;
+    }
     if ((s->phase==WON || s->phase==LOST) && in.a) {
         in.a=0; // Retry consumes this edge.
         GameId id=s->id;

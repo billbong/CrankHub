@@ -259,14 +259,14 @@ int main(int argc,char **argv) {
         assert(!strcmp(downloads_name(),game));
         if (retry_grow) mode=TRUNCATE;
         cycle(a);
-        for (int j=0;retry_grow && j<25;j++) cycle(idle);
+        for (int j=0;retry_grow && j<120;j++) cycle(idle);
         if (retry_grow) {
             assert(!active && opens==2 && scans==1 && !stages);
             mode=NORMAL;
             cycle(a); // One extra byte appeared while waiting to retry.
             assert(scans==2 && opens==2);
         }
-        for (int j=0;j<25;j++) if (cycle(idle)) break;
+        for (int j=0;j<120;j++) if (cycle(idle)) break;
         assert(!handle && !active && done==commits);
         if (quota || slots || grow || stat_error) {
             expect_problem(slots ? "ALL 20 GAME SLOTS FULL" :

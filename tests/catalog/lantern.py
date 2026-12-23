@@ -48,7 +48,7 @@ with TemporaryDirectory() as tmp:
     def records():
         return {p.name: p.read_bytes() for p in (mixed / "Saves").iterdir()}
     before = records()
-    play("stack-mixed", mixed, source, "skywire-1.crank")
+    play("stack-mixed", mixed, source, read_catalog(source)["skywire"][0])
     assert records() == before
     assert (mixed / "Evidence" / name).read_bytes() == (store / "Evidence" / name).read_bytes()
     print("16 KiB update stack: Skywire install, 32 alternating details, both Lantern saves unchanged")
@@ -72,7 +72,7 @@ with TemporaryDirectory() as tmp:
     upgrade = copytree(store, work / "upgrade")
     project = copytree(root / "games/lantern", work / "project")
     meta = project / "game.json"
-    meta.write_text(json.dumps({**json.loads(meta.read_text()), "revision": 2}))
+    meta.write_text(json.dumps({**json.loads(meta.read_text()), "revision": 3}))
     lua = project / "main.lua"
     lua.write_text(lua.read_text().replace("saveformat(1)", "saveformat(2)"))
     fresh = work / "new"

@@ -2,7 +2,7 @@
 
 A pocket arcade for Playdate. Play two built-in games, download eight more over Wi-Fi and take them offline.
 
-**[Download CrankHub 0.24.0 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.24.0/CrankHub-0.24.0.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
+**[Download CrankHub 0.25.0 for Playdate](https://github.com/billbong/CrankHub/releases/download/v0.25.0/CrankHub-0.25.0.zip)** · [Releases](https://github.com/billbong/CrankHub/releases) · [Standalone games](pdx-releases/)
 
 ## Start playing
 
@@ -12,18 +12,20 @@ A pocket arcade for Playdate. Play two built-in games, download eight more over 
 
 | Game | Where | How to play |
 | --- | --- | --- |
-| Blacktide | Built in | Steer with the D-pad and aim with the crank. The cannon fires automatically. Pick refits with Left or Right and survive the kraken. |
-| Moonshift | Built in | Crank to catch 24 stars. A briefly widens the shield. |
-| Skywire | Downloads | Fly through 18 gaps. Crank to change altitude and use A to shield the plane. |
-| Ricochet | Downloads | A serves. Move the paddle with the crank or Left and Right. |
-| Sungrid | Downloads | Select a lamp with the crank or D-pad. A flips it and its direct neighbors. Light all nine cells on five grids. |
-| Undertow | GitHub | Crank to dive through 12 gates. A clears one mine. Skim two live mines to recharge. Press Up at the start to resume an unlocked area with zero points. |
-| Raydash | GitHub | Aim the dotted line with the crank and press A to dash through stars. Avoid mines marked X. Up on the first map resumes the deepest unlocked map with zero points. |
-| Lantern | GitHub | Sail with the D-pad to the flashing ring. Turn the crank until the beam reaches the target ring, then press A. Light three towers and salvage three optional crates marked +. |
-| Relay | GitHub | Crank into the bright arc. Hold until all five bars fill, then tap A to lock each station. Up at BUOY resumes the furthest unlocked station with zero points. |
-| Lockmere | GitHub | Find K with the D-pad. Match each lock with the crank and press A. Carry the pearl back to W. Press A at + for optional seals. |
+| Blacktide | Built in | Steer with the D-pad and aim with the crank. A fires a broadside. Choose refits with Left or Right. After the kraken, A starts a tougher voyage with your score. |
+| Moonshift | Built in | Catch stars with the crank. A widens the shield. Hold Up during the first star for a narrower Focus arc and +50 on perfect catches. Each 24-star orbit restores one hull point. |
+| Skywire | GitHub | Crank for altitude. A shields the plane. Thread the center for +50. Every 18 gates, repair one hit, recharge and fly into a new sector. |
+| Ricochet | GitHub | A serves. Move with the crank or Left and Right. Catch P to pierce bricks. Chain breaks before the next paddle hit and clear the deck for another life. |
+| Sungrid | GitHub | Select a lamp with the crank or D-pad. A flips a cross. Light all nine cells. Hold Up and tap A before the first move for five tougher Eclipse puzzles. |
+| Undertow | GitHub | Crank to dive. A clears one mine. Skim two mines to recharge. Hold Down at the start for endless Deep dives or Up to resume a trench. |
+| Raydash | GitHub | Aim with the crank and press A to dash. Rings preview stars or warn of mines in your path. Down before the first dash mirrors all six maps. Up resumes. |
+| Lantern | GitHub | Sail with the D-pad. Tap A while moving away from towers for a gust. Inside a tower ring, line up the beam with the crank and tap A. Collect + for salvage. |
+| Relay | GitHub | Crank into the arc, fill five bars and tap A. Down at BUOY starts Drift with moving targets. Up resumes a station. |
+| Lockmere | GitHub | Find K, match each lock with the crank and press A. Bring P to W. Use A at both + seals, then at G in the northwest vault for an optional guarded crown. |
 
-Dock the crank or leave with B to save your voyage in Lantern. Your boat, cargo and next tower return automatically on the next launch. Finishing starts the next voyage from the harbor and keeps the record.
+**Updating from 0.24** · Keep the data folder. Sideload the Hub for Blacktide and Moonshift. Open **Up → GitHub** and select **UPDATE** for each installed download. These eight updates also run on 0.24. The Docker mirror retains the original three games for testing.
+
+Dock to see the saved best in the Hub. Lantern and Lockmere also save your journey on docking or clean exit. Finish to start fresh with the record intact. Scores stop increasing at 999,999. Play continues in endurance modes.
 
 ## Manage games
 

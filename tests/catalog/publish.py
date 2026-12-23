@@ -85,3 +85,11 @@ with TemporaryDirectory() as tmp:
     else:
         raise AssertionError("Accepted game 21")
     print("Catalog migration, idempotence, latest-only revision, 20 games and six-game compatibility passed")
+    for game_id in ("skywire", "ricochet"):
+        copytree(root / "games" / game_id, repo / "games" / game_id)
+    before = git("rev-parse","FETCH_HEAD")
+    run(["python3","scripts/publish_game.py","skywire","ricochet"],cwd=repo,check=True)
+    git("fetch","origin","catalog")
+    assert git("rev-parse","FETCH_HEAD^")==before
+    for game_id in ("skywire","ricochet"):
+        assert git("show",f"FETCH_HEAD:feed/{game_id}-2.crank.txt")

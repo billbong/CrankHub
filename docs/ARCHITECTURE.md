@@ -47,6 +47,8 @@ Removal defaults to KEEP, including after wake. Explicit confirmation rechecks e
 
 [The adapter](../device/save_pd.c) verifies the retained index and exact launched bytes before [the save layer](../src/save.c) can access protected progress. The 0.17 LAN snapshot remains valid. The two original public snapshots from catalog commits `611f659` and `18ef37c` are accepted as offline evidence only. Preserve the existing namespace. A filename or CRC alone cannot establish identity.
 
+The built-in games use stable score identities under a reserved all-zero publisher with revision 1. Their records use the same staged writes as downloads. Only the native launcher supplies these identities. Downloaded games still require independent receipts.
+
 Each publisher and game ID has one logical record. Keep saves across removal. Stage writes in `Saves/pending.tmp`, flush, close and verify before publication. Require confirmed absence before creating a file. A failed activation retries on the next verified launch.
 
 - **Scores and milestones** use a 160-byte CHS record with identity, revision, package digest, progress and CRC. Schema 1 stores a score. Schema 2 adds a monotonic 12-bit unlock above the low 20 score bits. If replacement fails with both files intact, move the previous record to a vacant `.undo` name. Publish and verify the staged bytes before retiring the rollback file. If interrupted with no active record, verify and restore the rollback on launch. Preserve a leftover rollback as a numbered backup before reusing its path.

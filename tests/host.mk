@@ -34,7 +34,7 @@ build/tide-sanitize build/hub-sanitize build/feed-sanitize build/state-sanitize:
 build/test-tide build/tide-sanitize: $(TIDE_SRC) tests/games/tide.c build/waves.inc $(HOST_DEPS)
 	$(CC) $(HOST_FLAGS) $(LUA_CFLAGS) $(filter %.c,$^) $(LUA_LIBS) -lm -o $@
 
-build/test-hub build/hub-sanitize: $(HUB_SRC) tests/games/hub.c tests/games/sprites.c tests/games/starter.h $(EMBEDDED) $(HOST_DEPS)
+build/test-hub build/hub-sanitize: $(HUB_SRC) tests/games/hub.c tests/games/sprites.c tests/games/starter.h tests/games/endurance.h $(EMBEDDED) $(HOST_DEPS)
 	$(CC) $(HOST_FLAGS) $(LUA_CFLAGS) $(filter %.c,$^) $(LUA_LIBS) -lm -o $@
 
 build/test-state build/state-sanitize: tests/saves/state.c src/save.c $(HOST_DEPS)

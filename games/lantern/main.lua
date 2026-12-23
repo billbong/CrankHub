@@ -50,6 +50,8 @@ local tx,ty,aim={280,600,168},{88,328,328},{90,225,355}
 local sx,sy={392,680,392},{152,200,264}
 local x,y,stage,cargo,heading,tick,score=56,88,1,0,90,0,0
 local near,aligned,notice=false,false,0
+local wind,cool,wake,flare,fx,fy=0,0,0,0,0,0
+
 
 local function clear(u,v)
     local n=tileat(map,u,v)
@@ -61,6 +63,10 @@ end
 local function aboard(i)
     return (cargo & (1 << (i-1)))~=0
 end
+local function sail(dx,dy)
+    if afloat(x+2*dx,y) then x=x+2*dx end
+    if afloat(x,y+2*dy) then y=y+2*dy end
+end
 local function update(angle,pressed,dx,dy)
     if tick==0 and memory(3)>0 and memory(3)<=3 and memory(4)>=0 and memory(4)<8 then
         local u,v=memory(1),memory(2)
@@ -70,13 +76,25 @@ local function update(angle,pressed,dx,dy)
     end
     tick,heading=tick+1,angle
     if notice>0 then notice=notice-1 end
-    if afloat(x+2*dx,y) then x=x+2*dx end
-    if afloat(x,y+2*dy) then y=y+2*dy end
     local sound=0
+    if cool>0 then cool=cool-1 end
+    if flare>0 then flare=flare-1 end
+    if dx~=0 or dy~=0 then
+        wake=20
+        if pressed and not near and cool==0 then
+            wind,cool,sound,pressed=24,105,4,false
+        end
+    elseif wake>0 then wake=wake-1 end
+    sail(dx,dy)
+    if wind>0 then
+        sail(dx,dy)
+        wind=wind-1
+    end
     for i=1,3 do
         if not aboard(i) and hitcircles(x,y,6,sx[i],sy[i],6) then
             cargo=cargo | (1 << (i-1))
             sound=2
+            fx,fy,flare=x,y,32
         end
     end
     near=hitcircles(x,y,6,tx[stage],ty[stage],20)
@@ -84,6 +102,7 @@ local function update(angle,pressed,dx,dy)
     aligned=error>=-12 and error<=12
     if pressed then
         if near and aligned then
+            fx,fy,flare=tx[stage],ty[stage],32
             milestone(stage)
             stage,near,sound,notice=stage+1,false,3,0
         else
@@ -110,6 +129,8 @@ local function draw()
         if i==stage then ring(u,v,20+(tick//10)%3,1) end
         blit(tower,u-7,v-16)
         if i<stage then
+            local ax,ay=polar((tick*2+i*120)%360,62)
+            line(u,v-11,u+ax-200,v+ay-131,1)
             disc(u,v-11,3,1)
             line(u-10,v-11,u-23,v-16,1)
             line(u+10,v-11,u+23,v-16,1)
@@ -122,6 +143,12 @@ local function draw()
         end
     end
     local u,v=x-ox,y-oy
+    if flare>0 then
+        ring(fx-ox,fy-oy,36-flare,1)
+        ring(fx-ox,fy-oy,44-flare,1)
+    end
+    if wake>0 then ring(u,v,10+(tick%15),1) end
+    if wind>0 then ring(u,v,17+(tick%15),1) end
     local a,b=polar(heading,34)
     line(u,v,u+a-200,v+b-120,1)
     disc(u+a-200,v+b-120,2,1)
@@ -148,13 +175,17 @@ local function draw()
     end
     rect(257+x*132//768,3+y*23//448,3,3,1)
     rect(0,211,400,29,0)
+    rect(275,219,104,10,1)
+    rect(276,220,102,8,0)
+    rect(277,221,100*(105-cool)//105,6,1)
     line(0,211,399,211,1)
     if near then
+        rect(272,215,124,20,0)
         label(12,219,aligned and "A  LIGHT LAMP" or "CRANK TO RING",2)
         digits(199,219,heading%360,3,2)
         label(246,219,"/",2)
         digits(269,219,aim[stage],3,2)
-    elseif notice>0 then label(14,220,"SAIL INSIDE THE FLASHING RING",1)
-    else label(14,220,"D PAD  SAIL TO RING     +100  SALVAGE",1) end
+    elseif notice>0 then label(14,220,"SAIL TO THE BEACON",1)
+    else label(14,220,"D PAD SAIL   A + MOVE  GUST   +100 CARGO",1) end
 end
 return update,draw

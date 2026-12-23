@@ -10,10 +10,13 @@ module = root / "build/module"
 hub = root / "device/CrankHub.pdx/pdex.so"
 feed = Path(argv[1] if len(argv) > 1 else "feed").resolve()
 index = (feed / "runtime.txt").read_bytes()
-sky, sun, ric = ("skywire-1.crank", "sungrid-1.crank", "ricochet-1.crank")
+sky, sun, ric = (next(feed.glob(game+"-*.crank.txt")).stem for game in ("skywire","sungrid","ricochet"))
 games = {name: b64decode((feed / (name + ".txt")).read_bytes()) for name in (sky, sun, ric)}
 
-for sky_receipt in (None, index, (root / "feed/dev-1.txt").read_bytes()):
+proofs = [None, index]
+if sky=="skywire-1.crank":
+    proofs.append((root / "feed/dev-1.txt").read_bytes())
+for sky_receipt in proofs:
     with TemporaryDirectory() as tmp:
         storage = Path(tmp)
         carts = storage / "Cartridges"
@@ -35,7 +38,7 @@ for sky_receipt in (None, index, (root / "feed/dev-1.txt").read_bytes()):
         (evidence / ric).write_bytes(index)
         if sky_receipt:
             (evidence / sky).write_bytes(sky_receipt)
-        replay("--library", "refill", feed, "-")
+        replay("--library", "refill", feed, sky)
         assert {p.name: p.read_bytes() for p in carts.iterdir()} == {sky: games[sky], sun: games[sun]}
         assert {p.name: p.read_bytes() for p in evidence.iterdir()} == {
             sky: sky_receipt or index, sun: index, ric: index

@@ -56,7 +56,7 @@ int main(int argc,char **argv) {
     int sail=argc==2 && !strcmp(argv[1],"lantern");
     int locks=argc==2 && !strcmp(argv[1],"lockmere");
     assert(locks || sail || (argc==2 && !strcmp(argv[1],"undertow")));
-    const char *file=locks ? "lockmere-1.crank" : sail ? "lantern-1.crank" : "undertow-2.crank";
+    const char *file=locks ? "lockmere-2.crank" : sail ? "lantern-2.crank" : "undertow-3.crank";
     char path[64];
     snprintf(path,sizeof path,"build/%s",file);
     static uint8_t bytes[PACKAGE_LIMIT+1],pixels[PIXELS_BYTES];

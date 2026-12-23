@@ -27,7 +27,7 @@ with TemporaryDirectory() as tmp:
     def play(case, folder=store, catalog="-", name="-"):
         run([root/"build/module","--library",hub,"lock-"+case,catalog,name],cwd=folder,check=True)
 
-    play("first",store,source,"lockmere-1.crank")
+    play("first",store,source,"lockmere-2.crank")
     a, = (store/"Saves").glob("*.sav.a")
     b = a.with_suffix(".b")
     def words(path):
@@ -63,7 +63,7 @@ with TemporaryDirectory() as tmp:
     assert words(record)==(2,56,152,19)
     lua.write_text(original)
     meta=project/"game.json"
-    meta.write_text(json.dumps({**json.loads(meta.read_text()),"revision":2}))
+    meta.write_text(json.dumps({**json.loads(meta.read_text()),"revision":3}))
     name,data=cartridge.build(project)
     new=work/"new"
     new.mkdir()

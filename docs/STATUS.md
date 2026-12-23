@@ -1,11 +1,9 @@
 # Handoff
 
-**Hub** · [CrankHub 0.24.0, build 30](https://github.com/billbong/CrankHub/releases/tag/v0.24.0). [Lockmere](GAME_DEVELOPMENT.md#lockmere) is the eighth [GitHub download](https://github.com/billbong/CrankHub/tree/catalog/feed). Runtime 5 adds optional [save migration](GAME_DEVELOPMENT.md#controlled-migration). Existing games retain their formats.
+**Hub** · [CrankHub 0.25.0, build 31](https://github.com/billbong/CrankHub/releases/tag/v0.25.0). Both built-ins now save records and continue past their previous endings. All eight [catalog games](https://github.com/billbong/CrankHub/tree/catalog/feed) have updates with unchanged runtime requirements. See the [controls](../README.md#start-playing).
 
-**Evidence** · The [replay](../tests/catalog/lockmere.py) installs through GitHub Downloads, resumes offline on both sides of the crossing, scores 1,000 and verifies a simulated upgrade against a byte-identical backup. The [Raydash regression](../tests/catalog/after_raydash.py) starts with seven games and installs the remaining three on a guarded 16 KiB Linux update stack.
+**Evidence** · [Endurance runs](../tests/games/endurance.h) cover 108 gates, three decks, 36 mine passes, Drift, Eclipse, mirrored dashes and sailing gusts. [Built-in records](../tests/games/builtins.py) survive a cold restart. [Lockmere](../tests/sdk/lockmere.inc) reaches 1,400 on both hosts. Guarded SDK replays include the [Raydash download sequence](../tests/catalog/after_raydash.py).
 
 ## Next task
 
-Start with [Ricochet and Skywire](ROADMAP.md#next). Make successful runs continue and reward mastery. Follow with the built-in pair, then interleave [library upgrades](ROADMAP.md#library-upgrades) and new games.
-
-[Retest on device](ROADMAP.md#open-work) when possible. The restart at Getting Catalog on OS 3.1.2 remains unconfirmed on hardware after the 0.23.2 network changes.
+Choose the [next original game](ROADMAP.md#next) and keep improving the existing library. [Retest on device](ROADMAP.md#open-work) when possible. The restart at Getting Catalog on OS 3.1.2 remains unconfirmed on hardware after the 0.23.2 network changes.

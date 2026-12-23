@@ -52,6 +52,11 @@ static int spawn_group(Tide *g) {
     if (!wave_next(&g->script,g->wave,g->age,g->event++,rule)) return 0;
     int type = rule[0];
     g->spawn = rule[2];
+    if (g->voyage>1 && type!=4) {
+        int pressure=g->voyage<6 ? g->voyage-1 : 5;
+        g->spawn-=g->spawn*pressure/22;
+        if (type==1 && g->event%4==2) type=2;
+    }
     float angle = (float)random_below(g,360);
     for (int n = 0; n < rule[1]; n++, angle += rule[3]) {
         Point dir = bearing(angle);
@@ -91,6 +96,7 @@ static void hit(Tide *g, Fish *f, int power) {
     g->chain = 70;
     if (g->combo < 8) g->combo++;
     g->score += (f->type == 4 ? 500 : f->type == 3 ? 50 : 10) * g->combo;
+    if (g->score>999999) g->score=999999;
     spray(g,f->pos,10);
     if (f->type == 4) {
         g->scene = WON;
@@ -113,8 +119,12 @@ static void foe_tick(Tide *g, Fish *f) {
         f->pos.x = 200 + 113*sinf(age*0.022f);
         f->pos.y = age < 85 ? age-18 : 67 + 18*sinf((age-85)*0.035f);
         if (age >= 85 && age % (f->hp < 45 ? 54 : 76) == 0) {
-            for (int a = 0; a < 360; a += 30) shot(g,f->pos,bearing(a+age),1);
+            for (int a = 0; a < 360; a += 30) shot(g,f->pos,bearing(a+age*(g->voyage%2 ? 1 : -1)),1);
             shot(g,f->pos,dir,1);
+            if (g->voyage>1) {
+                shot(g,f->pos,bearing(age*3+12),1);
+                shot(g,f->pos,bearing(age*3-12),1);
+            }
         }
     } else if (f->type == 3) {
         float d = distance2(f->pos,g->player);
@@ -169,7 +179,7 @@ int tide_start(Tide *g, unsigned seed) {
     g->player = (Point){200,130};
     g->aim = (Point){0,-1};
     g->seed = seed;
-    g->wave = g->damage = 1;
+    g->voyage = g->wave = g->damage = 1;
     g->grace = 45;
     return wave_start(&g->script);
 }
@@ -199,6 +209,24 @@ void tide_refit(Tide *g, int right) {
     g->cue = REPAIR;
 }
 
+// A separate manual broadside. Kills still build the automatic defensive pulse.
+void tide_salvo(Tide *g) {
+    if (g->scene!=SAIL || g->salvo) return;
+    g->salvo=175;
+}
+
+void tide_continue(Tide *g) {
+    if (g->scene!=WON) return;
+    // Keep the live Lua allocator in place. Each voyage drafts new refits.
+    g->voyage++;
+    g->wave=0;
+    g->scene=REFIT;
+    g->salvo=g->rapid=g->spread=g->combo=g->chain=g->charge=g->boss_hp=0;
+    g->damage=1;
+    g->health=HULL;
+    tide_refit(g,0);
+}
+
 void tide_tick(Tide *g, int dx, int dy, float angle) {
     if (g->scene != SAIL) return;
     g->cue = SILENT;
@@ -208,6 +236,13 @@ void tide_tick(Tide *g, int dx, int dy, float angle) {
     g->player.x = fminf(390,fmaxf(10,g->player.x+dx*speed));
     g->player.y = fminf(230,fmaxf(29,g->player.y+dy*speed));
     g->aim = bearing(angle);
+    if (g->salvo) {
+        if (g->salvo>=165 && (175-g->salvo)%5==0) {
+            for (int i=-2;i<=2;i++) shot(g,g->player,bearing(angle+i*12),0);
+            cue(g,BURST);
+        }
+        g->salvo--;
+    }
     if (g->reload <= 0) {
         shot(g,g->player,g->aim,0);
         if (g->spread) {

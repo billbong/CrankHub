@@ -43,7 +43,7 @@ make local-game GAME=relay
 make check-relay
 ```
 
-Look in `build/local/relay/` for `relay-3.crank`, `Relay.pdx` and the test ZIP. Both hosts use the same cartridge bytes. Local PDX identities are for testing only. Use `make game GAME=skywire` for the registered showcase workflow. See [publication](DEVELOPMENT.md#publication) for distribution.
+Look in `build/local/relay/` for `relay-4.crank`, `Relay.pdx` and the test ZIP. Both hosts use the same cartridge bytes. Local PDX identities are for testing only. Use `make game GAME=skywire` for the registered showcase workflow. See [publication](DEVELOPMENT.md#publication) for distribution.
 
 ## Replay
 
@@ -71,7 +71,7 @@ Each of 1–8 steps specifies `ticks:degrees:buttons`. Hold 1–150 ticks at 0�
 
 [Relay](../games/relay/main.lua) is a runtime 1 game in GitHub Downloads. AIM shows the target and NOW shows the current crank bearing. Hold the arc for 20 ticks, then press A for 100 points per station. An early tap keeps the hold. Leaving the arc clears it. Tune BUOY at 90° ±18°, SHIP at 225° ±12° and BASE at 0° ±7°. All edges count, including 353° and 7° across north.
 
-Up at BUOY jumps to the highest unlocked station with zero points. A dash marks a skipped station and a filled light marks a lock this run. The verified Hub installation remembers unlocks and the best score. Run `make check-relay` for both hosts and `make check-capacity` for installation and offline resume through the Hub.
+Down at BUOY starts Drift. Each moving lock pays 150 plus five per centered tick up to 250. Up at BUOY jumps to the highest unlocked station with zero points. A dash marks a skipped station and a filled light marks a lock this run. The verified Hub installation remembers unlocks and the best score. Run `make check-relay` for both hosts and `make check-capacity` for installation and offline resume through the Hub.
 
 ## Lua API
 
@@ -102,11 +102,11 @@ blit(spark, 42, 10)
 
 [Raydash](../games/raydash/main.lua) requires `"runtime": 3` and Hub 0.22 or newer. During update, `sweepcircle(x0,y0,x1,y1,r,cx,cy,cr)` tests a circle moving between two centres against a fixed circle. Endpoints, tangency and zero travel count. The same coordinate limits and shared 256-query budget apply. The test uses integer projection and squared cross products. It returns a boolean with no impact time or ordering.
 
-Aim with the crank. A jumps up to 100 pixels along the dotted line. A mine anywhere on the line resets that map. Collect every star before running out of charge. Each star scores 100 points, plus 50 for each extra star in one dash and 50 for each unused charge on completion. Clearing maps one through five advances the milestone. Up before the first dash resumes the next unlocked map with zero points. Try `make preview-local GAME=raydash STEPS='1:270:A 44:90:- 1:90:A'` for a mine hit followed by a two-star chain.
+Down before the first dash mirrors the maps and adds 100 per clear. Aim with the crank. A jumps up to 100 pixels along the dotted line. A mine anywhere on the line resets that map. Collect every star before running out of charge. Each star scores 100 points, plus 50 for each extra star in one dash and 50 for each unused charge on completion. Clearing maps one through five advances the milestone. Up before the first dash resumes the next unlocked map with zero points. Try `make preview-local GAME=raydash STEPS='1:270:A 44:90:- 1:90:A'` for a mine hit followed by a two-star chain.
 
 ### Undertow replay
 
-Run `make check-undertow` with the SDK to build both outputs under `build/local/undertow/` and replay them. Install Undertow through GitHub in the Hub. Crank past 12 gates in Shelf, Rift and Abyss. The mines drift in Rift and the current speeds up in Abyss. Each gate is worth 100 points. Skim a live mine for 50 extra. A spends a pulse to clear the current mine. Two skims recharge it. Up at the start resumes the deepest unlocked area with zero points. A retries after a hit. B returns to the Hub or pauses active standalone play.
+Run `make check-undertow` with the SDK to build both outputs under `build/local/undertow/` and replay them. Install Undertow through GitHub in the Hub. Hold Down during the first approach for repeated mirrored laps at high speed after the first dive. In standard play, crank past 12 gates in Shelf, Rift and Abyss. The mines drift in Rift and the current speeds up in Abyss. Each gate is worth 100 points. Skim a live mine for 50 extra. A spends a pulse to clear the current mine. Two skims recharge it. Up at the start resumes the deepest unlocked area with zero points. A retries after a hit. B returns to the Hub or pauses active standalone play.
 
 For the first gate, compare `make preview-local GAME=undertow STEPS='95:103:- 1:103:-'` with `make preview-local GAME=undertow STEPS='96:104:- 6:104:-'`. The first run hits a mine on tick 96. The second clears it by one pixel and awards 150 points on tick 102. Run `make -C crankbench undertow-budget` for six Linux host timings after warm-up, excluding the result overlay, SDK and display transfer.
 
@@ -136,7 +136,7 @@ The Hub verifies the old receipt and backup before conversion. Missing rules, a 
 
 ## Lockmere
 
-[Lockmere](../games/lockmere/main.lua) stores x, y, area and six flags for the key, two locks, pearl and two seals. Walk northeast to K. Turn to 090° at the east lock and tap A. Use A at > to enter the vault. Open the southeast lock at 180°, collect P, then return through < and press A at W. Each + hides a seal activated with A. Collect both for 1,000 points. Finishing clears the run and keeps the record.
+[Lockmere](../games/lockmere/main.lua) stores x, y, area and seven flags for the key, two locks, pearl, two seals and crown. Walk northeast to K. Turn to 090° at the east lock and tap A. Use A at > to enter the vault. Open the southeast lock at 180°, collect P, then return through < and press A at W. Each + hides a seal activated with A. Collect both for 1,000 points on the regular route. Open G with both seals and cross the gallery for a 400-point crown. Contact with a guard returns you to the gallery door. Finishing clears the run and keeps the record.
 
 Run `make check-lockmere` for standalone and Hub play. Run `make check-library` for installation and offline resumes at both crossings.
 

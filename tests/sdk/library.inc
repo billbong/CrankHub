@@ -37,6 +37,7 @@ static void probe_info(int id,int rev) {
 }
 
 static void refill(void) {
+    int updated=!strcmp(game,"skywire-2.crank");
     const char *titles[]={"SUNGRID","SKYWIRE","RICOCHET"};
     tap(kButtonLeft);
     game_list();
@@ -53,21 +54,22 @@ static void refill(void) {
     expect_prompt(-1,208,"32768 KIB FREE",1);
     tap(kButtonB);
     for (int sun=0;sun<=1;sun++) {
-        game=sun ? "sungrid-1.crank" : "skywire-1.crank";
+        game=updated ? (sun ? "sungrid-2.crank" : "skywire-2.crank") :
+                       (sun ? "sungrid-1.crank" : "skywire-1.crank");
         tap(kButtonUp);
         tap(kButtonA);
         for (int i=0;i<20;i++) tap(0);
         if (sun) tap(kButtonDown); // First missing game is now Ricochet.
         tap(kButtonA);
-        for (int i=0;i<50;i++) tap(0);
+        for (int i=0;i<160;i++) tap(0);
         assert(!active && opens==2+2*sun);
         show_details();
         expect_prompt(158,51,titles[1-sun],3);
         close_details();
     }
     tap(kButtonB);
-    expect_prompt(-1,195,"GAMES 6 KIB / 32 MIB    SLOTS 2 / 20",1);
-    expect_prompt(-1,208,"32761 KIB FREE",1);
+    expect_prompt(-1,195,updated ? "GAMES 8 KIB / 32 MIB    SLOTS 2 / 20" : "GAMES 6 KIB / 32 MIB    SLOTS 2 / 20",1);
+    expect_prompt(-1,208,updated ? "32759 KIB FREE" : "32761 KIB FREE",1);
 }
 
 static void ocean_replay(int resume) {
@@ -92,7 +94,7 @@ static void ocean_replay(int resume) {
     }
     tap(kButtonLeft);
     show_details();
-    expect_prompt(-1,138,"SAVE R0002",2);
+    expect_prompt(-1,138,"SAVE R0003",2);
     expect_prompt(-1,165,"BEST 001800    MILESTONE 2",1);
     assert(!renames && save_reads==1);
     close_details();
@@ -130,7 +132,7 @@ static void install_row(int row) {
     for (int i=0;i<20;i++) tap(0);
     for (int i=0;i<row;i++) tap(kButtonDown);
     tap(kButtonA);
-    for (int i=0;i<50;i++) tap(0);
+    for (int i=0;i<160;i++) tap(0);
     assert(!active);
 }
 
@@ -138,7 +140,7 @@ static void ray_record(void) {
     int before=renames;
     show_details();
     expect_prompt(158,51,"RAYDASH",3);
-    expect_prompt(-1,138,"SAVE R0001",2);
+    expect_prompt(-1,138,"SAVE R0002",2);
     expect_prompt(-1,165,"BEST 003200    MILESTONE 5",1);
     assert(renames==before);
 }
@@ -167,6 +169,74 @@ static void local_picker(PlaydateAPI *api) {
 }
 
 static void library_steps(PlaydateAPI *api) {
+    if (!strcmp(library_case,"replace-all")) {
+        limited=1;
+        install_row(0);
+        assert(opens==2 && !handles);
+        tap(kButtonA);
+        assert(live);
+        if (!strncmp(game,"raydash-",8)) constellations(0);
+        else if (!strncmp(game,"lockmere-",9)) {
+            if (!strcmp(game,"lockmere-1.crank")) first_lock();
+            else {
+                tap(0);
+                expect_prompt(10,5,"VAULT",2);
+                second_lock();
+                well();
+            }
+        } else for (int i=0;i<12;i++) tap(0);
+        tap(kButtonB);
+        assert(!live);
+        return;
+    }
+    if (!strcmp(library_case,"replace-offline")) {
+        limited=1;
+        assert(opened==8);
+        for (int i=0;i<8;i++) {
+            tap(kButtonLeft);
+            tap(kButtonA);
+            assert(live);
+            for (int j=0;j<20;j++) tap(0);
+            tap(kButtonB);
+        }
+        assert(!opens);
+        return;
+    }
+    if (!strncmp(library_case,"builtin-",8)) {
+        limited=1;
+        int fresh=!strcmp(library_case,"builtin-play");
+        tap(kButtonRight);
+        now=980;
+        tap(kButtonA);
+        if (fresh) {
+            unsigned seed=(1000u*1664525u+1013904223u)&0x7fffffffu;
+            degrees=(55+(seed>>8)%250)%360;
+            held=kButtonUp;
+            for (int i=0;i<84;i++) tap(0);
+            held=0;
+            expect_prompt(318,26,"000070",2);
+        }
+        docked=1;
+        tap(0);
+        expect_prompt(198,133,"000070",1);
+        tap(kButtonB);
+        docked=0;
+        tap(kButtonLeft);
+        now=980;
+        tap(kButtonA);
+        if (fresh) {
+            for (int i=0;i<300;i++) {
+                degrees=(i*5)%360;
+                tap(i==0 || i==180 ? kButtonA : 0);
+            }
+        }
+        docked=1;
+        tap(0);
+        expect_prompt(166,121,"BEST",1);
+        tap(kButtonB);
+        assert(!opens);
+        return;
+    }
     if (!strncmp(library_case,"lock-",5)) {
         limited=1;
         int first=!strcmp(library_case,"lock-first");
@@ -223,9 +293,9 @@ static void library_steps(PlaydateAPI *api) {
         }
         if (first) {
             install_row(0); // First missing entry, Lantern.
-            game="relay-3.crank";
+            game="relay-4.crank";
             install_row(0); // Now Relay on the second page.
-            game="lockmere-1.crank";
+            game="lockmere-2.crank";
             install_row(0);
             assert(opens==10);
         }
@@ -262,7 +332,7 @@ static void library_steps(PlaydateAPI *api) {
                 tap(kButtonLeft);
                 show_details();
                 expect_prompt(158,51,"LANTERN",3);
-                expect_prompt(-1,138,"SAVE R0001  FORMAT 1",2);
+                expect_prompt(-1,138,"SAVE R0002  FORMAT 1",2);
                 expect_prompt(-1,165,"BEST 000700    MILESTONE 2",1);
                 close_details();
                 tap(kButtonRight);
@@ -282,7 +352,7 @@ static void library_steps(PlaydateAPI *api) {
     if (!strcmp(library_case,"relay-offline")) {
         tap(kButtonLeft);
         show_details();
-        expect_prompt(-1,138,"SAVE R0003",2);
+        expect_prompt(-1,138,"SAVE R0004",2);
         expect_prompt(-1,165,"BEST 000300    MILESTONE 2",1);
         close_details();
         tap(kButtonA);

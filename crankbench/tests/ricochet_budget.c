@@ -77,11 +77,11 @@ int main(int argc,char **argv) {
     if (argc!=1) return 2;
     static uint8_t bytes[PACKAGE_LIMIT+1];
     Package package;
-    FILE *file=fopen("build/ricochet-1.crank","rb");
+    FILE *file=fopen("build/ricochet-2.crank","rb");
     if (!file) return 1;
     size_t size=fread(bytes,1,sizeof bytes,file);
     int complete=feof(file) && !ferror(file);
-    if (fclose(file) || !complete || !package_parse(&package,bytes,size,"ricochet-1.crank")) return 1;
+    if (fclose(file) || !complete || !package_parse(&package,bytes,size,"ricochet-2.crank")) return 1;
     puts("host_ricochet_synthetic_run,frames,p50_us,p95_us,p99_us,max_us,over_50hz_budget,over_30hz_budget");
     for (int run=0;run<=RUNS;run++) if (!replay(&package,run)) return 1;
     return 0;

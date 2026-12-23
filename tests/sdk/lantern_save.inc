@@ -5,7 +5,7 @@ static void lantern_save(void) {
         harbor();
         tap(kButtonB);
         show_details();
-        expect_prompt(-1,138,"SAVE R0001  FORMAT 1",2);
+        expect_prompt(-1,138,"SAVE R0002  FORMAT 1",2);
         expect_prompt(-1,165,"BEST 000400    MILESTONE 1",1);
         tap(kButtonA);
         tap(kButtonRight);
@@ -31,7 +31,7 @@ static void lantern_save(void) {
         expect_prompt(188,8,"0000",2);
         tap(kButtonB);
         show_details();
-        expect_prompt(-1,138,"SAVE R0002  FORMAT 2",2);
+        expect_prompt(-1,138,"SAVE R0003  FORMAT 2",2);
         expect_prompt(-1,165,"BEST 000700    MILESTONE 2",1);
         return;
     } else if (!strcmp(library_case,"lamp-repair")) {

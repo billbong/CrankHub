@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 root = Path.cwd()
 hub = Path(argv[1]).resolve() if len(argv)>1 else root / "device/CrankHub.pdx/pdex.so"
 feed = Path(argv[2]).resolve() if len(argv)>2 else root / "feed"
-name = "skywire-1.crank"
+name = next(feed.glob("skywire-*.crank.txt")).stem
 package = b64decode((feed / (name + ".txt")).read_bytes())
 index = (feed / "runtime.txt").read_bytes()
 failures = []

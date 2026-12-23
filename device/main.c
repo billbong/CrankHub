@@ -186,6 +186,22 @@ static struct {
 static void bind_progress(void) {
     progress.pending=0;
     int index=arcade.selected-GAME_COUNT;
+    if (index<0) {
+        // Stable score identities for built-ins. Never interpret Tide as Lua data.
+        if (!pd->file || !pd->file->stat) return;
+        memset(progress.build.publisher,'0',sizeof progress.build.publisher);
+        strcpy(progress.build.id,session.id==BLACKTIDE ? "blacktide" : "moonshift");
+        progress.build.revision=1;
+        const SaveFiles *disk=pd_save_files(pd->file);
+        SaveResult status=disk ? save_activate(disk,&progress.build,&progress.best,
+                                               &progress.milestone) : SAVE_ERROR;
+        if (status==SAVE_ERROR) { progress.warning=150; return; }
+        progress.files=disk;
+        progress.peak=progress.best;
+        progress.create=status==SAVE_MISSING;
+        progress.recovered=status==SAVE_RECOVERED ? 150 : 0;
+        return;
+    }
     int unavailable;
     const SaveFiles *fs=pd_save_official(pd->file,&progress.build,
         cart_path(index)+PREFIX,bytes,HEADER_BYTES+STAMP_BYTES+loaded.length+4,&unavailable);
@@ -215,12 +231,12 @@ static void bind_progress(void) {
 
 static void checkpoint(void) {
     if (!progress.files) return;
-    unsigned milestone=session.game.lua.milestone;
-    const GameMemory *memory=&session.game.lua.memory;
+    unsigned milestone=session.package ? session.game.lua.milestone : 0;
+    const GameMemory *memory=session.package ? &session.game.lua.memory : NULL;
     if (progress.peak<=progress.best && milestone<=progress.milestone &&
-        !memcmp(memory->words,progress.state.memory.words,sizeof memory->words)) return;
+        (!memory || !memcmp(memory->words,progress.state.memory.words,sizeof memory->words))) return;
     int ok;
-    if (memory->version) {
+    if (memory && memory->version) {
         SaveState next={*memory,progress.peak,milestone,progress.state.generation};
         ok=state_store(progress.files,&progress.build,&next);
         if (ok) progress.state=next;
@@ -240,7 +256,10 @@ static void checkpoint(void) {
 static int launch(unsigned seed) {
     memset(&progress,0,sizeof progress);
     int index=arcade.selected-GAME_COUNT;
-    if (index<0) return session_start(&session,(GameId)arcade.selected,seed);
+    if (index<0) {
+        progress.pending=session_start(&session,(GameId)arcade.selected,seed);
+        return progress.pending;
+    }
     if (index>=arcade.count || !read_package(cart_path(index))
         || loaded.cover.checksum!=arcade.covers[index].checksum) return 0;
     progress.pending=session_package(&session,&loaded,seed);
@@ -353,11 +372,12 @@ static int update(void *ud) {
             if (progress.files) {
                 if ((unsigned)session.score>progress.peak) progress.peak=session.score;
                 if ((previous==SAIL && session.phase!=SAIL) ||
-                    (session.game.lua.memory.version && in.docked && !progress.docked)) checkpoint();
+                    ((!session.package || session.game.lua.memory.version) && in.docked && !progress.docked)) checkpoint();
                 progress.docked=in.docked;
                 if (session.phase==SAIL && in.docked) {
-                    text(166,133,"BEST",1,1);
-                    number(198,133,progress.best,6,1,1);
+                    int y=session.id==BLACKTIDE ? 121 : 133;
+                    text(166,y,"BEST",1,1);
+                    number(198,y,progress.best,6,1,1);
                 }
             }
         }

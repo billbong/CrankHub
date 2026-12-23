@@ -124,7 +124,7 @@ static int reopen(Build *out,const char *name) {
 static void offline(int allowed) {
     Build old,other,next;
     assert(reopen(&old,"beacon-1.crank"));
-    assert(reopen(&other,"relay-3.crank"));
+    assert(reopen(&other,"relay-4.crank"));
     Save slots[]={{old,1,37},{other,1,200}};
     assert(visible(slots,2,&old)==slots && visible(slots,2,&other)==slots+1);
     const Build *candidate=reopen(&next,"beacon-2.crank") ? &next : NULL;
@@ -179,7 +179,7 @@ static SaveFiles files;
 static void persistent(const char *mode) {
     Build old={0},next={0},other={0};
     unsigned best=0;
-    assert(reopen(&old,"beacon-1.crank") && reopen(&other,"relay-3.crank"));
+    assert(reopen(&old,"beacon-1.crank") && reopen(&other,"relay-4.crank"));
     if (!strcmp(mode,"--seed")) {
         assert(save_score(&files,&old,12,1) && save_score(&files,&old,37,0));
         assert(save_score(&files,&other,200,1));
@@ -259,7 +259,7 @@ int main(int argc,char **argv) {
     assert(load("approved",approved,sizeof approved)==sizeof approved);
     Build v1={0},v2={0},other={0},conflict={0},unknown={0};
     assert(check_build(&v1,"original/index.txt","original/beacon-1.crank",1));
-    assert(check_build(&other,"original/index.txt","original/relay-3.crank",1));
+    assert(check_build(&other,"original/index.txt","original/relay-4.crank",1));
     assert(check_build(&v2,"update/index.txt","update/beacon-2.crank",1));
     assert(verify(&conflict,"conflict/index.txt","conflict/beacon-2.crank"));
     assert(!verify(&unknown,"different/index.txt","different/beacon-2.crank"));

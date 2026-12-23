@@ -37,6 +37,7 @@ static void direct_controls(void) {
 
 // Compare the checked cartridge in the hub with the opt-in direct-launch fixture.
 static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
+    showcase=1;
     enum { STEPS=600, RESULTS=STEPS+600, RETRY=RESULTS+1, FIRST=RETRY+102,
            VICTORY=RETRY+1916, LAST=VICTORY+1 };
     // Fixed crossing ticks and crank targets for seed 25020. Gate one uses
@@ -99,10 +100,10 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
                 if (i==VICTORY-1) expect_prompt(348,229,direct?"B PAUSE":"B HUB",1);
                 if (i==VICTORY) assert(notes==prior+1 && last_note.hz==1047);
                 if (i>=VICTORY) {
-                    expect_prompt(-1,78,"ALL CLEAR",3);
-                    expect_prompt(201,111,"002710",2);
+                    expect_prompt(144,33,"SECTOR CLEAR",1);
+                    expect_prompt(333,6,"002710",1);
                 }
-                if (i==RESULTS || i>=VICTORY) {
+                if (i==RESULTS) {
                     if (i==RESULTS) expect_prompt(-1,78,"SIGNAL LOST",3);
                     expect_prompt(-1,159,direct?"A   RETRY     B   HELP":"A   RETRY     B   HUB",1);
                 }
@@ -162,7 +163,7 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
         assert(changes==STEPS && notes>0 && live);
         matched_notes=recorded;
         if (direct) {
-            if (hub) tap(kButtonA); // Leave victory before exercising pause.
+            if (hub) tap(0); // Keep flying into sector two.
             direct_controls();
         }
         else {
@@ -200,8 +201,8 @@ static int skywire_replay(PlaydateAPI api,const char *hub,const char *module) {
         }
         // Streak awards 20..120 then caps at 120. All but gate one earn 50 extra.
         assert(states[VICTORY][TICK]==1916 && states[VICTORY][SCORE]==2710);
-        assert(!memcmp(states[VICTORY],states[LAST],sizeof states[0]));
-        printf("%d matching snapshots of %d Lua fields, loss at tick %lld, retry won 18/18 with 2710 points\n",
+        assert(states[LAST][TICK]==1917 && states[LAST][SCORE]==2710);
+        printf("%d matching snapshots of %d Lua fields, loss at tick %lld, retry continued after 18/18 with 2710 points\n",
                LAST+1,FIELDS,lost[TICK]);
     }
     printf("%d matching frames with verified prompts, %d matching playNote calls\n",STEPS+1,matched_notes);
@@ -268,6 +269,7 @@ static void ricochet_return(ReadField read,int catch_ball) {
 }
 
 static int ricochet_start(PlaydateAPI api,const char *module,int direct,int replay) {
+    showcase=1;
     mounted=direct ? 0 : RICOCHET_ONLY;
     if (direct) api.file=NULL;
     callback=NULL;

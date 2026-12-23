@@ -8,7 +8,7 @@
 #include <dlfcn.h>
 #include <dirent.h>
 #include <unistd.h>
-static int shorten,interrupt;
+static int shorten,interrupt,showcase;
 #include "save_pd_mock.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -80,14 +80,14 @@ static int list_games(const char *path,void (*found)(const char *,void *),void *
         while ((entry=readdir(dir))) if (entry->d_name[0]!='.') found(entry->d_name,ud);
         assert(!closedir(dir));
     } else if (axis_path) found(axis_name,ud);
-    else if (mounted==RICOCHET_ONLY) found("ricochet-1.crank",ud);
+    else if (mounted==RICOCHET_ONLY) found(showcase ? "ricochet-2.crank" : "ricochet-1.crank",ud);
     else if (mounted==TEMPO_ONLY) found("tempo-1.crank",ud);
     else if (mounted) {
-        found("skywire-1.crank",ud);
+        found(showcase ? "skywire-2.crank" : "skywire-1.crank",ud);
         found("notes.txt",ud);
         found("../fake-1.crank",ud);
         found("missing-1.crank",ud);
-        found("ricochet-1.crank",ud);
+        found(showcase ? "ricochet-2.crank" : "ricochet-1.crank",ud);
     }
     return 0;
 }
@@ -103,12 +103,16 @@ static SDFile *open_file(const char *file, FileOptions option) {
         assert(!usb && mounted);
         if (!strcmp(file,"Cartridges/missing-1.crank") || broken==1) return NULL;
         if (offline) {
-            assert(!strncmp(file,"Cartridges/lockmere-",20) || !strncmp(file,"Cartridges/lantern-",19) ||
-                   !strcmp(file,"Cartridges/raydash-1.crank") || !strcmp(file,"Cartridges/undertow-2.crank") ||
+            assert((library_case && !strncmp(library_case,"replace-",8) &&
+                    !strncmp(file,"Cartridges/",11)) ||
+                   !strncmp(file,"Cartridges/lockmere-",20) || !strncmp(file,"Cartridges/lantern-",19) ||
+                   !strcmp(file,"Cartridges/raydash-2.crank") || !strcmp(file,"Cartridges/undertow-3.crank") ||
                    !strncmp(file,"Cartridges/probe",16) || !strcmp(file,"Cartridges/sungrid-1.crank") ||
-                   !strcmp(file,"Cartridges/relay-3.crank") ||
+                   !strcmp(file,"Cartridges/relay-4.crank") ||
+                   !strcmp(file,"Cartridges/skywire-2.crank") ||
+                   !strcmp(file,"Cartridges/sungrid-2.crank") ||
+                   !strcmp(file,"Cartridges/ricochet-2.crank") ||
                    (relay_stage && !strncmp(file,"Cartridges/relay-",17)) ||
-                   (revision==2 && !strcmp(file,"Cartridges/ricochet-2.crank")) ||
                    !strcmp(file,"Cartridges/skywire-1.crank") ||
                    !strcmp(file,"Cartridges/ricochet-1.crank"));
             // Simulate a USB change after discovery, before confirmation.
@@ -120,6 +124,9 @@ static SDFile *open_file(const char *file, FileOptions option) {
         } else if (mounted==TEMPO_ONLY) {
             assert(!strcmp(file,"Cartridges/tempo-1.crank"));
             usb=fopen("build/tempo-1.crank","rb");
+        } else if (showcase) {
+            assert(!strcmp(file,"Cartridges/ricochet-2.crank") || !strcmp(file,"Cartridges/skywire-2.crank"));
+            usb=fopen(file[11]=='s' ? "build/skywire-2.crank" : "build/ricochet-2.crank","rb");
         } else if (mounted==RICOCHET_ONLY) {
             assert(!strcmp(file,"Cartridges/ricochet-1.crank"));
             usb=fopen("build/ricochet-1.crank","rb");

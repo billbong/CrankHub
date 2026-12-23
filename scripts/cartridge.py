@@ -78,7 +78,10 @@ def build(project, *, allow_shared=True):
 
 def products():
     for game in PROJECTS:
-        name, data = build(Path("games") / game)
+        # The LAN mirror and protocol replays use frozen revision-one bytes.
+        from base64 import b64decode
+        name = f"{game}-1.crank"
+        data = b64decode((Path("feed") / (name + ".txt")).read_bytes().strip(), validate=True)
         yield Path("build") / name, data
 
 

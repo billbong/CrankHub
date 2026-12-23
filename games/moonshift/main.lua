@@ -4,16 +4,24 @@ local rules = variant or {count=24, frames=84, stage=8, ramp=14, hull=3, bonus=1
 local tick, hull, score, chain = 0, rules.hull, 0, 0
 local round, age, direction, duration = 0, 0, 0, 0
 local shield, cooldown, pulse, burst, result = 0, 0, 0, 0, 0
-local ship = 0
+local ship,perfect,orbit=0,false,1
+local focus=false
 local function spawn()
     seed = (seed * 1664525 + 1013904223) & 0x7fffffff
     direction = (direction + 55 + (seed >> 8) % 250) % 360
     round, age = round + 1, 0
-    duration = rules.frames - (round-1)//rules.stage * rules.ramp
+    orbit=1+(round-1)//rules.count
+    duration = rules.frames - ((round-1)%rules.count)//rules.stage * rules.ramp
+    if orbit>1 then
+        duration=duration-12
+        if round%4==0 then duration=duration+10 end
+        if orbit%2==0 then direction=(360-direction)%360 end
+    end
 end
 spawn()
 
-local function update(angle, pressed)
+local function update(angle, pressed, dx, dy)
+    if not variant and round==1 and age<60 and dy==-1 then focus=true end
     ship = angle
     tick = tick + 1
     local cue = 0
@@ -30,18 +38,24 @@ local function update(angle, pressed)
     age = age + 1
     if age == duration then
         local d = (angle-direction+180)%360 - 180
-        local width = pulse > 0 and 64 or 24
+        local width = pulse>0 and 64 or focus and 12 or 24
         if d >= -width and d <= width then
             if chain < 8 then chain = chain + 1 end
             score = score + chain * 10
-            if d >= -6 and d <= 6 then score = score + rules.bonus end
+            perfect=d>=-6 and d<=6
+            if perfect then score=score+rules.bonus+(focus and 50 or 0) end
+            if score>999999 then score=999999 end
             cue, shield = 2, 1
         else
             hull, chain, cue, shield = hull-1, 0, 5, 0
         end
         burst = 11
         if hull == 0 then result = 1
-        elseif round == rules.count then result, cue = 2, 6 end
+        elseif variant and round==rules.count then result,cue=2,6
+        elseif round%rules.count==0 then
+            if hull<rules.hull then hull=hull+1 end
+            cooldown,cue=0,6
+        end
     end
     return result, cue, score
 end
@@ -60,6 +74,28 @@ local function draw()
         end
     end
     ring(200,120,100,1)
+    if not variant then
+        label(11,60,"ORBIT",1)
+        digits(49,60,orbit%1000,3,1)
+        if burst>0 and shield==1 then
+            label(315,143,round%24==0 and "ORBIT UP" or perfect and "PERFECT" or "CAUGHT",1)
+        end
+        local a,b=polar((tick*2)%360,49)
+        ring(a,b,3,1)
+        if orbit%2==0 then ring(200,120,30,1) end
+        if focus then
+            label(10,188,"FOCUS +50",1)
+            arc(direction,6,109,2)
+        elseif round==1 and age<60 then
+            label(10,188,"UP  FOCUS",1)
+        end
+        if chain>=3 then
+            for i=1,chain do
+                local u,v=polar((tick+45*i)%360,38)
+                disc(u,v,2,1)
+            end
+        end
+    end
     for i=0,345,15 do
         local x,y = polar(i,105)
         rect(x,y,2,2,1)
@@ -83,7 +119,7 @@ local function draw()
         spark(x,y,8)
         ring(x,y,4,1)
     end
-    local width = pulse>0 and 64 or 24
+    local width = pulse>0 and 64 or focus and 12 or 24
     arc(ship,width,98,5)
     local x,y = polar(ship,99)
     disc(x,y,8,0)
@@ -101,7 +137,7 @@ local function draw()
     label(318,12,"SCORE",1)
     digits(318,26,score,6,2)
     label(318,84,"STAR",1)
-    digits(318,98,round,2,2)
+    digits(318,98,(round-1)%rules.count+1,2,2)
     label(342,98,variant and "/12" or "/24",2)
     label(313,175,"A  BOOST",1)
     rect(313,190,72,8,1)

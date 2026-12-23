@@ -34,7 +34,7 @@ static int offline_rename(const char *from,const char *to) {
 }
 
 static SDFile *offline_open(const char *name,FileOptions mode) {
-    if (!strncmp(name,"Saves/",6)) assert(access("Evidence",F_OK)==0);
+    if (!strncmp(name,"Saves/",6) && !(library_case && !strncmp(library_case,"builtin-",8))) assert(access("Evidence",F_OK)==0);
     if (catalog_case && (!strcmp(name,"Cartridges/.crankhub.part") || !strcmp(name,"Evidence/.index.part")))
         return fopen(name,mode==kFileWrite ? "wb" : "rb");
     if (!strncmp(name,"Cartridges/",11)) return open_file(name,mode);
@@ -74,24 +74,29 @@ static int removals;
 static int offline_unlink(const char *path,int recursive) {
     assert(!recursive && !handles);
     if (library_case && strstr(path,".sav.undo")) return unlink(path);
+    if (library_case && !strncmp(library_case,"replace-",8)) {
+        assert(!strncmp(path,"Cartridges/",11) || !strncmp(path,"Saves/",6));
+        return unlink(path);
+    }
     if (library_case && !strncmp(library_case,"lock-",5)) {
-        assert(strstr(path,"-lockmere.sav.") || !strcmp(path,"Cartridges/lockmere-1.crank"));
+        assert(strstr(path,"-lockmere.sav.") || !strcmp(path,"Cartridges/lockmere-2.crank"));
         return unlink(path);
     }
     if (library_case && !strncmp(library_case,"lamp",4)) {
-        if (strcmp(path,"Cartridges/lantern-1.crank")==0) removals++;
+        if (strcmp(path,"Cartridges/lantern-2.crank")==0) removals++;
         else assert(strstr(path,"-lantern.sav.a") || strstr(path,"-lantern.sav.b"));
         return unlink(path);
     }
     if (library_case && !strcmp(library_case,"ray")) {
-        assert(!strcmp(path,"Cartridges/raydash-1.crank") && !removals++);
+        assert(!strcmp(path,"Cartridges/raydash-2.crank") && !removals++);
         return unlink(path);
     }
     if (library_case && !strcmp(library_case,"refill")) {
         static const char *paths[]={"Cartridges/sungrid-1.crank","Cartridges/skywire-1.crank",
-                                    "Cartridges/ricochet-1.crank"};
+                                    "Cartridges/ricochet-1.crank","Cartridges/sungrid-2.crank",
+                                    "Cartridges/skywire-2.crank","Cartridges/ricochet-2.crank"};
         if (strcmp(path,"Cartridges/.crankhub.part") && strcmp(path,"Evidence/.index.part")) {
-            assert(removals<3 && !strcmp(path,paths[removals]));
+            assert(removals<3 && !strcmp(path,paths[removals+(!strcmp(game,"skywire-2.crank") ? 3 : 0)]));
             removals++;
         }
         return unlink(path);
@@ -284,7 +289,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                 tap(kButtonB);
                 assert(opens==1 && !active);
             } else if (!strcmp(catalog_case,"public")) {
-                int sun=!strcmp(game,"sungrid-1.crank");
+                int sun=!strncmp(game,"sungrid-",8);
                 tap(kButtonDown); // Skywire -> Ricochet
                 if (sun) tap(kButtonDown);
                 tap(kButtonA);
@@ -342,7 +347,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
                 if (retry) expect_prompt(-1,153,"RETRY FROM THE START",1);
                 else expect_prompt(-1,201,"LOCAL R0001   REPLACE OLD COPIES / KEEP SAVE",1);
                 tap(kButtonA);
-                for (int i=0;i<30;i++) tap(0);
+                for (int i=0;i<80;i++) tap(0);
                 assert(opens==(retry ? 4 : 2) && !active);
                 show_details();
                 expect_prompt(215,99,"0002",1);
@@ -379,7 +384,7 @@ static int offline_replay(PlaydateAPI api,const char *module,int records) {
         tap(kButtonDown);
         expect_prompt(241,12,"LIBRARY",1);
         show_details();
-        for (int i=0;i<30;i++) tap(0);
+        for (int i=0;i<80;i++) tap(0);
         // Waking the device must disarm a pending removal.
         tap(kButtonA);
         tap(kButtonRight);

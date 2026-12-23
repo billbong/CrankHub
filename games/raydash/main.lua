@@ -26,6 +26,17 @@ local mine = sprite(13, 1,
 
 local stage, x, y, fuel, stars, mines, left
 local taken, trail = {}, {}
+local mirror,clock=false,0
+local danger,lit={},{}
+local function flip()
+    for i=1,#charts do
+        local c=charts[i]
+        c[1]=399-c[1]
+        for j=4,5 do
+            for k=1,#c[j],2 do c[j][k]=399-c[j][k] end
+        end
+    end
+end
 local score, bank, angle, wait, glow, resume, combo = 0, 0, 90, 0, 0, 0, 0
 local function enter(n)
     stage = n
@@ -49,6 +60,12 @@ end
 
 local function update(crank,pressed,dx,dy)
     angle = crank
+    clock=clock+1
+    if dy==1 and stage==1 and not mirror and wait==0 and fuel==2 then
+        mirror=true
+        flip()
+        enter(1)
+    end
     if wait > 0 then
         wait = wait - 1
         if wait == 0 then
@@ -61,7 +78,7 @@ local function update(crank,pressed,dx,dy)
         end
         return 0,0,score
     end
-    if stage == 1 and fuel == charts[1][3] then
+    if not mirror and stage == 1 and fuel == charts[1][3] then
         resume = milestone()
         if dy == -1 and resume > 0 and resume < #charts then
             enter(resume+1)
@@ -69,10 +86,12 @@ local function update(crank,pressed,dx,dy)
         end
     end
     if glow > 0 then glow = glow-1 end
-    if not pressed then return 0,0,score end
     local u,v = target()
+    for i=1,#mines,2 do danger[i]=sweepcircle(x,y,u,v,4,mines[i],mines[i+1],7) end
+    for i=1,#stars,2 do lit[i]=sweepcircle(x,y,u,v,4,stars[i],stars[i+1],6) end
+    if not pressed then return 0,0,score end
     for i=1,#mines,2 do
-        if sweepcircle(x,y,u,v,4,mines[i],mines[i+1],7) then
+        if danger[i] then
             wait,glow,combo = 42,0,-1
             score = bank
             return 0,5,score
@@ -80,7 +99,7 @@ local function update(crank,pressed,dx,dy)
     end
     combo = 0
     for i=1,#stars,2 do
-        if not taken[i] and sweepcircle(x,y,u,v,4,stars[i],stars[i+1],6) then
+        if not taken[i] and lit[i] then
             taken[i] = true
             left,combo = left-1,combo+1
         end
@@ -90,7 +109,7 @@ local function update(crank,pressed,dx,dy)
     x,y,fuel,glow = u,v,fuel-1,16
     if combo > 0 then score = score + 150*combo - 50 end
     if left == 0 then
-        score = score + 50*fuel
+        score = score + 50*fuel + (mirror and 100 or 0)
         bank,wait = score,32
         if stage < #charts then milestone(stage) end
         return 0,3,score
@@ -120,7 +139,9 @@ local function draw()
     blit(star,324,214)
     digits(345,212,left,1,2)
     label(362,216,"LEFT",1)
-    for i=1,62 do rect(12+i*103%375,36+i*i*43%162,1,1,1) end
+    for i=1,62 do rect(12+(i*103+clock//(3+i%5))%375,36+i*i*43%162,1,1,1) end
+    if mirror then label(302,12,"FLIP",1)
+    elseif stage==1 and fuel==2 then label(200,196,"DOWN  MIRROR MODE",1) end
 
     local a,b = x,y
     for i=2*(charts[stage][3]-fuel),2,-2 do
@@ -137,6 +158,22 @@ local function draw()
     if wait==0 then
         local u,v = target()
         for i=1,11 do rect(x+(u-x)*i//12,y+(v-y)*i//12,2,2,1) end
+        local hit=false
+        for i=1,#mines,2 do
+            if danger[i] then
+                hit=true
+                ring(mines[i],mines[i+1],10+(clock//6)%3,1)
+            end
+        end
+        if hit then
+            line(u-5,v-5,u+5,v+5,1) line(u-5,v+5,u+5,v-5,1)
+        else
+            for i=1,#stars,2 do
+                if not taken[i] and lit[i] then
+                    ring(stars[i],stars[i+1],9+(clock//5)%3,1)
+                end
+            end
+        end
         ring(u,v,6,1)
         disc(u,v,1,1)
     end

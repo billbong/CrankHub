@@ -36,7 +36,7 @@ static void prompts(int docked) {
     if (session.phase==SAIL && docked) box(36,166,328,7,0);
     if (session.phase==WON || session.phase==LOST) {
         box(36,174,328,7,0);
-        centered(174,"A   RETRY",1,1);
+        centered(174,session.phase==WON ? "A   NEXT VOYAGE" : "A   RETRY",1,1);
     }
 }
 #else

@@ -17,7 +17,7 @@ typedef struct {
     Scene scene;
     Cue cue;
     unsigned seed;
-    int wave, age, tick, spawn, event, health, reload, grace, charge, pulse;
+    int salvo, voyage, wave, age, tick, spawn, event, health, reload, grace, charge, pulse;
     int score, kills, combo, chain, rapid, spread, boss_hp, damage;
     Point player, aim;
     Fish fish[FISH];
@@ -27,6 +27,8 @@ typedef struct {
 } Tide;
 
 int tide_start(Tide *g, unsigned seed);
+void tide_salvo(Tide *g);
+void tide_continue(Tide *g);
 void tide_stop(Tide *g);
 void tide_tick(Tide *g, int dx, int dy, float angle);
 void tide_refit(Tide *g, int right);

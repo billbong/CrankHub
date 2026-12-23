@@ -73,6 +73,7 @@ local gate, zone, clock, score = 1, 1, 0, 0
 local x, y, danger, scroll = 360, 120, 120, 360
 local charge, pulse, skim, unlock = 2, 0, false, 0
 
+local deep,lap=false,0
 local function enter(nextGate)
     gate, clock, x, danger = nextGate, 0, 360, depths[nextGate]
     zone = 1 + (gate - 1) // 4
@@ -82,15 +83,16 @@ end
 local function update(angle, pressed, dx, dy)
     if gate == 1 and clock < 65 then
         unlock = milestone()
-        if dy == -1 and unlock > 0 and unlock <= 2 then enter(1 + unlock * 4) end
+        if dy==1 then deep=true end
+        if not deep and dy == -1 and unlock > 0 and unlock <= 2 then enter(1 + unlock * 4) end
     end
     local _, depth = polar(angle, 72)
-    local speed = zone == 3 and 4 or 3
+    local speed = (zone==3 or lap>0) and 4 or 3
     local crossing = 288 // speed
     y, clock, x = depth, clock + 1, x - speed
     scroll = scroll - speed
     local mid, gap = depths[gate], gaps[gate]
-    if zone > 1 then
+    if zone > 1 or lap>0 then
         local _, wave = polar(90 + (clock - crossing) * (zone + 1), 10)
         danger = mid + wave - 120
     end
@@ -106,11 +108,19 @@ local function update(angle, pressed, dx, dy)
     if x == 72 then skim = pulse == 0 and hitcircles(72, y, 8, x, danger, 12) end
     if clock == crossing + 6 then
         score = score + (skim and 150 or 100)
+        if score>999999 then score=999999 end
         if skim and charge < 2 then charge = charge + 1 end
         return 0, skim and 3 or 2, score
     end
     if x < -8 then
-        if gate == #depths then return 2, 6, score end
+        if gate==#depths then
+            if not deep then return 2,6,score end
+            lap=lap+1
+            for i=1,#depths do depths[i]=240-depths[i] end
+            charge=2
+            enter(1)
+            return 0,6,score
+        end
         if gate % 4 == 0 then milestone(zone) end
         enter(gate + 1)
     end
@@ -127,7 +137,8 @@ local function draw()
         rect(259 + i * 13, 8, 11, 14, 1)
         if charge < i then rect(261 + i * 13, 10, 7, 10, 0) end
     end
-    digits(342, 8, score, 4, 2)
+    if deep then digits(319,8,score,6,2)
+    else digits(342, 8, score, 4, 2) end
     rect(0, 30, 400, 2, 1)
     rect(0, 208, 400, 2, 1)
     for i = 1, 22 do
@@ -153,7 +164,19 @@ local function draw()
     elseif clock - pulse < 15 then
         ring(x, danger, 4 + (clock - pulse) * 2, 1)
     end
+    for i=0,6 do
+        local d=(clock*2+i*9)%64
+        ring(61-d,y-d//4+i%3*3,1+d//24,1)
+    end
+    if pulse==0 then
+        for u=100,x-16,12 do rect(u,danger,3,1,1) end
+    end
     blit(sub, 64, y - 8)
+    if deep then
+        rect(6,36,82,13,0) label(10,39,"DEEP",1) digits(45,39,lap%1000+1,4,1)
+    elseif gate==1 and clock<65 then
+        rect(6,36,110,13,0) label(10,39,"DOWN  ENDLESS",1)
+    end
     if x <= 54 and skim then label(100, 216, "CLOSE CALL +50", 2)
     elseif gate == 1 and clock < 65 and unlock > 0 and unlock <= 2 then
         label(36, 218, "UP TO RESUME AT " .. names[unlock + 1] .. "   /   SCORE STARTS AT ZERO", 1)

@@ -71,6 +71,17 @@ int main(int argc, char **argv) {
                    g.scene,g.wave,g.kills,g.score,g.script.peak);
         }
         assert(g.scene==WON);
+        int score=g.score;
+        tide_continue(&g);
+        assert(g.scene==SAIL && g.wave==1 && g.health==HULL && g.voyage==2);
+        assert(g.score==score && !g.spread && !g.rapid && g.damage==1);
+        tide_salvo(&g);
+        tide_tick(&g,0,0,0);
+        assert(g.salvo==174 && g.cue==BURST);
+        tide_salvo(&g);
+        assert(g.salvo==174);
+        for (int i=0;i<300;i++) tide_tick(&g,0,0,aim(&g));
+        assert(g.scene==SAIL && g.score>score);
         tide_stop(&g);
         assert(!g.script.live);
     }

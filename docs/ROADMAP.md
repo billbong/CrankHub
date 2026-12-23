@@ -2,26 +2,11 @@
 
 ## Next
 
-**First priority — replayable arcade classics.** Rework the first four games before expanding the lineup. Start with Ricochet and Skywire via the catalog, then bundle Moonshift and Blacktide in a Hub milestone. Preserve existing records and protect installed saves. Keep new scoring comparable or distinguish legacy results.
-
-| Game | Current stopping point | Proposed experience |
-| --- | --- | --- |
-| Ricochet | 24 bricks, every clear scores 2,400 | Carry lives into changing brick formations. Reward successive breaks before a paddle return. Make a bank shot sound and look different as the chain grows. |
-| Skywire | Gate 18 | Fly into a new skyline without losing the run. Alternate sweeping and precision routes with clear previews, centerline bonuses and recovery stretches. |
-| Moonshift | Round 24 | Flow between constellations with distinct rhythms. Telegraph turns, reward precise streaks and give players a reason to save their shield. |
-| Blacktide | Kraken defeated | Keep the victory moment. Offer another voyage with a refit choice, remixed waves and new boss patterns while carrying the score forward. |
-
-Test beyond multiple former endings, including a late-game start. Bound gate width, reaction time and encounter density. Check long runs against the 999,999 score limit, including display, saving and reloading. Prove a skilled run can beat an ordinary clear, a loss supports instant retry and the record survives an offline restart. Review action in motion and compare two runs for variety. Keep the hardware FPS target and disclose unverified feel or timing.
+**Next original game.** Pick a contrasting genre and reuse a proven capability from the arcade updates. Deliver through the catalog, test offline return and check the interval between new titles against the [delivery goal](VISION.md#a-growing-playdate-arcade). Use what slowed delivery to guide the next engine investment.
 
 ## Library upgrades
 
-Revisit every remaining game alongside new releases. Use the [quality standard](VISION.md#what-makes-a-game-worth-keeping) and remove each item after its upgrade ships.
-
-- **Sungrid** — build a puzzle progression around new patterns, satisfying light cascades and personal best move counts.
-- **Undertow** — follow the first dive with shifting currents and optional mine-skimming routes that recharge equipment.
-- **Raydash** — give players a choice between safe landings and risky chained dashes with clear trajectory feedback.
-- **Lantern** — give islands distinctive silhouettes and link beacon puzzles with optional salvage routes.
-- **Relay** — vary station rhythms and introduce moving targets with audible and visible timing cues. Reward clean locks.
+Review difficulty and first-minute feedback with players. Prioritize improvements that change how the second run plays. Check score saturation, extended sessions and legibility on device. Keep the [quality standard](VISION.md#what-makes-a-game-worth-keeping) for every game.
 
 **Lockmere adventure.** Give players a reason to return to the well after their first expedition. Keep this a catalog update on runtime 5 if feasible.
 
@@ -30,15 +15,13 @@ Revisit every remaining game alongside new releases. Use the [quality standard](
 - Give each area recognizable scenery, sound cues and a clear destination. Make secrets optional. If capacity is tight, trim decoration and extra encounters first.
 - Prove it from Downloads on a fresh install and an upgrade from revision 1 with a saved run. Finish both routes, test edge-of-camera contacts, quit mid-route, resume offline and verify the changed world and record. Test both hosts. Check the busiest route in CrankBench and verify the published download.
 
-**Next original game.** Pick a contrasting genre and reuse a proven capability from Lockmere. Deliver through the catalog, test offline return and check the interval between new titles against the [delivery goal](VISION.md#a-growing-playdate-arcade). Use what slowed delivery to guide the next engine investment.
-
 **Growing library.** Help returning players find new games and resume favorites. Before publishing title 21 in the catalog, prove that the Hub can browse beyond 20 entries while keeping 20 local slots and preserving older clients and installed games. If the reported device restart recurs, prioritize recovery and a regression test.
 
 ## Open work
 
 | Area | Next useful evidence |
 | --- | --- |
-| 0.24.0 hardware retest | Update in place on OS 3.1.2. Keep the data folder. Open Up → GitHub → A after a cold start and again after playing Raydash. Install Lantern or Relay and verify Raydash progress offline. If it restarts, record the last label, byte count and latest crashlog.txt entry. |
+| 0.25.0 hardware retest | Update in place on OS 3.1.2. Keep the data folder. Open Up → GitHub → A after a cold start and again after playing Raydash. Install Lantern or Relay and verify Raydash progress offline. If it restarts, record the last label, byte count and latest crashlog.txt entry. |
 | Regression tests | Extend the generated 20-game coverage to replace remaining title-specific assumptions in installation and save tests. Keep gameplay replays for individual titles. |
 | Catalog | Verify the tested HTTP 404 refresh hint against actual GitHub cache delays after a payload changes. Revisit the catalog byte budget before adding more runtime levels. |
 | Reinstallation | On hardware, remove the downloaded games, reinstall Skywire then Sungrid without restarting and check the offline record. Note any exact error and OS version. Check repeated score improvements across restarts for device-specific save rename failures. |

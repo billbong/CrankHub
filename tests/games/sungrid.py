@@ -7,12 +7,20 @@ from tempfile import TemporaryDirectory
 
 root = Path.cwd()
 cli = ArgumentParser(description=__doc__)
-cli.add_argument("feed", nargs="?", type=Path, default=Path("feed"))
+cli.add_argument("feed", nargs="?", type=Path, default=None)
 args = cli.parse_args()
-feed = args.feed.resolve()
+if args.feed is None:
+    from shutil import copytree
+    import cartridge
+    from publish_game import stage
+    temporary = TemporaryDirectory()
+    feed = copytree(root / "feed", Path(temporary.name) / "feed")
+    assert stage(feed,"sungrid",cartridge.build("games/sungrid"))
+else:
+    feed = args.feed.resolve()
 hub = root / "device/CrankHub.pdx/pdex.so"
 module = root / "build/module"
-name = "sungrid-1.crank"
+name = "sungrid-2.crank"
 package = (root / "build/local/sungrid" / name).read_bytes()
 index = (feed / "runtime.txt").read_bytes()
 row = f"{name}|SUNGRID|{len(package)}|{sha512(package).hexdigest()}\n".encode()

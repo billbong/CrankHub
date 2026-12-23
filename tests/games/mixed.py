@@ -13,3 +13,4 @@ with TemporaryDirectory() as tmp:
         path.write_bytes(data)
         paths.append(path)
     run(["build/hub-sanitize", "--mixed", *paths], check=True)
+    run(["build/hub-sanitize", "--endurance", *paths], check=True)

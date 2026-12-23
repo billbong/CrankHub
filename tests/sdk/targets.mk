@@ -44,13 +44,13 @@ check-local-dpad: device module-runner
 .PHONY: check-sungrid
 check-sungrid: device module-runner
 	$(MAKE) local-game GAME=sungrid
-	./build/module --sungrid build/local/sungrid/sungrid-1.crank build/local/sungrid/Sungrid.pdx/pdex.so
-	python3 tests/games/sungrid.py
+	./build/module --sungrid build/local/sungrid/sungrid-2.crank build/local/sungrid/Sungrid.pdx/pdex.so
+	PYTHONPATH=scripts python3 tests/games/sungrid.py
 
 .PHONY: check-relay
 check-relay: device module-runner
 	$(MAKE) local-game GAME=relay
-	./build/module --relay build/local/relay/relay-3.crank build/local/relay/Relay.pdx/pdex.so
+	./build/module --relay build/local/relay/relay-4.crank build/local/relay/Relay.pdx/pdex.so
 
 .PHONY: check-offline
 check-offline: device download-test module-runner
@@ -80,7 +80,7 @@ check-save-update: module-runner device download-test
 .PHONY: check-undertow
 check-undertow: device module-runner
 	$(MAKE) local-game GAME=undertow
-	./build/module --undertow build/local/undertow/undertow-2.crank build/local/undertow/Undertow.pdx/pdex.so
+	./build/module --undertow build/local/undertow/undertow-3.crank build/local/undertow/Undertow.pdx/pdex.so
 
 .PHONY: check-capacity
 check-capacity: device module-runner
@@ -92,20 +92,21 @@ check-capacity: device module-runner
 	PYTHONPATH=scripts python3 tests/catalog/raydash.py
 	PYTHONPATH=scripts python3 tests/catalog/lantern.py
 	PYTHONPATH=scripts python3 tests/catalog/relay.py
+	python3 tests/games/builtins.py
 	PYTHONPATH=scripts python3 tests/catalog/after_raydash.py
 	PYTHONPATH=scripts python3 tests/catalog/lockmere.py
 
 .PHONY: check-lantern
 check-lantern: device module-runner
 	$(MAKE) local-game GAME=lantern
-	./build/module --lantern build/local/lantern/lantern-1.crank build/local/lantern/Lantern.pdx/pdex.so
+	./build/module --lantern build/local/lantern/lantern-2.crank build/local/lantern/Lantern.pdx/pdex.so
 
 .PHONY: check-raydash
 check-raydash: device module-runner
 	$(MAKE) local-game GAME=raydash
-	./build/module --raydash build/local/raydash/raydash-1.crank build/local/raydash/Raydash.pdx/pdex.so
+	./build/module --raydash build/local/raydash/raydash-2.crank build/local/raydash/Raydash.pdx/pdex.so
 
 .PHONY: check-lockmere
 check-lockmere: device module-runner
 	$(MAKE) local-game GAME=lockmere
-	./build/module --lockmere build/local/lockmere/lockmere-1.crank build/local/lockmere/Lockmere.pdx/pdex.so
+	./build/module --lockmere build/local/lockmere/lockmere-2.crank build/local/lockmere/Lockmere.pdx/pdex.so
